@@ -47,8 +47,6 @@ class PostController extends Controller
             ->leftJoin('bookmarks as _bm', fn ($j) => $j->on('_bm.post_id', '=', 'posts.id')->where('_bm.user_id', '=', $uid))
             ->leftJoin('follows as _fw', fn ($j) => $j->on('_fw.followee_id', '=', 'posts.user_id')->where('_fw.follower_id', '=', $uid))
             ->leftJoin('follows as _fa', fn ($j) => $j->on('_fa.follower_id', '=', 'posts.user_id')->where('_fa.followee_id', '=', $uid))
-            ->leftJoin('follows as _fa', fn ($j) => $j->on('_fa.follower_id', '=', 'posts.user_id')->where('_fa.followee_id', '=', $uid))
-            ->leftJoin('follows as _fa', fn ($j) => $j->on('_fa.follower_id', '=', 'posts.user_id')->where('_fa.followee_id', '=', $uid))
             ->leftJoin('likes as _mine', fn ($j) => $j->on('_mine.post_id', '=', 'posts.id')->where('_mine.user_id', '=', $uid))
             ->leftJoinSub($reactionCounts, '_rc', '_rc.post_id', '=', 'posts.id')
             ->selectRaw('_bm.user_id IS NOT NULL as _saved')

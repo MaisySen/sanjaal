@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sanjaal/reactions.dart';
 import 'upload_center_test.dart' as h;
 void main(){
- setUpAll(()async{for(final f in [('Roboto','${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf'),('FixtureEmoji','/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'),('FixtureSymbols','/usr/share/fonts/truetype/noto/NotoSansSymbols2-Regular.ttf')]){await (FontLoader(f.$1)..addFont(Future.value(ByteData.sublistView(File(f.$2).readAsBytesSync())))).load();}});
+ setUpAll(()async{for(final f in [('Roboto','${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf'),('FixtureEmoji','test/fixtures/fonts/DejaVuSans.ttf'),('FixtureSymbols','test/fixtures/fonts/NotoSansSymbols2-Regular.ttf')]){await (FontLoader(f.$1)..addFont(Future.value(ByteData.sublistView(File(f.$2).readAsBytesSync())))).load();}});
  testWidgets('repeated reaction long press opens one picker and one choice',(t)async{
   var writes=0;
   await h.fixture(t,(s,c)async{

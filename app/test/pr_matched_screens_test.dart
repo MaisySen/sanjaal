@@ -66,7 +66,7 @@ void main(){Directory('test/renders/sanjaal-pr-aligned').createSync(recursive:tr
  setUpAll(()async{
   final devanagari=FontLoader('NotoDev')..addFont(File('assets/fonts/NotoSansDevanagari.ttf').readAsBytes().then((b)=>ByteData.sublistView(b)));await devanagari.load();
   final root=Platform.environment['FLUTTER_ROOT']??'';
-  for(final family in ['Roboto','MaterialIcons']){final loader=FontLoader(family);loader.addFont(File('$root/bin/cache/artifacts/material_fonts/${family=='Roboto'?'Roboto-Regular.ttf':'MaterialIcons-Regular.otf'}').readAsBytes().then((b)=>ByteData.sublistView(b)));if(family=='Roboto'){loader.addFont(File('/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf').readAsBytes().then((b)=>ByteData.sublistView(b)));}await loader.load();}
+  for(final family in ['Roboto','MaterialIcons']){final loader=FontLoader(family);loader.addFont(File('$root/bin/cache/artifacts/material_fonts/${family=='Roboto'?'Roboto-Regular.ttf':'MaterialIcons-Regular.otf'}').readAsBytes().then((b)=>ByteData.sublistView(b)));if(family=='Roboto'){loader.addFont(File('assets/fonts/NotoSansDevanagari.ttf').readAsBytes().then((b)=>ByteData.sublistView(b)));}await loader.load();}
  });
  for(final width in [390.0,320.0]){for(final scale in [1.0,1.8]){for(final brightness in [Brightness.light,Brightness.dark]){for(final screen in ['auth','feed','reels','wallet','profile','chats','rooms','settings']){
  testWidgets('$screen $width $scale ${brightness.name}',(tester)async{

@@ -1065,6 +1065,7 @@ const _ne = <String, String>{
   'Photos or a text update': 'तस्बिर वा लेखिएको अपडेट',
   'Reel': 'रिल',
   'likes': 'मन पराइयो',
+  'Menu': 'मेनु',
   'Room': 'रुम',
   'Drafts': 'मस्यौदा',
   'Start a live voice room': 'लाइभ भ्वाइस रुम सुरु गर्नुहोस्',

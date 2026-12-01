@@ -262,7 +262,7 @@ void main() {
   });
 
   for (final b in [Brightness.light, Brightness.dark]) {
-    for (final name in ['post_detail', 'post_detail_small_big', 'post_unavailable_small_big', 'search_error_small_big', 'poll', 'poll_small_big', 'compose_poll_small_big', 'reels_empty', 'reels_error', 'reels_empty_small_big', 'shell_reel', 'shell_reel_small_big', 'chats_empty', 'chats_error', 'rooms_empty', 'rooms_error', 'chats_empty_small_big', 'incoming_small_big', 'incoming_error_small_big', 'calls', 'calls_small_big', 'shell_offline', 'following_empty', 'following_error', 'following_empty_big', 'chat_shared', 'chat_shared_big', 'me', 'me_big', 'edit_profile', 'edit_profile_big', 'shell_big', 'shell_big_scrolled', 'create_big', 'group_info_big', 'wallet_big', 'chat_unsent', 'call_video', 'call_voice', 'call_reconnecting_small_big', 'call_waiting_small_big', 'group_info', 'create', 'search_none', 'search_error', 'story', 'reel', 'room_quiet', 'new_chat', 'blocked', 'search_results', 'about', 'about_big', 'search', 'chats_big', 'room_host_big', 'room_host_big_scrolled', 'settings_big', 'wallet_big', 'auth_big', 'compose', 'shell', 'chats', 'notifications', 'settings', 'auth', 'onboarding', 'onboarding_big', 'onboarding_ne_big', 'chats_ne', 'wallet', 'gift', 'chat', 'rooms', 'room_host', 'room_listener', 'room_failed', 'gift_short', 'profile_full', 'chat_voice']) {
+    for (final name in ['post_detail', 'post_detail_small_big', 'post_unavailable_small_big', 'search_error_small_big', 'poll', 'poll_small_big', 'compose_poll_small_big', 'reels_empty', 'reels_error', 'reels_empty_small_big', 'shell_reel', 'shell_reel_small_big', 'chats_empty', 'chats_error', 'rooms_empty', 'rooms_error', 'chats_empty_small_big', 'incoming_small_big', 'incoming_error_small_big', 'calls', 'calls_small_big', 'shell_offline', 'following_empty', 'following_error', 'following_empty_big', 'chat_shared', 'chat_shared_big', 'me', 'me_big', 'edit_profile', 'edit_profile_big', 'shell_big', 'shell_big_scrolled', 'create_big', 'group_info_big', 'wallet_big', 'chat_unsent', 'call_video', 'call_voice', 'call_reconnecting_small_big', 'call_waiting_small_big', 'group_info', 'create', 'create_photo', 'search_none', 'search_error', 'story', 'reel', 'room_quiet', 'new_chat', 'blocked', 'search_results', 'about', 'about_big', 'search', 'chats_big', 'room_host_big', 'room_host_big_scrolled', 'settings_big', 'wallet_big', 'auth_big', 'compose', 'shell', 'chats', 'notifications', 'settings', 'auth', 'onboarding', 'onboarding_big', 'onboarding_ne_big', 'chats_ne', 'wallet', 'gift', 'chat', 'rooms', 'room_host', 'room_listener', 'room_failed', 'gift_short', 'profile_full', 'chat_voice']) {
       testWidgets('$name ${b.name}', (tester) async {
         await http.runWithClient(() async {
           SharedPreferences.setMockInitialValues({'refresh_token': 'r'});
@@ -293,6 +293,11 @@ void main() {
             'compose' || 'compose_poll' => ComposePage(session: s),
             'poll' => Scaffold(appBar: AppBar(title: const Text('Post')), body: SingleChildScrollView(child: PostCard(session: s, onRemoved: () {}, post: {'public_id': 'poll1', 'kind': 'post', 'body': 'Which day works for the community picnic?', 'author': {'public_id': 'me', 'username': 'bidur', 'name': 'Bidur Khatri'}, 'media': [], 'hashtags': [], 'poll': {'options': [{'choice': 0, 'text': 'Saturday afternoon', 'votes': 12}, {'choice': 1, 'text': 'Sunday morning', 'votes': 8}], 'total_votes': 20, 'my_choice': 0}, 'created_at': _ago(45)}))),
             'create' => Builder(builder: (context) => Scaffold(body: TextButton(onPressed: () => showReviewedGlassSheet<String>(context: context, showDragHandle: true, isScrollControlled: true, opacity: .78, builder: (_) => const CreateSheet()), child: const Text('Open create fixture')))),
+            // v4 mock presentation: the translucent sheet floats over the feed photo.
+            'create_photo' => Builder(builder: (context) => Scaffold(body: Stack(fit: StackFit.expand, children: [
+              Image.memory(_fixturePhoto, fit: BoxFit.cover),
+              Center(child: TextButton(onPressed: () => showReviewedGlassSheet<String>(context: context, showDragHandle: true, isScrollControlled: true, opacity: .78, builder: (_) => const CreateSheet()), child: const Text('Open create fixture'))),
+            ]))),
             'about' || 'about_big' => const AboutPage(),
             'search' || 'search_results' || 'search_none' || 'search_error' => SearchPage(session: s),
             'story' => StoryViewer(session: s, group: {'author': {'username': 'asha', 'name': 'Asha Gurung'}, 'items': [
@@ -325,7 +330,7 @@ void main() {
             _ => Builder(builder: (c) => Scaffold(appBar: AppBar(title: const Text('Post')), body: Center(child: FilledButton(onPressed: () => showGiftSheet(c, s, 'p1', 'asha'), child: const Text('Send a gift'))))),
           };
           final nav = GlobalKey<NavigatorState>();
-          final pushed = base != 'create' && base != 'gift' && base != 'gift_short' && base != 'onboarding' && base != 'auth' && base != 'shell' && base != 'shell_reel';
+          final pushed = base != 'create' && base != 'create_photo' && base != 'gift' && base != 'gift_short' && base != 'onboarding' && base != 'auth' && base != 'shell' && base != 'shell_reel';
           await tester.pumpWidget(RepaintBoundary(key: key, child: MaterialApp(navigatorKey: nav, theme: theme, builder: (c, child0) { final child = name.contains('_big') ? MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: const TextScaler.linear(1.8)), child: child0!) : child0; return Column(children: [Expanded(child: child!), Container(width: double.infinity, color: const Color(0xFF444444), padding: const EdgeInsets.symmetric(vertical: 2), child: const Text('DEMO DATA: test fixture, not live', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Roboto', color: Colors.white, fontSize: 10, decoration: TextDecoration.none, fontWeight: FontWeight.w400)))]); }, debugShowCheckedModeBanner: false, home: pushed ? const Scaffold(body: SizedBox()) : home)));
           // The real app opens these screens with Navigator.push, so the app bar shows a back button.
           if (pushed) nav.currentState!.push(MaterialPageRoute<void>(builder: (_) => home));
@@ -338,7 +343,7 @@ void main() {
             await tester.pump(const Duration(milliseconds: 400));
             expect(find.byType(CallView), findsOneWidget, reason: 'Call fixture must not fall through to generic Post');
           }
-          if (base == 'create') {
+          if (base == 'create' || base == 'create_photo') {
             await tester.pump();
             await tester.tap(find.text('Open create fixture'));
             await tester.pump(const Duration(milliseconds: 400));

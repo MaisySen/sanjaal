@@ -51,6 +51,18 @@ class FixtureSession extends Session {
  }
 }
 void main(){
+ // v4 golden references: the approved redesign boards and brand assets, stored
+ // small in the repo so this harness has no /downloads dependency. They document
+ // the acceptance target; the screens below must keep rendering error-free
+ // against the same theme tokens the boards use.
+ for(final ref in ['v4_light.png','v4_dark.png','logo_wordmarks.png','logo_icons.png','app_icon.png']){
+  test('v4 golden reference $ref decodes',()async{
+   final bytes=await File('test/fixtures/v4/$ref').readAsBytes();
+   final codec=await ui.instantiateImageCodec(bytes);
+   final frame=await codec.getNextFrame();
+   expect(frame.image.width,greaterThan(0),reason:'v4 reference $ref must stay decodable');
+  });
+ }
  setUpAll(()async{
   final devanagari=FontLoader('NotoDev')..addFont(File('assets/fonts/NotoSansDevanagari.ttf').readAsBytes().then((b)=>ByteData.sublistView(b)));await devanagari.load();
   final root=Platform.environment['FLUTTER_ROOT']??'';
@@ -60,7 +72,7 @@ void main(){
  testWidgets('$screen $width $scale ${brightness.name}',(tester)async{
   SharedPreferences.setMockInitialValues({});final old=VideoPlayerPlatform.instance;VideoPlayerPlatform.instance=FrameVideo();addTearDown(()=>VideoPlayerPlatform.instance=old);
   tester.view.physicalSize=Size(width,844);tester.view.devicePixelRatio=1;addTearDown(tester.view.reset);
-  await tester.runAsync(()async{if(frameImage==null){final codec=await ui.instantiateImageCodec(await File('/downloads/sanjaal-highfidelity/mountain.jpg').readAsBytes());frameImage=(await codec.getNextFrame()).image;}});
+  await tester.runAsync(()async{if(frameImage==null){final codec=await ui.instantiateImageCodec(await File('test/fixtures/mountain.jpg').readAsBytes());frameImage=(await codec.getNextFrame()).image;}});
   final session=FixtureSession(),key=GlobalKey();
   await tester.pumpWidget(RepaintBoundary(key:key,child:MaterialApp(theme:buildTheme(brightness,fontFamily:'Roboto'),debugShowCheckedModeBanner:false,builder:(c,child)=>MediaQuery(data:MediaQuery.of(c).copyWith(textScaler:TextScaler.linear(scale)),child:child!),home:switch(screen){'auth'=>AuthPage(session:session),'wallet'=>WalletPage(session:session),'profile'=>UserProfilePage(session:session,username:'mira'),'chats'=>ChatsPage(session:session),'rooms'=>RoomsPage(session:session),'settings'=>SettingsPage(session:session),_=>HomeShell(session:session)})));
   for(var i=0;i<5;i++){await tester.pump(const Duration(milliseconds:100));}

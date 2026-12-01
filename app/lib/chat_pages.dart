@@ -15,6 +15,7 @@ import 'api.dart';
 import 'active_call_host.dart';
 import 'profile_pages.dart' show UserProfilePage;
 import 'calls_page.dart';
+import 'stories_page.dart' show StoriesBar;
 import 'rooms_page.dart';
 import 'ui.dart';
 import 'voice.dart';
@@ -39,6 +40,12 @@ class ChatsPage extends StatefulWidget {
 }
 
 class _ChatsPageState extends State<ChatsPage> {
+  String _query = '';
+  List<Map<String, dynamic>> get _visible {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return convos;
+    return convos.where((c) => (c['title'] ?? '').toString().toLowerCase().contains(q)).toList();
+  }
   late final Session _session;
   late final String? _owner;
   late final int _sessionGeneration;
@@ -244,12 +251,15 @@ class _ChatsPageState extends State<ChatsPage> {
     return Scaffold(
       appBar: ReviewedAppBar(
         title: Text(t_(showArchived ? 'Archived' : 'Chats')),
-        actions: [
-          IconButton(tooltip: t_('New chat'), icon: const PhIcon('note-pencil'), onPressed: _entryReading || _creationNeedRead ? null : _new),
-          PopupMenuButton<String>(
-            tooltip: t_('More'),
-            enabled: !_settingsBusy && !_settingsRetryingRead && !_creationNeedRead,
-            onSelected: (_) {
+        // v4: hamburger holds Calls, Live rooms and Archived; compose stays top-right.
+        leading: PopupMenuButton<String>(
+          tooltip: t_('Menu'),
+          icon: const PhIcon('list'),
+          enabled: !_settingsBusy && !_settingsRetryingRead && !_creationNeedRead,
+          onSelected: (v) {
+            if (v == 'calls') { _openAux(CallsPage(session: widget.session)); return; }
+            if (v == 'rooms') { _openAux(RoomsPage(session: widget.session)); return; }
+            if (v == 'archive') {
               if(!_canEnter || _opening || _settingsBusy || _settingsRetryingRead || _creationNeedRead)return;
               setState(() {
                 showArchived = !showArchived;
@@ -258,11 +268,16 @@ class _ChatsPageState extends State<ChatsPage> {
                 loading = true;
               });
               _load();
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem(value: 'archive', child: Text(t_(showArchived ? 'Back to chats' : 'Archived chats'))),
-            ],
-          ),
+            }
+          },
+          itemBuilder: (_) => [
+            PopupMenuItem(value: 'calls', child: ListTile(contentPadding: EdgeInsets.zero, leading: const PhIcon('phone'), title: Text(t_('Calls')))),
+            PopupMenuItem(value: 'rooms', child: ListTile(contentPadding: EdgeInsets.zero, leading: const PhIcon('waveform'), title: Text(t_('Live rooms')))),
+            PopupMenuItem(value: 'archive', child: ListTile(contentPadding: EdgeInsets.zero, leading: const PhIcon('archive'), title: Text(t_(showArchived ? 'Back to chats' : 'Archived chats')))),
+          ],
+        ),
+        actions: [
+          IconButton(tooltip: t_('New chat'), icon: const PhIcon('note-pencil'), onPressed: _entryReading || _creationNeedRead ? null : _new),
         ],
       ),
       body: Column(children: [
@@ -274,18 +289,19 @@ class _ChatsPageState extends State<ChatsPage> {
         if (_entryReading) const LinearProgressIndicator(),
         if(error!=null && convos.isNotEmpty) RefreshReadNotice(onRetry:_settingsBusy || _settingsRetryingRead || (_creationNeedRead && _entryReading) ? null : ()=>_load()),
         Padding(
-          padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
-          child: Align(alignment: Alignment.centerLeft, child: Wrap(spacing: 8, runSpacing: 4, children: [
-            TextButton.icon(
-              onPressed: () => _openAux(CallsPage(session: widget.session)),
-              icon: const PhIcon('phone', size: 20), label: Text(t_('Calls')),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: TextField(
+            decoration: InputDecoration(
+              hintText: t_('Search'),
+              prefixIcon: const Center(widthFactor: 1, heightFactor: 1, child: Padding(padding: EdgeInsets.only(left: 12, right: 8), child: PhIcon('magnifying-glass', size: 18))),
+              isDense: true,
             ),
-            TextButton.icon(
-              onPressed: () => _openAux(RoomsPage(session: widget.session)),
-              icon: const PhIcon('waveform', size: 20), label: Text(t_('Live rooms')),
-            ),
-          ])),
+            onChanged: (v) => setState(() => _query = v),
+          ),
         ),
+        if (_query.trim().isEmpty && convos.isNotEmpty)
+          // v4: story-ringed avatars (rings when unseen stories exist), same data as Home.
+          StoriesBar(session: widget.session),
         Expanded(child: RefreshIndicator(
         onRefresh: _load,
         child: loading
@@ -302,10 +318,10 @@ class _ChatsPageState extends State<ChatsPage> {
                 : ListView.separated(
                     physics:const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.only(bottom: 100),
-                    itemCount: convos.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemCount: _visible.length,
+                    separatorBuilder: (_, _) => const SizedBox.shrink(),
                     itemBuilder: (context, i) {
-                      final c = convos[i];
+                      final c = _visible[i];
                       final last = c['last_message'] as Map<String, dynamic>?;
                       final unread = (c['unread'] as num?)?.toInt() ?? 0;
                       final title = (c['title'] ?? 'Chat').toString();

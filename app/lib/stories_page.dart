@@ -126,8 +126,8 @@ class _StoriesBarState extends State<StoriesBar> with AutomaticKeepAliveClientMi
               Stack(alignment: Alignment.bottomRight, children: [
                 Container(
                   padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: seen ? scheme.surface : null,
-                    gradient: seen ? null : const LinearGradient(colors: [Color(0xFFF58529), Color(0xFFDD2A7B), Color(0xFF515BD4)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                  // v4: one accent only - solid ring, no multi-color gradient.
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: seen ? scheme.surface : scheme.primary,
                     border: seen ? Border.all(color: scheme.outlineVariant, width: 1) : null),
                   child: Container(padding: const EdgeInsets.all(2), decoration: BoxDecoration(shape: BoxShape.circle, color: scheme.surface), child: Avatar(user: user, radius: 30)),
                 ),

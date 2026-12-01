@@ -18,7 +18,9 @@ import 'api.dart';
 import 'auth_page.dart';
 import 'calls_page.dart';
 import 'chat_pages.dart';
+import 'creator_drafts_page.dart';
 import 'feed_page.dart';
+import 'rooms_page.dart';
 import 'stories_page.dart' show addStory;
 import 'onboarding_page.dart';
 import 'profile_pages.dart';
@@ -40,7 +42,8 @@ ThemeData buildTheme(Brightness b, {String? fontFamily, List<String>? fontFamily
   // PR1 identity; white light-mode surfaces follow owner-provided references.
   final scheme = ColorScheme(
     brightness: b,
-    primary: light ? const Color(0xFFB3122B) : const Color(0xFFFF7A87),
+    // v4 identity: one accent only, true-black dark surfaces, measured glass floors.
+    primary: light ? const Color(0xFFB3122B) : const Color(0xFFFF5468),
     onPrimary: light ? Colors.white : const Color(0xFF3A0008),
     primaryContainer: light ? const Color(0xFFF3E4DF) : const Color(0xFF3A2220),
     onPrimaryContainer: light ? const Color(0xFF5B0A17) : const Color(0xFFFFD9DC),
@@ -48,26 +51,26 @@ ThemeData buildTheme(Brightness b, {String? fontFamily, List<String>? fontFamily
     onSecondary: light ? Colors.white : const Color(0xFF0B2038),
     error: light ? const Color(0xFFB3261E) : const Color(0xFFFFB4AB),
     onError: light ? Colors.white : const Color(0xFF601410),
-    surface: light ? const Color(0xFFFFFFFF) : const Color(0xFF141311),
-    onSurface: light ? const Color(0xFF161719) : const Color(0xFFECE8E1),
-    surfaceContainerLowest: light ? Colors.white : const Color(0xFF0F0E0C),
-    surfaceContainerLow: light ? const Color(0xFFF5F5F5) : const Color(0xFF1B1A17),
-    surfaceContainer: light ? const Color(0xFFF0F1F2) : const Color(0xFF211F1C),
-    surfaceContainerHigh: light ? const Color(0xFFEBEDEF) : const Color(0xFF292723),
-    surfaceContainerHighest: light ? const Color(0xFFE5E7EB) : const Color(0xFF312F2A),
-    onSurfaceVariant: light ? const Color(0xFF60646B) : const Color(0xFFA9A398),
+    surface: light ? const Color(0xFFFFFFFF) : const Color(0xFF000000),
+    onSurface: light ? const Color(0xFF0B0B0C) : const Color(0xFFF5F5F4),
+    surfaceContainerLowest: light ? Colors.white : const Color(0xFF000000),
+    surfaceContainerLow: light ? const Color(0xFFF5F5F5) : const Color(0xFF141416),
+    surfaceContainer: light ? const Color(0xFFF0F1F3) : const Color(0xFF1C1C1E),
+    surfaceContainerHigh: light ? const Color(0xFFE9EBEE) : const Color(0xFF232326),
+    surfaceContainerHighest: light ? const Color(0xFFE2E4E8) : const Color(0xFF2C2C30),
+    onSurfaceVariant: light ? const Color(0xFF5F636A) : const Color(0xFF9A9AA0),
     outline: light ? const Color(0xFF7A7469) : const Color(0xFF8B857A),
-    outlineVariant: light ? const Color(0xFFDDDFE2) : const Color(0xFF3A372F),
+    outlineVariant: light ? const Color(0xFFDCDDE0) : const Color(0xFF2A2A2D),
   );
-  const cardR = BorderRadius.all(Radius.circular(20));
-  const buttonR = BorderRadius.all(Radius.circular(12));
-  const inputR = BorderRadius.all(Radius.circular(12));
+  const cardR = BorderRadius.all(Radius.circular(12));
+  const buttonR = BorderRadius.all(Radius.circular(14));
+  const inputR = BorderRadius.all(Radius.circular(14));
   const shape = RoundedRectangleBorder(borderRadius: buttonR);
   final labelStyle = TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFamilyFallback, fontWeight: FontWeight.w600, fontSize: 14, letterSpacing: -0.15);
   final base = ThemeData(brightness: b, fontFamily: fontFamily, useMaterial3: true).textTheme.apply(fontFamilyFallback: fontFamilyFallback);
   // Material's default tracking (+0.25 to +0.5 on body text) reads loose and
   // Android-like; iOS system type is tightened instead.
-  final text = base.copyWith(
+  final t0 = base.copyWith(
     headlineMedium: base.headlineMedium?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.6),
     headlineSmall: base.headlineSmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.5),
     titleLarge: base.titleLarge?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.4),
@@ -78,6 +81,15 @@ ThemeData buildTheme(Brightness b, {String? fontFamily, List<String>? fontFamily
     bodySmall: base.bodySmall?.copyWith(letterSpacing: -0.05),
     labelLarge: base.labelLarge?.copyWith(letterSpacing: -0.15),
     labelSmall: base.labelSmall?.copyWith(letterSpacing: 0.1, fontWeight: FontWeight.w600),
+  );
+  // v4: tabular numerals everywhere so balances, counts and timestamps do not jitter.
+  TextStyle? tab(TextStyle? s) => s?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+  final text = t0.copyWith(
+    displayLarge: tab(t0.displayLarge), displayMedium: tab(t0.displayMedium), displaySmall: tab(t0.displaySmall),
+    headlineLarge: tab(t0.headlineLarge), headlineMedium: tab(t0.headlineMedium), headlineSmall: tab(t0.headlineSmall),
+    titleLarge: tab(t0.titleLarge), titleMedium: tab(t0.titleMedium), titleSmall: tab(t0.titleSmall),
+    bodyLarge: tab(t0.bodyLarge), bodyMedium: tab(t0.bodyMedium), bodySmall: tab(t0.bodySmall),
+    labelLarge: tab(t0.labelLarge), labelMedium: tab(t0.labelMedium), labelSmall: tab(t0.labelSmall),
   );
   return ThemeData(
     fontFamily: fontFamily,
@@ -118,7 +130,7 @@ ThemeData buildTheme(Brightness b, {String? fontFamily, List<String>? fontFamily
       color: scheme.surfaceContainerLowest,
       surfaceTintColor: Colors.transparent,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: cardR, side: BorderSide(color: scheme.outlineVariant)),
+      shape: RoundedRectangleBorder(borderRadius: cardR),
     ),
     navigationBarTheme: NavigationBarThemeData(
       height: 60,
@@ -152,12 +164,13 @@ ThemeData buildTheme(Brightness b, {String? fontFamily, List<String>? fontFamily
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: scheme.surfaceContainerLow,
-      border: OutlineInputBorder(borderRadius: inputR, borderSide: BorderSide(color: scheme.outlineVariant)),
-      enabledBorder: OutlineInputBorder(borderRadius: inputR, borderSide: BorderSide(color: scheme.outlineVariant)),
+      border: OutlineInputBorder(borderRadius: inputR, borderSide: BorderSide.none),
+      enabledBorder: OutlineInputBorder(borderRadius: inputR, borderSide: BorderSide.none),
       focusedBorder: OutlineInputBorder(borderRadius: inputR, borderSide: BorderSide(color: scheme.primary, width: 1.5)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
     ),
-    chipTheme: ChipThemeData(shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(8))), side: BorderSide(color: scheme.outlineVariant), backgroundColor: Colors.transparent),
+    // v4: filled pill chips, no outline.
+    chipTheme: ChipThemeData(shape: const StadiumBorder(), side: BorderSide.none, backgroundColor: scheme.surfaceContainer),
     snackBarTheme: SnackBarThemeData(behavior: SnackBarBehavior.floating, shape: shape, backgroundColor: scheme.onSurface, contentTextStyle: base.bodyMedium?.copyWith(color: scheme.surface)),
     bottomSheetTheme: BottomSheetThemeData(
       showDragHandle: true,
@@ -307,7 +320,7 @@ class RestoreSessionPage extends StatelessWidget {
   final Session session;
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(t_('Sanjaal'))),
+    appBar: AppBar(title: const Wordmark(size: 20)),
     body: SafeArea(child: SingleChildScrollView(child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 56),
       child: EmptyState(
@@ -335,18 +348,6 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int tab = 0;
   int unread = 0;
-  bool _openingSearch = false;
-  Object? _searchOwner;
-  late final int _searchGeneration;
-  Future<void> _openSearch() async {
-    if (!mounted || _openingSearch || widget.session.user?['public_id'] != _searchOwner || widget.session.generation != _searchGeneration || ModalRoute.of(context)?.isCurrent != true) return;
-    _openingSearch = true;
-    try {
-      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => discoveryEntry(widget.session)));
-    } finally {
-      _openingSearch = false;
-    }
-  }
   bool _navCompact = false;
   Timer? _navIdle;
   void _touchNav() {
@@ -368,8 +369,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    _searchOwner = widget.session.user?['public_id'];
-    _searchGeneration = widget.session.generation;
     WidgetsBinding.instance.addObserver(this);
     _foreground = WidgetsBinding.instance.lifecycleState == null || WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     widget.session.prefetchHome();
@@ -447,12 +446,20 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 
   Future<void> _compose() async {
-    final what = await showReviewedGlassSheet<String>(context: context, showDragHandle: true, isScrollControlled: true, builder: (_) => const CreateSheet());
+    final what = await showReviewedGlassSheet<String>(context: context, showDragHandle: true, isScrollControlled: true, opacity: .78, builder: (_) => const CreateSheet());
     if (what == null || !mounted) return;
     await _create(what);
   }
 
   Future<void> _create(String what) async {
+    if (what == 'room') {
+      await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => RoomsPage(session: widget.session)));
+      return;
+    }
+    if (what == 'drafts') {
+      await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => CreatorDraftsPage(session: widget.session)));
+      return;
+    }
     if (what == 'story') {
       if (await addStory(context, widget.session) && mounted) {
         setState(() { _storyRevision++; tab = 0; _visited.add(0); });
@@ -517,7 +524,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       bottomNavigationBar: GlassNavBar(
         immersive: tab == 1,
         index: tab,
-        onSearch: _openSearch,
         compact: _navCompact,
         onTouch: _touchNav,
         onSelected: _showTab,

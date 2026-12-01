@@ -43,6 +43,7 @@ class _WalletPageState extends State<WalletPage> with WidgetsBindingObserver, Se
   String? pendingTopup;
   bool refreshing = false;
   bool operationBusy = false;
+  bool balanceHidden = false; // v4 eye toggle: display-only mask, never touches state
   Map<String, dynamic>? pendingTransfer;
   String? transferStoreError;
   bool transferStoreReady = false;
@@ -398,7 +399,13 @@ class _WalletPageState extends State<WalletPage> with WidgetsBindingObserver, Se
     final canCash = cashout['available'] == true && balance >= ((cashout['min'] as num?)?.toInt() ?? 500);
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: ReviewedAppBar(title: Text(t_('Wallet'))),
+      appBar: ReviewedAppBar(title: Text(t_('Wallet')), actions: [
+        IconButton(
+          tooltip: balanceHidden ? t_('Show balance') : t_('Hide balance'),
+          icon: PhIcon(balanceHidden ? 'eye-slash' : 'eye', size: 22),
+          onPressed: () => setState(() => balanceHidden = !balanceHidden),
+        ),
+      ]),
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : (error != null && !loaded)
@@ -432,7 +439,11 @@ class _WalletPageState extends State<WalletPage> with WidgetsBindingObserver, Se
                       Text(t_('Coins'), style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 15)),
                     ]),
                     const SizedBox(height: 8),
-                    SizedBox(width: double.infinity, child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('$balance', style: Theme.of(context).textTheme.displayMedium?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -1, height: 1.1)))),
+                    SizedBox(width: double.infinity, child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                      Text(balanceHidden ? '\u2022\u2022\u2022\u2022\u2022' : '$balance', style: Theme.of(context).textTheme.displayLarge?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -2, height: 1.05)),
+                      const SizedBox(width: 8),
+                      Text(t_('Coins'), style: Theme.of(context).textTheme.titleMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                    ]))),
                   ])),
                 ),
                 const SizedBox(height: 14),
@@ -444,10 +455,18 @@ class _WalletPageState extends State<WalletPage> with WidgetsBindingObserver, Se
                     final painter = TextPainter(text: TextSpan(text: label, style: Theme.of(context).textTheme.labelLarge), textDirection: Directionality.of(context), textScaler: scaler)..layout();
                     return painter.width > slot;
                   });
+                  // v4: lock glyph above the label when an action is off; widget types unchanged.
+                  Widget chip(String label, bool off) => off
+                      ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          const PhIcon('lock-simple', size: 16),
+                          const SizedBox(height: 2),
+                          Text(label, maxLines: 1, softWrap: false, style: const TextStyle(fontSize: 12)),
+                        ])
+                      : Text(label, maxLines: 1, softWrap: false, overflow: TextOverflow.fade);
                   final buttons = <Widget>[
-                    FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), padding: const EdgeInsets.symmetric(horizontal: 6)), onPressed: canAct && esewa ? () => _runOperation(_topup) : null, child: Text(t_('Add coins'), maxLines: 1, softWrap: false)),
-                    OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), padding: const EdgeInsets.symmetric(horizontal: 6)), onPressed: canAct && balance > 0 && transferReplay && transferStoreReady && pendingTransfer == null ? () => _runOperation(_send) : null, child: Text(t_('Send'), maxLines: 1, softWrap: false)),
-                    OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), padding: const EdgeInsets.symmetric(horizontal: 6)), onPressed: canAct && canCash ? () => _runOperation(_cashout) : null, child: Text(t_('Cash out'), maxLines: 1, softWrap: false)),
+                    FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), padding: const EdgeInsets.symmetric(horizontal: 6)), onPressed: canAct && esewa ? () => _runOperation(_topup) : null, child: chip(t_('Add coins'), !(canAct && esewa))),
+                    OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), padding: const EdgeInsets.symmetric(horizontal: 6)), onPressed: canAct && balance > 0 && transferReplay && transferStoreReady && pendingTransfer == null ? () => _runOperation(_send) : null, child: chip(t_('Send'), !(canAct && balance > 0 && transferReplay && transferStoreReady && pendingTransfer == null))),
+                    OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), padding: const EdgeInsets.symmetric(horizontal: 6)), onPressed: canAct && canCash ? () => _runOperation(_cashout) : null, child: chip(t_('Cash out'), !(canAct && canCash))),
                   ];
                   if (big) return Column(children: [for (final b in buttons) Padding(padding: const EdgeInsets.only(bottom: 8), child: SizedBox(width: double.infinity, child: b))]);
                   return Row(children: [for (var i = 0; i < buttons.length; i++) ...[if (i > 0) const SizedBox(width: 10), Expanded(child: buttons[i])]]);
@@ -456,9 +475,10 @@ class _WalletPageState extends State<WalletPage> with WidgetsBindingObserver, Se
                   Container(
                     margin: const EdgeInsets.only(top: 12),
                     padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: scheme.outlineVariant)),
+                    // v4: whitespace, not bordered boxes.
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: scheme.surfaceContainer),
                     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      PhIcon('info', size: 20, color: scheme.onSurfaceVariant),
+                      PhIcon('lock-simple', size: 20, color: scheme.onSurfaceVariant),
                       const SizedBox(width: 10),
                       Expanded(child: Text(t_(!esewa && cashout['available'] != true ? 'Adding coins is not switched on yet. Cash out is not available.' : !esewa ? 'Adding coins is not switched on yet.' : 'Cash out is not available yet.'))),
                     ]),

@@ -104,7 +104,7 @@ class _AuthPageState extends State<AuthPage> {
                       },child:Text(t_('Language')))),
                     const Center(child: Logo(size: 84)),
                     const SizedBox(height: 16),
-                    Text('Sanjaal', textAlign: TextAlign.center, style: Theme.of(context).textTheme.displaySmall?.copyWith(fontWeight: FontWeight.w800)),
+                    const Center(child: Wordmark(size: 40)),
                     const SizedBox(height: 4),
                     Text(t_('Your Nepali community'), textAlign: TextAlign.center),
                     const SizedBox(height: 32),

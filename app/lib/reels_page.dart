@@ -491,11 +491,27 @@ class _ReelItemState extends State<ReelItem> with SessionBoundState<ReelItem>, M
     child: Text(t_(following ? 'Following' : 'Follow')),
   );
 
+  String _audioLine() {
+    final a = widget.reel['audio'];
+    if (a is Map) {
+      final title = (a['title'] ?? '').toString();
+      final artist = (a['artist'] ?? '').toString();
+      if (title.isNotEmpty) return artist.isNotEmpty ? '$title · $artist' : title;
+    }
+    return '${t_('Original audio')} · ${author['username']}';
+  }
+
+  static String _stamp(Duration d) {
+    final m = d.inMinutes.remainder(60).toString();
+    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
   Widget _side(PhData icon, String label, VoidCallback onTap, {Color color = Colors.white}) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Column(children: [
           IconButton(tooltip: label, iconSize: 30, style: IconButton.styleFrom(backgroundColor: Colors.transparent, minimumSize: const Size(44, 44), tapTargetSize: MaterialTapTargetSize.shrinkWrap), color: color, icon: PhIcon(icon), onPressed: (){if(mounted && sessionActive)onTap();}),
-          Text(label, style: const TextStyle(color: Colors.white, fontSize: 12, shadows: [Shadow(color: Colors.black87, blurRadius: 4)])),
+          SizedBox(width: 64, child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 12, shadows: [Shadow(color: Colors.black87, blurRadius: 4)]))),
         ]),
       );
 
@@ -528,7 +544,15 @@ class _ReelItemState extends State<ReelItem> with SessionBoundState<ReelItem>, M
         ),
       if (ready && ctl != null && !ctl.value.isPlaying) const Center(child: IgnorePointer(child: PhIcon('play-fill', size: 88, color: Colors.white54))),
       if (ready && ctl != null)
-        Positioned(left: 0, right: 0, bottom: widget.bottomInset, child: VideoProgressIndicator(ctl, allowScrubbing: true, padding: EdgeInsets.zero, colors: const VideoProgressColors(playedColor: Colors.white, bufferedColor: Colors.white24, backgroundColor: Colors.white12))),
+        // Scrub bar with elapsed/remaining timestamps (v4 gap 10).
+        Positioned(left: 12, right: 12, bottom: widget.bottomInset, child: ValueListenableBuilder<VideoPlayerValue>(
+          valueListenable: ctl,
+          builder: (context, v, _) => Row(children: [
+            Text(_stamp(v.position), style: const TextStyle(color: Colors.white70, fontSize: 11, fontFeatures: [FontFeature.tabularFigures()])),
+            Expanded(child: VideoProgressIndicator(ctl, allowScrubbing: true, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8), colors: const VideoProgressColors(playedColor: Colors.white, bufferedColor: Colors.white24, backgroundColor: Colors.white12))),
+            Text(_stamp(v.duration), style: const TextStyle(color: Colors.white70, fontSize: 11, fontFeatures: [FontFeature.tabularFigures()])),
+          ]),
+        )),
       const Positioned(left: 0, right: 0, bottom: 0, height: 220, child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [Color(0xCC000000), Color(0x00000000)]))))),
       Positioned(
         left: 16,
@@ -550,6 +574,13 @@ class _ReelItemState extends State<ReelItem> with SessionBoundState<ReelItem>, M
           if (!_mine && MediaQuery.textScalerOf(context).scale(14) > 20)
             Padding(padding: const EdgeInsets.only(top: 4), child: _followControl()),
           if (body.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: FullCaption(session: widget.session, text: body, author: author['username'].toString(), style: const TextStyle(color: Colors.white))),
+          // Audio attribution (v4 gap 10): the reel's audio credit when the
+          // server sends one, otherwise the author's original audio.
+          Padding(padding: const EdgeInsets.only(top: 8), child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const PhIcon('music-notes', size: 14, color: Colors.white),
+            const SizedBox(width: 6),
+            Flexible(child: Text(_audioLine(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 13))),
+          ])),
         ]),
       ),
       Positioned(

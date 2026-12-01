@@ -163,7 +163,7 @@ void main() {
           await h.flush(t);
           await t.tap(find.byTooltip('New chat'));
           await h.flush(t);
-          await t.enterText(find.byType(TextField), 'asha');
+          await t.enterText(find.descendant(of: find.byType(NewChatPage), matching: find.byType(TextField)), 'asha');
           await h.flush(t);
           await t.tap(find.text('Asha Gurung'));
           await h.flush(t);
@@ -227,7 +227,7 @@ void main() {
           await h.flush(t);
           await t.tap(find.byTooltip('New chat'));
           await h.flush(t);
-          await t.enterText(find.byType(TextField), 'asha');
+          await t.enterText(find.descendant(of: find.byType(NewChatPage), matching: find.byType(TextField)), 'asha');
           await h.flush(t);
           await t.tap(find.text('Asha Gurung'));
           await h.flush(t);

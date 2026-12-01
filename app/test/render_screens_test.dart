@@ -292,7 +292,7 @@ void main() {
             'following_empty' || 'following_error' => FeedPage(session: s, onCompose: () async {}),
             'compose' || 'compose_poll' => ComposePage(session: s),
             'poll' => Scaffold(appBar: AppBar(title: const Text('Post')), body: SingleChildScrollView(child: PostCard(session: s, onRemoved: () {}, post: {'public_id': 'poll1', 'kind': 'post', 'body': 'Which day works for the community picnic?', 'author': {'public_id': 'me', 'username': 'bidur', 'name': 'Bidur Khatri'}, 'media': [], 'hashtags': [], 'poll': {'options': [{'choice': 0, 'text': 'Saturday afternoon', 'votes': 12}, {'choice': 1, 'text': 'Sunday morning', 'votes': 8}], 'total_votes': 20, 'my_choice': 0}, 'created_at': _ago(45)}))),
-            'create' => Builder(builder: (context) => Scaffold(body: TextButton(onPressed: () => showReviewedGlassSheet<String>(context: context, showDragHandle: true, isScrollControlled: true, builder: (_) => const CreateSheet()), child: const Text('Open create fixture')))),
+            'create' => Builder(builder: (context) => Scaffold(body: TextButton(onPressed: () => showReviewedGlassSheet<String>(context: context, showDragHandle: true, isScrollControlled: true, opacity: .78, builder: (_) => const CreateSheet()), child: const Text('Open create fixture')))),
             'about' || 'about_big' => const AboutPage(),
             'search' || 'search_results' || 'search_none' || 'search_error' => SearchPage(session: s),
             'story' => StoryViewer(session: s, group: {'author': {'username': 'asha', 'name': 'Asha Gurung'}, 'items': [
@@ -342,7 +342,7 @@ void main() {
             await tester.pump();
             await tester.tap(find.text('Open create fixture'));
             await tester.pump(const Duration(milliseconds: 400));
-            expect(find.text('Photos or a text update'), findsOneWidget);
+            expect(find.text('Photos or video for your feed'), findsOneWidget);
           }
           if (base == 'compose_poll') {
             await tester.pump();
@@ -422,6 +422,18 @@ void main() {
             expect(find.text('Profile could not be loaded.'), findsNothing);
             expect(find.text('84'), findsOneWidget);
             expect(find.text('62'), findsOneWidget);
+          }
+          if (base == 'post_detail') {
+            // Gap 3 fixture: the likes line must render when likes > 0.
+            expect(find.text('342 likes'), findsOneWidget, reason: 'likes line renders when likes_count > 0');
+          }
+          if (base == 'post_detail') {
+            // Gap 3 fixture: the likes line must render when likes > 0.
+            expect(find.text('342 likes'), findsOneWidget, reason: 'likes line renders when likes_count > 0');
+          }
+          if (base == 'post_detail') {
+            // Gap 3 fixture: the likes line must render when likes > 0.
+            expect(find.text('342 likes'), findsOneWidget, reason: 'likes line renders when likes_count > 0');
           }
           await tester.runAsync(() async {
             final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
@@ -1087,7 +1099,8 @@ void main() {
     expect(gets.any((g) => g.startsWith('GET /api/v1/users/asha')), isTrue, reason: gets.join(', '));
   });
 
-  testWidgets('create sheet: Continue stays off until a type is picked, then returns that type', (tester) async {
+  // v4: rows are direct actions; a single tap returns the type.
+  testWidgets('create sheet: tapping a type returns it immediately', (tester) async {
     String? result;
     tester.view.physicalSize = const Size(960, 1920);
     tester.view.devicePixelRatio = 3;
@@ -1099,10 +1112,6 @@ void main() {
     )));
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue')).onPressed, isNull);
-    await tester.tap(find.text('Reel'));
-    await tester.pumpAndSettle();
-    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue')).onPressed, isNotNull);
     final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('small-create')));
     await tester.runAsync(() async {
       final image = await boundary.toImage(pixelRatio: 1);
@@ -1111,10 +1120,10 @@ void main() {
       File('test/renders/create_small_phone.png').writeAsBytesSync(bytes!.buffer.asUint8List());
       image.dispose();
     });
-    await tester.tap(find.text('Continue'));
+    await tester.tap(find.text('Reel'));
     await tester.pumpAndSettle();
     expect(result, 'reel');
-    expect(tester.takeException(), isNull, reason: '320x640 phone must fit Continue without overflow');
+    expect(tester.takeException(), isNull, reason: '320x640 phone must fit the create sheet without overflow');
   });
 
   testWidgets('room: host buttons call the right callbacks', (tester) async {

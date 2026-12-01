@@ -319,8 +319,6 @@ void main() {
       await t.tap(find.byTooltip('Post'));
       await t.pumpAndSettle();
       await t.tap(find.text('Story'));
-      await t.pump();
-      await t.tap(find.widgetWithText(FilledButton, 'Continue'));
       await flush(t);
       await t.tap(find.text('Device picker').first);
       await flush(t);

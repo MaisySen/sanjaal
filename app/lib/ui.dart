@@ -5,8 +5,14 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const brandRed = Color(0xFFC8102E);
+const brandRed = Color(0xFFB3122B);
 const brandBlue = Color(0xFF003893);
+
+/// v4 motion: 150 ms ease-out micro-transitions (matches Instagram/Snapchat
+/// measured web cadence), 250 ms for sheets and nav morphs.
+const kMotionMicro = Duration(milliseconds: 150);
+const kMotionSheet = Duration(milliseconds: 250);
+const kCurveMicro = Curves.easeOut;
 
 String ago(String iso) {
   final t = DateTime.tryParse(iso)?.toLocal();
@@ -735,6 +741,11 @@ const _ne = <String, String>{
   'The upload result is unknown. Check your posts or stories before sharing again.': 'अपलोडको नतिजा थाहा भएन। फेरि साझा गर्नुअघि आफ्ना पोस्ट वा स्टोरी जाँच्नुहोस्।',
   'The original story was removed or expired.': 'पहिलेको स्टोरी हटाइएको छ वा म्याद सकिएको छ।',
   'Disappears after 24 hours': '२४ घण्टापछि हराउँछ',
+  'Show balance': 'मौज्दात देखाउनुहोस्',
+  'Hide balance': 'मौज्दात लुकाउनुहोस्',
+  'Gone after 24 hours': '२४ घण्टापछि हराउँछ',
+  'Photos or video for your feed': 'तपाईंको फिडका लागि तस्बिर वा भिडियो',
+  'Vertical video, up to 90 seconds': 'ठाडो भिडियो, ९० सेकेन्डसम्म',
   'Preview': 'पूर्वावलोकन',
   'Your story': 'तपाईंको स्टोरी',
   'Caption (optional)': 'क्याप्सन (ऐच्छिक)',
@@ -851,6 +862,8 @@ const _ne = <String, String>{
   'Create an account': 'खाता बनाउनुहोस्',
   'I already have an account': 'मेरो खाता छ',
   'Saved': 'सुरक्षित गरिएका',
+  'Share': 'सेयर गर्नुहोस्',
+  'Profile copied. Paste it anywhere to share.': 'प्रोफाइल कपी भयो। सेयर गर्न जहाँ पनि टाँस्नुहोस्।',
   'You have not posted yet': 'तपाईंले अझै पोस्ट गर्नुभएको छैन',
   'Nothing here yet': 'यहाँ अझै केही छैन',
   'Follow people to fill this tab': 'यो ट्याबमा पोस्ट हेर्न मानिसहरूलाई फलो गर्नुहोस्',
@@ -943,6 +956,7 @@ const _ne = <String, String>{
   'Balance': 'मौज्दात',
   'Calls': 'कल',
   'Gift': 'उपहार',
+  'Original audio': 'मौलिक अडियो',
   'Could not confirm that this room ended. It may still be live. Return to rooms to check. No automatic retry was made.': 'कोठा अन्त्य भएको पुष्टि गर्न सकिएन। अझै लाइभ हुन सक्छ। जाँच गर्न कोठाहरूमा फर्कनुहोस्। स्वचालित रूपमा फेरि प्रयास गरिएको छैन।',
   'This room has changed. Close it and reopen the room.': 'यो कोठा परिवर्तन भएको छ। बन्द गरेर फेरि खोल्नुहोस्।',
   'Could not confirm this reaction. Refresh to check.': 'प्रतिक्रिया पुष्टि गर्न सकिएन। जाँच गर्न रिफ्रेस गर्नुहोस्।',
@@ -1050,6 +1064,11 @@ const _ne = <String, String>{
   'Photo access is off. Turn it on in Settings to choose photos or videos.': 'फोटो अनुमति बन्द छ। फोटो वा भिडियो छान्न सेटिङमा गएर खोल्नुहोस्।',
   'Photos or a text update': 'तस्बिर वा लेखिएको अपडेट',
   'Reel': 'रिल',
+  'likes': 'मन पराइयो',
+  'Room': 'रुम',
+  'Drafts': 'मस्यौदा',
+  'Start a live voice room': 'लाइभ भ्वाइस रुम सुरु गर्नुहोस्',
+  'Your unfinished posts': 'तपाईंका अधुरा पोस्टहरू',
   'Remove from saved': 'सुरक्षित गरिएकामध्येबाट हटाउनुहोस्',
   'Removed from saved': 'सुरक्षित गरिएकामध्येबाट हटाइयो',
   'Only the owner can add people': 'मालिकले मात्र मानिसहरू थप्न सक्छन्',
@@ -1129,6 +1148,8 @@ class EmptyState extends StatelessWidget {
   }
 }
 
+/// v4 brand: the knot mark (three-node weave, "sanjaal" = network), white on
+/// crimson, approved as icon option 2. Original artwork, drawn in code.
 class Logo extends StatelessWidget {
   const Logo({super.key, this.size = 72});
   final double size;
@@ -1137,13 +1158,56 @@ class Logo extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      alignment: Alignment.center,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(size * 0.22),
+        borderRadius: BorderRadius.circular(size * 0.23),
         color: brandRed,
       ),
-      child: Text('स', style: TextStyle(fontFamily: 'NotoDev', color: Colors.white, fontSize: size * 0.58, fontWeight: FontWeight.w700, height: 1.1)),
+      child: CustomPaint(painter: _KnotPainter(const Color(0xFFF4F1EA))),
     );
+  }
+}
+
+class _KnotPainter extends CustomPainter {
+  const _KnotPainter(this.color);
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = size.width / 72;
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 9 * k
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round;
+    final path = Path()
+      ..moveTo(36 * k, 14 * k)
+      ..lineTo(56 * k, 50 * k)
+      ..lineTo(16 * k, 50 * k)
+      ..close();
+    canvas.drawPath(path, stroke);
+    final dot = Paint()..color = color;
+    canvas.drawCircle(Offset(36 * k, 14 * k), 7.5 * k, dot);
+    canvas.drawCircle(Offset(56 * k, 50 * k), 7.5 * k, dot);
+    canvas.drawCircle(Offset(16 * k, 50 * k), 7.5 * k, dot);
+  }
+  @override
+  bool shouldRepaint(_KnotPainter old) => old.color != color;
+}
+
+/// v4 wordmark, direction A: bold lowercase, tight tracking, single accent.
+class Wordmark extends StatelessWidget {
+  const Wordmark({super.key, this.size = 26, this.color});
+  final double size;
+  final Color? color;
+  @override
+  Widget build(BuildContext context) {
+    return Text('sanjaal', style: TextStyle(
+      fontSize: size,
+      fontWeight: FontWeight.w800,
+      letterSpacing: -1.5 * (size / 26),
+      height: 1,
+      color: color ?? Theme.of(context).colorScheme.primary,
+    ));
   }
 }
 

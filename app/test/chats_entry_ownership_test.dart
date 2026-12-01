@@ -32,7 +32,15 @@ VoidCallback action(WidgetTester t, String label) => switch (label) {
               .first,
         )
         .onTap!,
-  _ => t.widget<TextButton>(find.widgetWithText(TextButton, label)).onPressed!,
+  // v4: Calls and Live rooms live in the hamburger menu; capture its callback.
+  _ => (() {
+    final cb = t
+        .widget<PopupMenuButton<String>>(
+          find.byType(PopupMenuButton<String>).first,
+        )
+        .onSelected!;
+    return () => cb(label == 'Calls' ? 'calls' : 'rooms');
+  })(),
 };
 void main() {
   for (final label in ['Calls', 'Live rooms', 'New chat', 'Conversation']) {

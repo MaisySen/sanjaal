@@ -161,7 +161,7 @@ void additionalCases() {
           await h.flush(t);
           await t.tap(find.byTooltip('New chat'));
           await h.flush(t);
-          await t.enterText(find.byType(TextField), 'asha');
+          await t.enterText(find.descendant(of: find.byType(NewChatPage), matching: find.byType(TextField)), 'asha');
           await h.flush(t);
           await t.tap(find.text('Asha Gurung'));
           await h.flush(t);
@@ -282,7 +282,7 @@ void additionalCases() {
           await n.search(t, 'asha');
           final oldRow = t.widget<ListTile>(find.byType(ListTile)).onTap!;
           final oldQuery = t
-              .widget<TextField>(find.byType(TextField))
+              .widget<TextField>(find.descendant(of: find.byType(NewChatPage), matching: find.byType(TextField)))
               .onChanged!;
           oldRow();
           await n.flush(t);

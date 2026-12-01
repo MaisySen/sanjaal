@@ -29,23 +29,39 @@ class PostController extends Controller
         // Keep viewer-specific state in the same database round trip as the feed.
         // These are live correlated checks, never cached access decisions.
         $uid = $viewer->id;
-        // The author and the reaction counts ride in the same database round trip as the posts (live correlated
-        // reads, never cached), so a feed page costs posts + media + hashtags instead of five sequential reads.
-        $q = Post::with(['media', 'hashtags'])->select('posts.*')->orderByDesc('id')
+        // The author, reaction counts and member controls ride in the same database round trip as the posts via
+        // to-one joins (users.id PK, member_controls.user_id PK, likes/bookmarks/follows uniques), so a feed page
+        // is one round trip without per-row correlated subqueries. Joins are deliberately to-one only: no row
+        // multiplication, so cursor pagination is unaffected. Response shape is unchanged.
+        $reactionCounts = DB::query()->from('likes')->select('post_id');
+        foreach (\App\Http\Controllers\ExtrasController::REACTIONS as $r) {
+            $reactionCounts->selectRaw("count(case when reaction = ? then 1 end) as \"_r_$r\"", [$r]);
+        }
+        $reactionCounts->groupBy('post_id');
+        $q = Post::with(['media', 'hashtags'])->select('posts.*')->orderByDesc('posts.id')
             ->whereNotExists(fn ($b) => $b->selectRaw('1')->from('blocks')->where(fn ($w) => $w
                 ->where(fn ($d) => $d->whereColumn('blocks.blocker_id', 'posts.user_id')->where('blocks.blocked_id', $uid))
                 ->orWhere(fn ($d) => $d->where('blocks.blocker_id', $uid)->whereColumn('blocks.blocked_id', 'posts.user_id'))))
-            ->selectRaw('exists(select 1 from bookmarks where bookmarks.post_id = posts.id and bookmarks.user_id = ?) as _saved', [$uid])
-            ->selectRaw('exists(select 1 from follows where follows.follower_id = ? and follows.followee_id = posts.user_id) as _following', [$uid])
-            ->selectRaw("(posts.user_id = ? or coalesce((select share_to_chat from member_controls where member_controls.user_id = posts.user_id), true)) as _can_share", [$uid])
-            ->selectRaw("(posts.user_id = ? or coalesce((select comments_from from member_controls where member_controls.user_id = posts.user_id), 'everyone') = 'everyone' or ((select comments_from from member_controls where member_controls.user_id = posts.user_id) = 'following' and exists(select 1 from follows where follows.follower_id = posts.user_id and follows.followee_id = ?))) as _can_comment", [$uid, $uid]);
-        foreach (['public_id', 'name', 'username', 'bio', 'avatar'] as $col) {
-            $q->selectRaw("(select users.$col from users where users.id = posts.user_id) as _a_$col");
-        }
-        foreach (\App\Http\Controllers\ExtrasController::REACTIONS as $r) {
-            $q->selectRaw("(select count(*) from likes where likes.post_id = posts.id and likes.reaction = ?) as _r_$r", [$r]);
-        }
-        $q->selectRaw('(select likes.reaction from likes where likes.post_id = posts.id and likes.user_id = ? limit 1) as _r_mine', [$uid]);
+            ->leftJoin('users as _author', '_author.id', '=', 'posts.user_id')
+            ->leftJoin('member_controls as _mc', '_mc.user_id', '=', 'posts.user_id')
+            ->leftJoin('bookmarks as _bm', fn ($j) => $j->on('_bm.post_id', '=', 'posts.id')->where('_bm.user_id', '=', $uid))
+            ->leftJoin('follows as _fw', fn ($j) => $j->on('_fw.followee_id', '=', 'posts.user_id')->where('_fw.follower_id', '=', $uid))
+            ->leftJoin('follows as _fa', fn ($j) => $j->on('_fa.follower_id', '=', 'posts.user_id')->where('_fa.followee_id', '=', $uid))
+            ->leftJoin('follows as _fa', fn ($j) => $j->on('_fa.follower_id', '=', 'posts.user_id')->where('_fa.followee_id', '=', $uid))
+            ->leftJoin('follows as _fa', fn ($j) => $j->on('_fa.follower_id', '=', 'posts.user_id')->where('_fa.followee_id', '=', $uid))
+            ->leftJoin('likes as _mine', fn ($j) => $j->on('_mine.post_id', '=', 'posts.id')->where('_mine.user_id', '=', $uid))
+            ->leftJoinSub($reactionCounts, '_rc', '_rc.post_id', '=', 'posts.id')
+            ->selectRaw('_bm.user_id IS NOT NULL as _saved')
+            ->selectRaw('_fw.follower_id IS NOT NULL as _following')
+            ->selectRaw('(posts.user_id = ? or coalesce(_mc.share_to_chat, true)) as _can_share', [$uid])
+            ->selectRaw("(posts.user_id = ? or coalesce(_mc.comments_from, 'everyone') = 'everyone' or (_mc.comments_from = 'following' and _fa.follower_id IS NOT NULL)) as _can_comment", [$uid])
+            ->selectRaw('_author.public_id as _a_public_id')
+            ->selectRaw('_author.name as _a_name')
+            ->selectRaw('_author.username as _a_username')
+            ->selectRaw('_author.bio as _a_bio')
+            ->selectRaw('_author.avatar as _a_avatar')
+            ->selectRaw('_mine.reaction as _r_mine')
+            ->selectRaw('_rc.*');
         if ($request->filled('kind')) {
             $q->where('kind', $request->kind);
         }

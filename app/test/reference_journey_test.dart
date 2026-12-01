@@ -13,6 +13,8 @@ import 'package:sanjaal/api.dart';
 import 'package:sanjaal/main.dart';
 import 'package:sanjaal/glass_nav.dart';
 import 'package:sanjaal/feed_page.dart';
+import 'package:sanjaal/rooms_page.dart';
+import 'package:sanjaal/creator_drafts_page.dart';
 import 'package:sanjaal/reels_page.dart';
 import 'package:sanjaal/upload_center.dart';
 import 'package:sanjaal/settings_page.dart';
@@ -24,7 +26,7 @@ Map<String,dynamic> person={'public_id':'me','username':'fixture','name':'Fixtur
 Map<String,dynamic> post(int i,{String kind='post'})=>{'public_id':'p$i','kind':kind,'body':'A community moment $i','media':[{'type':'image','url':'https://fixture.invalid/$i.png'}],'author':person,'likes_count':i,'comments_count':0};
 Future<void> flush(WidgetTester t)async{for(var i=0;i<4;i++){await t.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:15)));await t.pump(const Duration(milliseconds:150));}}
 Future<void> shot(WidgetTester t,String name)async{await t.pumpAndSettle();await t.runAsync(()async{final b=t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('reference-shot')));final image=await b.toImage(pixelRatio:2);final bytes=await image.toByteData(format:ui.ImageByteFormat.png);File('test/renders/reference_$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());});}
-Future<void> fixture(WidgetTester t,Future<void>Function(Session,List<Uri>)run,{Brightness mode=Brightness.dark,double scale=1,String language='en',bool small=false})async{
+Future<void> fixture(WidgetTester t,Future<void>Function(Session,List<Uri>)run,{Brightness mode=Brightness.dark,double scale=1,String language='en',bool small=false,List<Map<String,dynamic>>? postsOverride,Map<String,dynamic>? walletOverride})async{
  SharedPreferences.setMockInitialValues({});prefs.lang=language;addTearDown(()=>prefs.lang='en');
  t.view.physicalSize=small?const Size(320,640):const Size(390,844);t.view.devicePixelRatio=1;addTearDown(t.view.reset);
  final reads=<Uri>[];
@@ -32,9 +34,9 @@ Future<void> fixture(WidgetTester t,Future<void>Function(Session,List<Uri>)run,{
   if(r.url.path.endsWith('/oauth/token'))return json({'access_token':'x','expires_in':3600});
   if(r.url.path.endsWith('/auth/me'))return json({'user':person});reads.add(r.url);
   if(r.url.path.contains('/users/')&&!r.url.path.endsWith('/blocked'))return json({'user':person});
-  if(r.url.path.endsWith('/posts'))return json({'data':[for(var i=0;i<9;i++)post(i,kind:r.url.queryParameters['kind']??'post')],'next_cursor':null});
+  if(r.url.path.endsWith('/posts'))return json({'data':postsOverride??[for(var i=0;i<9;i++)post(i,kind:r.url.queryParameters['kind']??'post')],'next_cursor':null});
   if(r.url.path.endsWith('/stories'))return json({'data':[{'author':{'public_id':'other','username':'community'},'items':[],'all_viewed':false}]});
-  if(r.url.path.endsWith('/wallet'))return json({'balance':0,'entries':[],'topup':{'esewa':false},'cashout':{'available':false},'transfers_available':false,'transfer_replay':false});
+  if(r.url.path.endsWith('/wallet'))return json(walletOverride??{'balance':0,'entries':[],'topup':{'esewa':false},'cashout':{'available':false},'transfers_available':false,'transfer_replay':false});
   return json({'data':[],'next_cursor':null,'balance':0,'entries':[],'unread_messages':0});
  }));
 }
@@ -108,6 +110,34 @@ void main(){
    },mode:mode,language:language);
   });
  }}
+ testWidgets('demo content Home and money-off Wallet renders',(t)async{
+  final demoPosts=<Map<String,dynamic>>[
+   {'public_id':'d1','kind':'post','body':'Sunrise over Phewa Lake this morning. The water was perfectly still.','media':[{'type':'image','url':'https://fixture.invalid/d1.png'}],'author':{'public_id':'asha','username':'asha.g','name':'Asha Gurung','bio':null},'hashtags':['pokhara'],'likes_count':342,'comments_count':12,'created_at':DateTime.now().subtract(const Duration(hours:2)).toIso8601String()},
+   {'public_id':'d2','kind':'post','body':'New song out Friday. Here is a little clip from the studio.','media':[{'type':'image','url':'https://fixture.invalid/d2.png'}],'author':{'public_id':'maya','username':'mayarai','name':'Maya Rai','bio':null},'hashtags':<String>[],'likes_count':218,'comments_count':31,'created_at':DateTime.now().subtract(const Duration(hours:5)).toIso8601String()},
+  ];
+  final demoWallet=<String,dynamic>{'balance':1240,'entries':[],'topup':{'esewa':false},'cashout':{'available':false},'transfers_available':false,'transfer_replay':false};
+  for(final mode in [Brightness.light,Brightness.dark]){
+   await fixture(t,(s,reads)async{
+    await t.pumpAndSettle();
+    await t.drag(find.byWidgetPredicate((w)=>w is ListView && w.scrollDirection==Axis.vertical).first,const Offset(0,-520));await flush(t);
+    await shot(t,'demo_home_${mode.name}_en');
+    await t.drag(find.byWidgetPredicate((w)=>w is ListView && w.scrollDirection==Axis.vertical).first,const Offset(0,520));await flush(t);
+    await select(t,'Wallet');await t.pumpAndSettle();await shot(t,'wallet_locked_${mode.name}_en');
+    expect(t.takeException(),isNull);
+   },mode:mode,postsOverride:demoPosts,walletOverride:demoWallet);
+  }
+ });
+ testWidgets('Create sheet Room and Drafts rows open their real destinations',(t)async{
+  await fixture(t,(s,reads)async{
+   await t.tap(find.byTooltip(t_('Post')));await flush(t);
+   await t.tap(find.text(t_('Room')));await flush(t);
+   expect(find.byType(RoomsPage),findsOneWidget);expect(t.takeException(),isNull);
+   await t.pageBack();await flush(t);
+   await t.tap(find.byTooltip(t_('Post')));await flush(t);
+   await t.tap(find.text(t_('Drafts')));await flush(t);
+   expect(find.byType(CreatorDraftsPage),findsOneWidget);expect(t.takeException(),isNull);
+  });
+ });
  testWidgets('floating bar compacts on scrolling and expands on touch with five reachable destinations',(t)async{
   final semantics=t.ensureSemantics();
   await fixture(t,(s,reads)async{

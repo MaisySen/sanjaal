@@ -83,7 +83,7 @@ class _FeedPageState extends State<FeedPage> with SessionBoundState<FeedPage> {
           centerTitle: false,
           automaticallyImplyLeading: false,
           toolbarHeight: MediaQuery.textScalerOf(context).scale(14) > 20 ? 64 : 56,
-          title: const FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Row(mainAxisSize: MainAxisSize.min, children: [Logo(size: 32), SizedBox(width: 8), Text('Sanjaal', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -.8))])),
+          title: const FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Wordmark(size: 28)),
           actions: [
             IconButton(tooltip: t_('Post'), icon: const PhIcon('plus-square'), onPressed: onCompose),
             IconButton(tooltip: t_('Search'), icon: const PhIcon('magnifying-glass'), onPressed: () => _open(discoveryEntry(session))),
@@ -485,11 +485,13 @@ class _PostCardState extends State<PostCard> with SessionBoundState<PostCard> {
   @override void sessionRetired(){_closeDelete();}
   @override void dispose(){_closeDelete();super.dispose();}
   late int comments = (widget.post['comments_count'] as num?)?.toInt() ?? 0;
+  late int _likes = (widget.post['likes_count'] as num?)?.toInt() ?? 0;
   @override
   void didUpdateWidget(PostCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (sessionActive && !identical(oldWidget.post, widget.post)) {
       comments = (widget.post['comments_count'] as num?)?.toInt() ?? 0;
+      _likes = (widget.post['likes_count'] as num?)?.toInt() ?? 0;
     }
   }
 
@@ -600,6 +602,8 @@ class _PostCardState extends State<PostCard> with SessionBoundState<PostCard> {
     final tags = ((p['hashtags'] as List?)?.map((e) => e.toString()).toList() ?? <String>[]).where((tg) => !bodyLower.contains('#${tg.toLowerCase()}')).toList();
     final scheme = Theme.of(context).colorScheme;
     final name = (author['name'] ?? '').toString().isEmpty ? '@${author['username']}' : author['name'].toString();
+    final location = (p['location'] ?? '').toString();
+    final hasMedia = images.isNotEmpty || videos.isNotEmpty;
     final muted = Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
     if (widget.immersive && images.isNotEmpty && videos.isEmpty) {
       return _immersive(images, name, body, mine, scheme);
@@ -620,7 +624,7 @@ class _PostCardState extends State<PostCard> with SessionBoundState<PostCard> {
                   onTap: _openAuthor,
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, height: 1.2)),
-                    Text(name != '@${author['username']}' ? '@${author['username']} \u00b7 ${ago((p['created_at'] ?? '').toString())}' : ago((p['created_at'] ?? '').toString()), maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
+                    Text(location.isNotEmpty ? location : (name != '@${author['username']}' ? '@${author['username']} \u00b7 ${ago((p['created_at'] ?? '').toString())}' : ago((p['created_at'] ?? '').toString())), maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
                   ]),
                 ),
               ),
@@ -635,7 +639,7 @@ class _PostCardState extends State<PostCard> with SessionBoundState<PostCard> {
               )),
             ]),
           ),
-          if (body.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: Text(body, style: Theme.of(context).textTheme.bodyLarge)),
+          if (body.isNotEmpty && !hasMedia) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: Text(body, style: Theme.of(context).textTheme.bodyLarge)),
           if (p['poll'] is Map) Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 8), child: PollCard(key: ValueKey(p['public_id']), session: widget.session, post: p)),
           if (tags.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), child: Wrap(spacing: 10, children: [for (final tg in tags.take(4)) _tag(tg)])),
           if (images.isNotEmpty) Padding(
@@ -647,23 +651,46 @@ class _PostCardState extends State<PostCard> with SessionBoundState<PostCard> {
           ),
           for (final v in videos) Padding(padding: const EdgeInsets.only(top: 10), child: VideoTile(url: v['url'] as String)),
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
-            child: Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 4,
-              runSpacing: 2,
+            padding: const EdgeInsets.fromLTRB(4, 2, 4, 0),
+            child: Row(
               children: [
-                ReactionButton(session: widget.session, post: widget.post),
-                TextButton.icon(onPressed: _comments, icon: const PhIcon('chat-teardrop', size: 20), label: Text('$comments')),
-                if (!mine)
-                  TextButton.icon(
-                    onPressed: _gift,
-                    icon: const PhIcon('gift', size: 20),
-                    label: Text(t_('Gift')),
-                  ),
+                // Scale the labeled actions down on small phones with large text
+                // instead of overflowing the share/save icons off the edge.
+                Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Row(children: [
+                  ReactionButton(session: widget.session, post: widget.post, onCount: (n) { if (mounted && sessionActive) setState(() => _likes = n); }),
+                  TextButton.icon(onPressed: _comments, icon: const PhIcon('chat-teardrop', size: 20), label: Text('$comments')),
+                  if (!mine)
+                    TextButton.icon(
+                      onPressed: _gift,
+                      // Read-only until the server gift path is verified: lock badge, honest sheet copy.
+                      icon: const _LockedGiftIcon(size: 20),
+                      label: Text(t_('Gift')),
+                    ),
+                ]))),
+                if (widget.post['can_share_to_chat'] != false)
+                  IconButton(tooltip: t_('Share to chat'), icon: const PhIcon('paper-plane-tilt', size: 20), onPressed: () => _menu('share')),
+                IconButton(tooltip: widget.post['saved'] == true ? t_('Remove from saved') : t_('Save'), icon: PhIcon('bookmark-simple', size: 20, color: widget.post['saved'] == true ? scheme.primary : null), onPressed: _toggleSave),
               ],
             ),
           ),
+          if (_likes > 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+              child: Text('$_likes ${t_('likes')}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+            ),
+          if (body.isNotEmpty && hasMedia)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: '${(p['author'] as Map)['username']} ', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  TextSpan(text: body),
+                ]),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.3),
+              ),
+            ),
         ],
       ),
     );
@@ -764,6 +791,24 @@ class _PostCardState extends State<PostCard> with SessionBoundState<PostCard> {
 
 }
 
+/// Gift affordance with a lock badge: visible but read-only while gift sending
+/// stays unverified (money-off safeguard). The sheet explains the state.
+class _LockedGiftIcon extends StatelessWidget {
+  const _LockedGiftIcon({this.size = 20});
+  final double size;
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(width: size, height: size, child: Stack(children: [
+      Positioned(left: 0, top: 0, child: PhIcon('gift', size: size * .9)),
+      Positioned(right: 0, bottom: 0, child: Container(
+        decoration: BoxDecoration(color: scheme.surface, shape: BoxShape.circle),
+        child: PhIcon('lock-simple', size: size * .55, color: scheme.onSurfaceVariant),
+      )),
+    ]));
+  }
+}
+
 class CommentsSheet extends StatefulWidget {
   const CommentsSheet({super.key, required this.session, required this.postId, required this.postAuthorId});
   final Session session;
@@ -804,8 +849,21 @@ class _CommentsSheetState extends State<CommentsSheet> with SessionBoundState<Co
   int delta = 0;
   Map<String, dynamic>? replyTo;
 
+  String get _cacheKey => '${widget.session.user?['public_id']}:${widget.postId}';
+
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() {
+    super.initState();
+    final snap = widget.session.commentsCache[_cacheKey];
+    if (snap != null) {
+      items.addAll((snap['items'] as List).map((c) => Map<String, dynamic>.from(c as Map)));
+      nextCursor = snap['next_cursor'] as String?;
+      canComment = snap['can_comment'] != false;
+      _load(refresh: true);
+    } else {
+      _load();
+    }
+  }
   @override
   void dispose() { input.dispose(); scroll.dispose(); super.dispose(); }
 
@@ -834,6 +892,7 @@ class _CommentsSheetState extends State<CommentsSheet> with SessionBoundState<Co
       final firstLocal = items.indexWhere((c) => local.contains(c['public_id']));
       items.insertAll(firstLocal < 0 ? items.length : firstLocal, fresh);
       nextCursor = cursor;
+      widget.session.commentsCache[_cacheKey] = {'items': items.map((c) => Map<String, dynamic>.from(c)).toList(), 'next_cursor': nextCursor, 'can_comment': canComment};
     } catch (e) {
       if (mounted && sessionActive) error = e is ApiError ? t_(e.message) : t_('Comments could not be loaded.');
     } finally { if (mounted && sessionActive) setState(() => loading = false); }
@@ -952,7 +1011,8 @@ class _CommentsSheetState extends State<CommentsSheet> with SessionBoundState<Co
       ])),
       if (items.isEmpty && !loading && error == null) EmptyState(icon: Ph.mode_comment_outlined, title: t_('No comments yet'), hint: t_('Say something kind.')),
       for (final row in rows) tile(row.$1, reply: row.$2),
-      if (loading) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())),
+      if (loading && items.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())),
+      if (loading && items.isNotEmpty) const Padding(padding: EdgeInsets.symmetric(horizontal: 20), child: LinearProgressIndicator()),
       if (!loading && (error != null || nextCursor != null)) Padding(padding: const EdgeInsets.all(12), child: Column(children: [
         if (error != null) Text(error!),
         TextButton(onPressed: () => _load(refresh: error != null && retryRefresh), child: Text(t_(error != null ? 'Try again' : 'Load more comments'))),
@@ -1438,46 +1498,34 @@ class _VideoTileState extends State<VideoTile> with MediaVisibility<VideoTile> {
 
 
 /// Create sheet: pick what to make, then Continue.
-class CreateSheet extends StatefulWidget {
+class CreateSheet extends StatelessWidget {
   const CreateSheet({super.key});
-  @override
-  State<CreateSheet> createState() => _CreateSheetState();
-}
-
-class _CreateSheetState extends State<CreateSheet> {
-  String? picked;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    // v4: each row is a direct action; no selection step, no Continue button.
     Widget option(String id, String icon, String title, String sub) {
-      final on = picked == id;
       return Padding(
-        padding: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.only(bottom: 4),
         child: Semantics(
           button: true,
-          selected: on,
           child: Material(
-            color: on ? scheme.primary.withValues(alpha: .06) : scheme.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: on ? scheme.primary : scheme.outlineVariant, width: on ? 1.5 : 1),
-            ),
+            color: Colors.transparent,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
-              onTap: () => setState(() => picked = id),
+              onTap: () => Navigator.pop(context, id),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
                 child: Row(children: [
-                  ExcludeSemantics(child: PhIcon(icon, size: 28, color: on ? scheme.primary : scheme.onSurface)),
-                  const SizedBox(width: 18),
+                  ExcludeSemantics(child: PhIcon(icon, size: 24, color: scheme.onSurface)),
+                  const SizedBox(width: 16),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 2),
                     Text(sub, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
                   ])),
-                  const SizedBox(width: 12),
-                  ExcludeSemantics(child: PhIcon(on ? 'check-circle-fill' : 'circle', size: 22, color: on ? scheme.primary : scheme.outline)),
                 ]),
               ),
             ),
@@ -1492,17 +1540,13 @@ class _CreateSheetState extends State<CreateSheet> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(0, 4, 0, 22),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Sanjaal', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: -.4)),
-              const SizedBox(height: 10),
-              Text(t_('Create'), style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -.6)),
-            ]),
+            child: Text(t_('Create'), style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -.6)),
           ),
-          option('post', 'image', t_('Post'), t_('Photos or a text update')),
-          option('reel', 'video-camera', t_('Reel'), t_('Short video')),
-          option('story', 'camera', t_('Story'), t_('Disappears after 24 hours')),
-          const SizedBox(height: 8),
-          SizedBox(width: double.infinity, child: GlassAction(onPressed: picked == null ? null : () => Navigator.pop(context, picked), label: t_('Continue'))),
+          option('post', 'image', t_('Post'), t_('Photos or video for your feed')),
+          option('reel', 'video-camera', t_('Reel'), t_('Vertical video, up to 90 seconds')),
+          option('story', 'camera', t_('Story'), t_('Gone after 24 hours')),
+          option('room', 'waveform', t_('Room'), t_('Start a live voice room')),
+          option('drafts', 'note-pencil', t_('Drafts'), t_('Your unfinished posts')),
         ]),
       )),
     );

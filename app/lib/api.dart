@@ -164,6 +164,11 @@ class Session extends ChangeNotifier {
       : _unregisterPush = unregisterPush ?? Push.unregister;
   final Future<void> Function(Session) _unregisterPush;
   final uploadProgress = ValueNotifier<double?>(null);
+  /// First-page comments snapshots, keyed '<user>:<post>': a reopened sheet renders these
+  /// instantly while the network refresh replaces them (stale-while-revalidate).
+  final commentsCache = <String, Map<String, dynamic>>{};
+  /// Last loaded notification rows per user id, shown instantly on reopen while a refresh runs.
+  final notificationsCache = <String, List<Map<String, dynamic>>>{};
   int _uploadRequest = 0;
   http.MultipartRequest _trackedUpload(String path) {
     final request = ++_uploadRequest;

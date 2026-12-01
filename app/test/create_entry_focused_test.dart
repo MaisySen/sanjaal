@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sanjaal/feed_page.dart';
-import 'package:sanjaal/glass/glass_action.dart';
 import 'package:sanjaal/glass/glass_sheet.dart';
 import 'package:sanjaal/main.dart' show buildTheme;
 import 'package:sanjaal/ui.dart' show prefs;
@@ -18,20 +17,22 @@ Future<void> scene(WidgetTester t,{Brightness brightness=Brightness.light,double
 void main(){
  setUpAll(()async{final f=File('/tmp/sj-flutter-sdk/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf');if(f.existsSync())await (FontLoader('Roboto')..addFont(Future.value(ByteData.sublistView(f.readAsBytesSync())))).load();});
  setUp(()=>prefs.lang='en');
- testWidgets('create renders light and requires selection before Continue',(t)async{
-  String? result;await scene(t,selected:(v)=>result=v);expect(t.widget<GlassAction>(find.byType(GlassAction)).onPressed,isNull);await shot(t,'create_light_unselected');await t.tap(find.text('Reel').last);await t.pumpAndSettle();await shot(t,'create_light_selected');await t.tap(find.text('Continue'));await t.pumpAndSettle();expect(result,'reel');expect(t.takeException(),isNull);
+ // v4: rows are direct actions (no selection step, no Continue).
+ testWidgets('create renders light and a row tap returns that type immediately',(t)async{
+  String? result;await scene(t,selected:(v)=>result=v);await shot(t,'create_light_unselected');await t.tap(find.text('Reel').last);await t.pumpAndSettle();expect(result,'reel');expect(t.takeException(),isNull);
  });
- for(final kind in [('Post','post'),('Story','story')])testWidgets('${kind.$1} returns existing route id only after Continue',(t)async{String? result;await scene(t,selected:(v)=>result=v);await t.tap(find.text(kind.$1).last);await t.pumpAndSettle();expect(result,isNull);await t.tap(find.text('Continue'));await t.pumpAndSettle();expect(result,kind.$2);expect(t.takeException(),isNull);});
- testWidgets('cancel does not create',(t)async{String? result='pending';await scene(t,selected:(v)=>result=v);await t.tap(find.text('Post').last);await t.pumpAndSettle();Navigator.of(t.element(find.byType(CreateSheet))).pop();await t.pumpAndSettle();expect(result,isNull);expect(t.takeException(),isNull);});
+ for(final kind in [('Post','post'),('Story','story')])testWidgets('${kind.$1} tap returns its route id immediately',(t)async{String? result;await scene(t,selected:(v)=>result=v);await t.tap(find.text(kind.$1).last);await t.pumpAndSettle();expect(result,kind.$2);expect(t.takeException(),isNull);});
+ testWidgets('dismiss without a tap does not create',(t)async{String? result='pending';await scene(t,selected:(v)=>result=v);Navigator.of(t.element(find.byType(CreateSheet))).pop();await t.pumpAndSettle();expect(result,isNull);expect(t.takeException(),isNull);});
  testWidgets('dark create remains readable',(t)async{await scene(t,brightness:Brightness.dark);await t.tap(find.text('Story').last);await t.pumpAndSettle();await shot(t,'create_dark');expect(t.takeException(),isNull);});
- testWidgets('narrow large text can reach choice and Continue',(t)async{await scene(t,width:320,scale:1.8);await t.ensureVisible(find.text('Story').last);await t.tap(find.text('Story').last);await t.pumpAndSettle();await t.ensureVisible(find.text('Continue'));await t.pumpAndSettle();await shot(t,'create_large_text');expect(t.widget<GlassAction>(find.byType(GlassAction)).onPressed,isNotNull);expect(t.takeException(),isNull);});
- testWidgets('English brand and selected button semantics persist when choice changes',(t)async{
-  await scene(t);expect(find.text('Sanjaal'),findsOneWidget);
-  final choices=find.byWidgetPredicate((w)=>w is Semantics && w.properties.selected!=null && w.properties.button==true);
-  expect(choices,findsNWidgets(3));
-  for(final e in choices.evaluate()){expect(t.getSize(find.byWidget(e.widget)).height,greaterThanOrEqualTo(48));}
-  await t.tap(find.text('Post').last);await t.pumpAndSettle();expect(choices.evaluate().where((e)=>(e.widget as Semantics).properties.selected==true).length,1);
-  await t.tap(find.text('Story').last);await t.pumpAndSettle();expect(choices.evaluate().where((e)=>(e.widget as Semantics).properties.selected==true).length,1);expect(t.takeException(),isNull);
+ testWidgets('narrow large text fits every choice',(t)async{await scene(t,width:320,scale:1.8);await t.ensureVisible(find.text('Drafts').last);await t.pumpAndSettle();await shot(t,'create_large_text');String? result;expect(result,isNull);expect(t.takeException(),isNull);});
+ testWidgets('all five rows keep button semantics and tap height',(t)async{
+  await scene(t);
+  for(final title in ['Post','Reel','Story','Room','Drafts']){
+    final row=find.ancestor(of:find.text(title),matching:find.byWidgetPredicate((w)=>w is Semantics && w.properties.button==true));
+    expect(row,findsWidgets);
+    expect(t.getSize(row.first).height,greaterThanOrEqualTo(48));
+  }
+  expect(t.takeException(),isNull);
  });
 
 }

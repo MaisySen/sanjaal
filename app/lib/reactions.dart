@@ -19,10 +19,11 @@ const reactionEmoji = {
 
 /// Tap to react with a heart (tap again to remove). Long press to pick one of six reactions.
 class ReactionButton extends StatefulWidget {
-  const ReactionButton({super.key, required this.session, required this.post, this.dark = false});
+  const ReactionButton({super.key, required this.session, required this.post, this.dark = false, this.onCount});
   final Session session;
   final Map<String, dynamic> post;
   final bool dark;
+  final void Function(int count)? onCount;
 
   @override
   State<ReactionButton> createState() => _ReactionButtonState();
@@ -79,6 +80,7 @@ class _ReactionButtonState extends State<ReactionButton> with SessionBoundState<
           mine = confirmedMine as String?;
           count = confirmedCount;
         });
+        widget.onCount?.call(count);
       }
     } catch (e) {
       if (mounted && sessionActive) {

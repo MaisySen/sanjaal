@@ -12,7 +12,8 @@ import 'actions.dart';
 import 'api.dart';
 import 'chat_pages.dart';
 import 'conversation_receipt.dart';
-import 'feed_page.dart' show FeedList, SavedPage;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'feed_page.dart' show FeedList;
 import 'settings_page.dart';
 import 'ui.dart';
 
@@ -78,6 +79,7 @@ class ProfileHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final name = (user['name'] ?? '').toString();
     final bio = (user['bio'] ?? '').toString();
+    final location = (user['location'] ?? '').toString();
     String n(String k) => countsAvailable ? shortCount((user[k] as num?)?.toInt() ?? 0) : '-';
     final large = MediaQuery.textScalerOf(context).scale(14) > 19;
     Widget countCell((String, String) stat) {
@@ -98,10 +100,11 @@ class ProfileHeader extends StatelessWidget {
       const SizedBox(height: 12),
       if (name.isNotEmpty) Text(name, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
       Text('@${user['username']}', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+      if (location.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(location, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
       if (bio.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(bio)),
       const SizedBox(height: 16),
       actions,
-      const Divider(height: 16),
+      const SizedBox(height: 8),
     ]));
   }
 }
@@ -425,12 +428,12 @@ class _MePageState extends State<MePage> with SessionBoundState<MePage> {
         title: Text('@${s.user?['username'] ?? t_('Me')}'),
         leading: IconButton(tooltip: t_('Settings'), icon: const PhIcon('list'), onPressed: () => _open(SettingsPage(session: s))),
         actions: [
-          IconButton(tooltip: t_('Refresh profile'), onPressed: loading ? null : _load, icon: const PhIcon('arrow-clockwise')),
           if (widget.onCompose != null) IconButton(tooltip: t_('Post'), onPressed: _compose, icon: const PhIcon('plus')),
         ],
       ),
       body: ProfilePosts(
         key: ValueKey(_refresh),
+        includeSavedTab: true,
         session: s,
         query: {'username': (s.user?['username'] ?? '').toString()},
         emptyIcon: Ph.image_outlined,
@@ -452,21 +455,32 @@ class _MePageState extends State<MePage> with SessionBoundState<MePage> {
               onPressed: () => _open(EditProfilePage(session: s), refreshProfile: true),
             ),
             OutlinedButton.icon(
-              icon: const PhIcon('bookmark-simple', size: 18),
-              label: Text(t_('Saved')),
-              onPressed: () => _open(SavedPage(session: s)),
+              icon: const PhIcon('paper-plane-tilt', size: 18),
+              label: Text(t_('Share')),
+              onPressed: () => _shareProfile(s),
             ),
           ]),
         )]),
       ),
     );
   }
+
+  // v4 Share: copies the profile handle; profile deep links are not a live API path yet.
+  void _shareProfile(Session s) {
+    if (!sessionActive) return;
+    final username = (s.user?['username'] ?? '').toString();
+    if (username.isEmpty) return;
+    Clipboard.setData(ClipboardData(text: '@$username'));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t_('Profile copied. Paste it anywhere to share.'))));
+  }
 }
 
 /// Only content types backed by Sanjaal are shown. Reposts/tags are not fake tabs.
 class ProfilePosts extends StatefulWidget {
-  const ProfilePosts({super.key, required this.session, required this.query, required this.header, required this.emptyIcon, required this.emptyTitle, this.emptyHint, this.emptyAction, this.hideContent = false});
+  const ProfilePosts({super.key, required this.session, required this.query, required this.header, required this.emptyIcon, required this.emptyTitle, this.emptyHint, this.emptyAction, this.hideContent = false, this.includeSavedTab = false});
   final bool hideContent;
+  // Own profile only: adds the Saved tab, order reels/photos/saved per v4.
+  final bool includeSavedTab;
   final Session session;
   final Map<String, String> query;
   final Widget header;
@@ -478,8 +492,9 @@ class ProfilePosts extends StatefulWidget {
   State<ProfilePosts> createState() => _ProfilePostsState();
 }
 class _ProfilePostsState extends State<ProfilePosts> {
-  int tab = 0;
-  final visited = <int>{0};
+  // v4 icon order reels/photos/saved; the photos grid stays the landing tab.
+  late int tab = widget.includeSavedTab ? 1 : 0;
+  late final visited = <int>{tab};
   @override
   Widget build(BuildContext context) {
     if (widget.hideContent) {
@@ -487,18 +502,25 @@ class _ProfilePostsState extends State<ProfilePosts> {
         EmptyState(icon: Ph.person_off_outlined, title: t_('This member is blocked.')),
       ]);
     }
-    return IndexedStack(index: tab, children: [for (var i = 0; i < 2; i++)
+    // v4 own-profile order: reels, photos, saved. Other profiles keep posts, reels.
+    final tabs = widget.includeSavedTab ? const ['reel', 'post', 'saved'] : const ['post', 'reel'];
+    const icons = {'post': 'grid-nine', 'reel': 'play-circle', 'saved': 'bookmark-simple'};
+    const labels = {'post': 'Posts', 'reel': 'Reels', 'saved': 'Saved'};
+    return IndexedStack(index: tab, children: [for (var i = 0; i < tabs.length; i++)
     if (!visited.contains(i)) const SizedBox.shrink() else FeedList(
-      key: ValueKey(i), session: widget.session, query: {...widget.query, 'kind': i == 0 ? 'post' : 'reel'}, grid: true,
-      emptyIcon: i == 0 ? widget.emptyIcon : Ph.movie_outlined,
-      emptyTitle: i == 0 ? widget.emptyTitle : t_('No reels yet'),
-      emptyHint: i == 0 ? widget.emptyHint : t_('Share a short video with your community.'),
-      emptyAction: widget.emptyAction,
-      header: Column(children: [widget.header, Row(children: [for (var j = 0; j < 2; j++) Expanded(child: InkWell(
+      key: ValueKey(tabs[i]), session: widget.session,
+      query: tabs[i] == 'saved' ? const {} : {...widget.query, 'kind': tabs[i]},
+      path: tabs[i] == 'saved' ? '/saved' : '/posts',
+      grid: true,
+      emptyIcon: tabs[i] == 'post' ? widget.emptyIcon : (tabs[i] == 'reel' ? Ph.movie_outlined : Ph.bookmark_outline),
+      emptyTitle: tabs[i] == 'post' ? widget.emptyTitle : (tabs[i] == 'reel' ? t_('No reels yet') : t_('Nothing saved yet')),
+      emptyHint: tabs[i] == 'post' ? widget.emptyHint : (tabs[i] == 'reel' ? t_('Share a short video with your community.') : t_('Open the menu on a post and choose Save. Only you can see this list.')),
+      emptyAction: tabs[i] == 'saved' ? null : widget.emptyAction,
+      header: Column(children: [widget.header, Row(children: [for (var j = 0; j < tabs.length; j++) Expanded(child: InkWell(
         onTap: () => setState(() { tab = j; visited.add(j); }),
-        child: Semantics(selected: tab == j, button: true, label: t_(j == 0 ? 'Posts' : 'Reels'), child: Container(
+        child: Semantics(selected: tab == j, button: true, label: t_(labels[tabs[j]]!), child: Container(
           padding: const EdgeInsets.symmetric(vertical: 12), decoration: BoxDecoration(border: Border(bottom: BorderSide(width: 2, color: tab == j ? Theme.of(context).colorScheme.onSurface : Colors.transparent))),
-          child: PhIcon(j == 0 ? 'grid-nine' : 'play-circle', size: 25, color: tab == j ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.onSurfaceVariant),
+          child: PhIcon(icons[tabs[j]]!, size: 25, color: tab == j ? Theme.of(context).colorScheme.onSurface : Theme.of(context).colorScheme.onSurfaceVariant),
         )),
       ))])]),
     ),

@@ -206,7 +206,6 @@ void main() {
 await t.tap(find.byTooltip('Post').first);
           await flush(t);
           await tapText(t, 'Post');
-          await tapText(t, 'Continue');
           await tapText(t, 'Photos');
           // The default selection path: Compose pushed its own grid page backed
           // by NativeMediaLibrary, and its chooseCreatorMedia future is pending.

@@ -140,7 +140,6 @@ void main() {
             await t.tap(find.byTooltip('Post').first);
             await connected.flush(t);
             await connected.tapText(t, 'Post');
-            await connected.tapText(t, 'Continue');
             await connected.tapText(t, 'Photos');
             expect(find.byType(MediaLibraryPage), findsOneWidget);
             expect(writes, 0);
@@ -219,7 +218,7 @@ void main() {
               expect(await const UploadPendingStore().read('member'), savedBefore);
               expect(find.text('An earlier upload may already be posted. Check your profile before starting another.'), findsOneWidget);
               expect(find.text('Try again'), findsNothing);
-              expect(find.text('A moment worth keeping'), findsOneWidget);
+              expect(find.textContaining('A moment worth keeping', findRichText: true), findsOneWidget);
               await t.tap(find.descendant(of: find.byType(GlassNavBar), matching: find.byTooltip('Me')));
               await connected.flush(t);
               await t.tap(find.descendant(of: find.byType(GlassNavBar), matching: find.byTooltip('Home')));
@@ -251,7 +250,7 @@ void main() {
                 'original-photo',
               );
               expect(await const UploadPendingStore().read('member'), isNull);
-              expect(find.text('A moment worth keeping'), findsOneWidget);
+              expect(find.textContaining('A moment worth keeping', findRichText: true), findsOneWidget);
               expect(find.text('Your post is up.'), findsOneWidget);
               await connected.capture(t, key, 'photo-confirmed');
               await t.tap(
@@ -270,7 +269,7 @@ void main() {
                 ),
               );
               await connected.flush(t);
-              expect(find.text('A moment worth keeping'), findsOneWidget);
+              expect(find.textContaining('A moment worth keeping', findRichText: true), findsOneWidget);
             } else {
               center.retry();
               await connected.flush(t);

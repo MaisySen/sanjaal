@@ -11,7 +11,12 @@ The changed-source regression uses the actual CallView with synthetic long
 errors, small portrait and landscape dimensions, 1.8x text, English/Nepali
 content, a reachable/tappable End control and scrolling to the final error line.
 A negative control restores the old unbounded layout and must fail the same
-regression. Actual rendered pixels and complete tests are required before
+regression. The control synthesizes the regression with
+.github/ci/regress_call_status_layout.py, which reverts the scroll-fix block in
+the current lib/call_view.dart. It replaced the previous pinned-revision swap
+(7f984877 lib/call_page.dart) after CallPage gained a controller parameter
+(d404385): no committed revision both compiles against the current tree and
+still overflows. Reviewed against the actual workflow change before updating. Actual rendered pixels and complete tests are required before
 acceptance. No real call, camera, microphone or distribution action is involved.
 
 Candidate647295f passed66 focused tests and1132 whole-suite tests with one

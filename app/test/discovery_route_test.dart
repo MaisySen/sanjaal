@@ -74,12 +74,12 @@ Future<void> captureFreshness(
         await (key.currentContext!.findRenderObject()! as RenderRepaintBoundary)
             .toImage(pixelRatio: 2);
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    File('/downloads/sanjaal-discovery-review/freshness-$suffix.png')
+    File('test/renders/sanjaal-discovery-review/freshness-$suffix.png')
         .writeAsBytesSync(bytes!.buffer.asUint8List());
   });
 }
 
-void main() {
+void main() {Directory('test/renders/sanjaal-discovery-review').createSync(recursive:true);Directory('test/renders/sanjaal-highfidelity').createSync(recursive:true);
   setUpAll(() async {
     final font = FontLoader('Roboto')
       ..addFont(
@@ -98,7 +98,7 @@ void main() {
     (t) async {
       var reads = 0;
       final s = RouteSession(),
-          bytes = File('/downloads/sanjaal-highfidelity/mountain.jpg')
+          bytes = File('test/fixtures/mountain.jpg')
               .readAsBytesSync();
       await t.pumpWidget(
         MaterialApp(
@@ -154,7 +154,7 @@ void main() {
     (t) async {
       var reads = 0;
       final s = RouteSession();
-      final bytes = File('/downloads/sanjaal-highfidelity/mountain.jpg')
+      final bytes = File('test/fixtures/mountain.jpg')
           .readAsBytesSync();
       await t.pumpWidget(
         MaterialApp(
@@ -205,7 +205,7 @@ void main() {
     (t) async {
       var reads = 0;
       final s = RouteSession()..allowBlock = true;
-      final bytes = File('/downloads/sanjaal-highfidelity/mountain.jpg')
+      final bytes = File('test/fixtures/mountain.jpg')
           .readAsBytesSync();
       await t.pumpWidget(
         MaterialApp(
@@ -267,7 +267,7 @@ void main() {
         var reads = 0;
         final pending = Completer<DiscoveryPageData<DiscoveryTile>>(),
             s = RouteSession();
-        final bytes = File('/downloads/sanjaal-highfidelity/mountain.jpg')
+        final bytes = File('test/fixtures/mountain.jpg')
             .readAsBytesSync();
         await t.pumpWidget(
           RepaintBoundary(
@@ -356,7 +356,7 @@ void main() {
   ) async {
     var reads = 0;
     final s = RouteSession(),
-        bytes = File('/downloads/sanjaal-highfidelity/mountain.jpg')
+        bytes = File('test/fixtures/mountain.jpg')
             .readAsBytesSync();
     addTearDown(
       () => t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed),
@@ -420,7 +420,7 @@ void main() {
       var reads = 0;
       final pending = Completer<DiscoveryPageData<DiscoveryTile>>(),
           s = RouteSession(),
-          bytes = File('/downloads/sanjaal-highfidelity/mountain.jpg')
+          bytes = File('test/fixtures/mountain.jpg')
               .readAsBytesSync();
       await t.pumpWidget(
         MaterialApp(
@@ -479,7 +479,7 @@ void main() {
       (t) async {
         var reads = 0;
         final s = RouteSession();
-        final bytes = File('/downloads/sanjaal-highfidelity/mountain.jpg')
+        final bytes = File('test/fixtures/mountain.jpg')
             .readAsBytesSync();
         await t.pumpWidget(
           MaterialApp(

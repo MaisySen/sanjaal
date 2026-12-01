@@ -91,7 +91,7 @@ void main() {
             );
             final image = await boundary.toImage(pixelRatio: 1);
             final data = await image.toByteData(format: ui.ImageByteFormat.png);
-            await File('/downloads/sanjaal-onboarding-save-error.png')
+            await File('test/renders/sanjaal-onboarding-save-error.png')
                 .writeAsBytes(data!.buffer.asUint8List());
           });
           final reread = AppPrefs();

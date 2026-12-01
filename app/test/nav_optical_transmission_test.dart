@@ -8,7 +8,7 @@ import 'package:sanjaal/glass/glass_settings.dart';
 import 'package:sanjaal/main.dart' show buildTheme;
 import 'package:shared_preferences/shared_preferences.dart';
 
-void main() {
+void main() {Directory('test/renders/sanjaal-density-review').createSync(recursive:true);
   for (final dark in [false,true]) {
     for (final reduced in [false,true]) {
       testWidgets('nav optical transmission dark=$dark reduced=$reduced', (t) async {
@@ -28,7 +28,7 @@ void main() {
           if(!reduced){expect(left[0]-left[2],greaterThan(20));expect(right[2]-right[0],greaterThan(20));}
           else {expect(left,right);}
           final data=await image.toByteData(format:ui.ImageByteFormat.png);
-          File('/downloads/sanjaal-density-review/nav-optics-${dark?'dark':'light'}-${reduced?'reduced':'glass'}.png').writeAsBytesSync(data!.buffer.asUint8List());
+          File('test/renders/sanjaal-density-review/nav-optics-${dark?'dark':'light'}-${reduced?'reduced':'glass'}.png').writeAsBytesSync(data!.buffer.asUint8List());
           print('NAV_BACKGROUND_PIXELS dark=$dark reduced=$reduced left=$left right=$right');
         });
         await glassSettings.setReduced(false);

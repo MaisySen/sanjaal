@@ -26,7 +26,7 @@ Future<void> flush(WidgetTester t) async {
   }
 }
 
-void main() {
+void main() {Directory('test/renders/sanjaal-highfidelity').createSync(recursive:true);
   test(
     'cache keys isolate result generations and retired keys reject reuse',
     () async {
@@ -87,7 +87,7 @@ void main() {
       final scope = DiscoveryImageScope(),
           pending = Completer<http.StreamedResponse>();
       var reads = 0, decoded = 0, errors = 0;
-      final bytes = File('/downloads/sanjaal-highfidelity/mountain.jpg')
+      final bytes = File('test/fixtures/mountain.jpg')
           .readAsBytesSync();
       await http.runWithClient(
         () async {
@@ -171,7 +171,7 @@ void main() {
     (t) async {
       final session = Session()..user = {'public_id': 'fixture'};
       var requests = 0;
-      final bytes = File('/downloads/sanjaal-highfidelity/mountain.jpg')
+      final bytes = File('test/fixtures/mountain.jpg')
           .readAsBytesSync();
       await http.runWithClient(
         () async {

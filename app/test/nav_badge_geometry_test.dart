@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sanjaal/glass_nav.dart';
 import 'package:sanjaal/ph.dart';
 import 'package:sanjaal/main.dart' show buildTheme;
-void main() {
+void main() {Directory('test/renders/sanjaal-populated-review').createSync(recursive:true);
   setUpAll(() async {
     final font=FontLoader('Roboto')..addFont(File('${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf').readAsBytes().then((b)=>ByteData.sublistView(b)));await font.load();
   });
@@ -48,7 +48,7 @@ void main() {
       await t.tapAt(search.center);expect(taps.last,5);
       expect(t.takeException(),isNull);
       if(width==320 && scale==1.8) { await t.runAsync(()async {
-        final image=await(key.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage(pixelRatio:2);final data=await image.toByteData(format:ui.ImageByteFormat.png);File('/downloads/sanjaal-populated-review/nav-badge-$count.png').writeAsBytesSync(data!.buffer.asUint8List());
+        final image=await(key.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage(pixelRatio:2);final data=await image.toByteData(format:ui.ImageByteFormat.png);File('test/renders/sanjaal-populated-review/nav-badge-$count.png').writeAsBytesSync(data!.buffer.asUint8List());
       }); }
       await t.pumpWidget(const SizedBox());await t.pump();
     });

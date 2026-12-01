@@ -82,7 +82,7 @@ void main() {
           final image = await boundary.toImage(pixelRatio: 1);
           final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
           await File(
-            '/downloads/sanjaal-reopened-${language ? 'language' : 'appearance'}-error.png',
+            'test/renders/sanjaal-reopened-${language ? 'language' : 'appearance'}-error.png',
           ).writeAsBytes(bytes!.buffer.asUint8List());
           image.dispose();
         });

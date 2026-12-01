@@ -151,7 +151,7 @@ void main() {
                     as RenderRepaintBoundary)
                 .toImage(pixelRatio: 2);
         final data = await image.toByteData(format: ui.ImageByteFormat.png);
-        File('/downloads/sanjaal-immersive-retry-$language.png')
+        File('test/renders/sanjaal-immersive-retry-$language.png')
             .writeAsBytesSync(data!.buffer.asUint8List());
         image.dispose();
       });

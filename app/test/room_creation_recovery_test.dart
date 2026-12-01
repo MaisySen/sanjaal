@@ -39,11 +39,11 @@ void main() {
       await t.enterText(find.byType(TextField),'Community music');await t.pumpAndSettle();
       final scroll=find.descendant(of:find.byType(Dialog),matching:find.byType(SingleChildScrollView)).first;
       await t.drag(scroll,const Offset(0,1000));await t.pumpAndSettle();
-      Future<void> shot(String state)async{await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('room-title-shot'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('/downloads/sanjaal-room-title-$state.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});}
+      Future<void> shot(String state)async{await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('room-title-shot'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('test/renders/sanjaal-room-title-$state.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});}
       await shot('top');
       await t.drag(scroll,const Offset(0,-65));await t.pumpAndSettle();await shot('input');
       final cancel=find.text('Cancel');await t.ensureVisible(cancel);await t.pumpAndSettle();expect(cancel.hitTestable(),findsOneWidget);
-      await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('room-title-shot'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('/downloads/sanjaal-room-title-short.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});
+      await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('room-title-shot'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('test/renders/sanjaal-room-title-short.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});
       await t.tap(cancel);await t.pumpAndSettle();expect(writes,0);expect(find.byType(Dialog),findsNothing);expect(t.takeException(),isNull);
     },respond:(r)async{if(r.method=='POST')writes++;return h.json({'data':[]});});
   });
@@ -104,7 +104,7 @@ void main() {
               final data = await image.toByteData(
                 format: ui.ImageByteFormat.png,
               );
-              File('/downloads/sanjaal-room-creation-$language.png')
+              File('test/renders/sanjaal-room-creation-$language.png')
                   .writeAsBytesSync(data!.buffer.asUint8List());
               image.dispose();
             });

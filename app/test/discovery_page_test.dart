@@ -58,14 +58,14 @@ Future<void> shot(WidgetTester t, GlobalKey key, String name) async {
         await (key.currentContext!.findRenderObject()! as RenderRepaintBoundary)
             .toImage(pixelRatio: 2);
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
-    Directory('/downloads/sanjaal-discovery-review')
+    Directory('test/renders/sanjaal-discovery-review')
         .createSync(recursive: true);
-    File('/downloads/sanjaal-discovery-review/$name.png')
+    File('test/renders/sanjaal-discovery-review/$name.png')
         .writeAsBytesSync(data!.buffer.asUint8List());
   });
 }
 
-void main() {
+void main() {Directory('test/renders/sanjaal-discovery-review').createSync(recursive:true);Directory('test/renders/sanjaal-highfidelity').createSync(recursive:true);
   setUpAll(() async {
     for (final entry in [
       (
@@ -94,7 +94,7 @@ void main() {
           addTearDown(() => prefs.lang = 'en');
           final images = [
             for (final name in ['mountain', 'patan-bell', 'cat'])
-              File('/downloads/sanjaal-highfidelity/$name.jpg')
+              File('test/fixtures/$name.jpg')
                   .readAsBytesSync(),
           ];
           final queries = <Map<String, String>>[], opened = <String>[];
@@ -190,7 +190,7 @@ void main() {
     t,
   ) async {
     var reads = 0;
-    final images = File('/downloads/sanjaal-highfidelity/mountain.jpg')
+    final images = File('test/fixtures/mountain.jpg')
         .readAsBytesSync();
     final p = DiscoveryPaging<DiscoveryTile>(
       read: (q, c) async {
@@ -235,7 +235,7 @@ void main() {
     'detail route return retains loaded grid and scroll without refetch',
     (t) async {
       var reads = 0;
-      final images = File('/downloads/sanjaal-highfidelity/mountain.jpg')
+      final images = File('test/fixtures/mountain.jpg')
           .readAsBytesSync();
       final p = DiscoveryPaging<DiscoveryTile>(
         read: (q, c) async {
@@ -290,7 +290,7 @@ void main() {
   );
   testWidgets('initial error retries; failed refresh keeps grid', (t) async {
     var reads = 0;
-    final images = File('/downloads/sanjaal-highfidelity/mountain.jpg')
+    final images = File('test/fixtures/mountain.jpg')
         .readAsBytesSync();
     final p = DiscoveryPaging<DiscoveryTile>(
       read: (q, c) async {

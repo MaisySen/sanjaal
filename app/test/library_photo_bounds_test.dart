@@ -14,7 +14,7 @@ void main(){
  test('normalizer bounds both axes and preserves aspect ${size.$1}x${size.$2}',()async{
   final source=await image(size.$1,size.$2);final selected=await normalizeLibraryPhoto(source);expect(selected,isNotNull);
   final bytes=await selected!.readAsBytes();
-  File('/downloads/sanjaal-normalized-${size.$1}x${size.$2}.png').writeAsBytesSync(bytes);final codec=await ui.instantiateImageCodec(bytes);final frame=await codec.getNextFrame();
+  File('test/renders/sanjaal-normalized-${size.$1}x${size.$2}.png').writeAsBytesSync(bytes);final codec=await ui.instantiateImageCodec(bytes);final frame=await codec.getNextFrame();
   final width=frame.image.width,height=frame.image.height;
   expect(width,lessThanOrEqualTo(1280));expect(height,lessThanOrEqualTo(1280));
   expect((width/height)-(size.$1/size.$2),closeTo(0,.01));

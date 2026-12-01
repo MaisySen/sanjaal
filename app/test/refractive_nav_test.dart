@@ -24,7 +24,7 @@ Future<void> flush(WidgetTester t) async {
   await t.pump();
 }
 
-void main() {
+void main() {Directory('test/renders/sanjaal-highfidelity').createSync(recursive:true);
   setUpAll(() async {
     for (final entry in [
       (
@@ -59,7 +59,7 @@ void main() {
         addTearDown(t.view.reset);
         await t.runAsync(() async {
           final codec = await ui.instantiateImageCodec(
-            File('/downloads/sanjaal-highfidelity/mountain.jpg')
+            File('test/fixtures/mountain.jpg')
                 .readAsBytesSync(),
           );
           fixture.frameImage = (await codec.getNextFrame()).image;

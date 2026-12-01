@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sanjaal/main.dart' show buildTheme;
 import 'proposed_service_designs.dart';
 
-void main() {
+void main() {Directory('test/renders/sanjaal-pr-service-design').createSync(recursive:true);
   setUpAll(() async {
     final loader = FontLoader('Roboto');
     final root = Platform.environment['FLUTTER_ROOT'];
@@ -32,7 +32,7 @@ void main() {
           await t.runAsync(() async {
             final image = await (key.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage(pixelRatio:2);
             final data = await image.toByteData(format:ui.ImageByteFormat.png);
-            File('/downloads/sanjaal-pr-service-design/$name-${b.name}-$scale.png').writeAsBytesSync(data!.buffer.asUint8List());
+            File('test/renders/sanjaal-pr-service-design/$name-${b.name}-$scale.png').writeAsBytesSync(data!.buffer.asUint8List());
           });
           if (scale > 1) {
             await t.drag(find.byType(ListView), const Offset(0, -1000));
@@ -43,7 +43,7 @@ void main() {
             await t.runAsync(() async {
               final image = await (key.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage(pixelRatio:2);
               final data = await image.toByteData(format:ui.ImageByteFormat.png);
-              File('/downloads/sanjaal-pr-service-design/$name-${b.name}-$scale-scrolled.png').writeAsBytesSync(data!.buffer.asUint8List());
+              File('test/renders/sanjaal-pr-service-design/$name-${b.name}-$scale-scrolled.png').writeAsBytesSync(data!.buffer.asUint8List());
             });
           }
           await t.pumpWidget(const SizedBox());

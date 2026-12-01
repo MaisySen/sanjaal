@@ -29,7 +29,7 @@ Future<void> flush(WidgetTester t) async {
 
 void main() {
   setUpAll(() async {
-    Directory('/downloads/sanjaal-discovery-review').createSync(recursive: true);
+    Directory('test/renders/sanjaal-discovery-review').createSync(recursive: true);
     for (final f in [
       (
         'Roboto',
@@ -385,7 +385,7 @@ void main() {
                   format: ui.ImageByteFormat.png,
                 );
                 File(
-                  '/downloads/sanjaal-discovery-review/account-retry-$lang-${mode.name}.png',
+                  'test/renders/sanjaal-discovery-review/account-retry-$lang-${mode.name}.png',
                 ).writeAsBytesSync(bytes!.buffer.asUint8List());
                 image.dispose();
               });

@@ -80,12 +80,12 @@ Future<void> captureEntry(WidgetTester t, GlobalKey key, String name) async {
         await (key.currentContext!.findRenderObject()! as RenderRepaintBoundary)
             .toImage(pixelRatio: 2);
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
-    File('/downloads/sanjaal-discovery-review/$name.png')
+    File('test/renders/sanjaal-discovery-review/$name.png')
         .writeAsBytesSync(data!.buffer.asUint8List());
   });
 }
 
-void main() {
+void main() {Directory('test/renders/sanjaal-discovery-review').createSync(recursive:true);
   setUpAll(() async {
     final font = FontLoader('Roboto')
       ..addFont(

@@ -32,10 +32,10 @@ Future<void> save(WidgetTester t,GlobalKey key,String name)async {
   await t.runAsync(()async {
     final image=await(key.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage(pixelRatio:2);
     final data=await image.toByteData(format:ui.ImageByteFormat.png);
-    File('/downloads/sanjaal-populated-review/$name.png').writeAsBytesSync(data!.buffer.asUint8List());
+    File('test/renders/sanjaal-populated-review/$name.png').writeAsBytesSync(data!.buffer.asUint8List());
   });
 }
-void main(){
+void main(){Directory('test/renders/sanjaal-highfidelity').createSync(recursive:true);Directory('test/renders/sanjaal-populated-review').createSync(recursive:true);
   setUpAll(()async {
     for(final entry in [('Roboto','${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf'),('NotoDev','assets/fonts/NotoSansDevanagari.ttf'),('MaterialIcons','${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf')]){final font=FontLoader(entry.$1)..addFont(File(entry.$2).readAsBytes().then((b)=>ByteData.sublistView(b)));await font.load();}
   });
@@ -43,7 +43,7 @@ void main(){
     testWidgets('populated journeys $width $scale dark=$dark',(t)async {
       SharedPreferences.setMockInitialValues({});prefs.lang=width==320?'ne':'en';addTearDown(()=>prefs.lang='en');
       t.view.physicalSize=Size(width,844);t.view.devicePixelRatio=1;addTearDown(t.view.reset);
-      final images=[for(final n in ['mountain','patan-bell','cat'])File('/downloads/sanjaal-highfidelity/$n.jpg').readAsBytesSync()];
+      final images=[for(final n in ['mountain','patan-bell','cat'])File('test/fixtures/$n.jpg').readAsBytesSync()];
       feedImageProvider=(url){final i=int.tryParse(RegExp(r'photo-(\d+)').firstMatch(url)?.group(1)??'0')??0;return MemoryImage(images[[0,1,2,2,0,1,1,2,0,0,2,1][i%12]]);};addTearDown(()=>feedImageProvider=null);
       final session=PopulatedSession(),key=GlobalKey();
       await t.pumpWidget(RepaintBoundary(key:key,child:MaterialApp(debugShowCheckedModeBanner:false,theme:buildTheme(dark?Brightness.dark:Brightness.light,fontFamily:'Roboto',fontFamilyFallback:['NotoDev']),builder:(c,w)=>MediaQuery(data:MediaQuery.of(c).copyWith(textScaler:TextScaler.linear(scale)),child:w!),home:HomeShell(session:session))));

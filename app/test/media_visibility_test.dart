@@ -79,7 +79,7 @@ void foreground(WidgetTester t) {
     t.binding.handleAppLifecycleStateChanged(state);
   }
 }
-void main() {
+void main() {Directory('test/renders/sanjaal-discovery-review').createSync(recursive:true);
   setUpAll(()async{
     final font=FontLoader('Roboto')..addFont(File('${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf').readAsBytes().then((b)=>ByteData.sublistView(b)));
     await font.load();
@@ -103,7 +103,7 @@ void main() {
       expect(follows,0,reason:'retained reel must not borrow replacement login for Follow');
       expect(find.text('Old-session reel'),findsNothing);expect(video.playing.values.every((v)=>!v),isTrue);expect(t.takeException(),isNull);
       if(change=='same member'){
-        await t.runAsync(()async{final image=await (shot.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage(pixelRatio:2);final bytes=await image.toByteData(format:ui.ImageByteFormat.png);File('/downloads/sanjaal-discovery-review/reels-session-retired.png').writeAsBytesSync(bytes!.buffer.asUint8List());image.dispose();});
+        await t.runAsync(()async{final image=await (shot.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage(pixelRatio:2);final bytes=await image.toByteData(format:ui.ImageByteFormat.png);File('test/renders/sanjaal-discovery-review/reels-session-retired.png').writeAsBytesSync(bytes!.buffer.asUint8List());image.dispose();});
       }
       await t.pumpWidget(const SizedBox());await flush(t);
     },()=>MockClient((r)async{

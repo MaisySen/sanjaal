@@ -81,7 +81,7 @@ void main(){
   await t.tap(find.byTooltip(t_('Saved text')));await fixture.settle(t);expect(t.takeException(),isNull);
   await t.drag(find.byType(AlertDialog),const Offset(0,-1500));await fixture.settle(t);
   expect(find.text('Synthetic unsent message').hitTestable(),findsOneWidget);
-  await t.runAsync(()async{final b=find.byKey(const ValueKey('exit-shot')).evaluate().single.renderObject! as RenderRepaintBoundary;final image=await b.toImage(pixelRatio:2);final data=await image.toByteData(format:ui.ImageByteFormat.png);File('/downloads/sanjaal-chat-draft-${language}-${brightness.name}.png').writeAsBytesSync(data!.buffer.asUint8List());});
+  await t.runAsync(()async{final b=find.byKey(const ValueKey('exit-shot')).evaluate().single.renderObject! as RenderRepaintBoundary;final image=await b.toImage(pixelRatio:2);final data=await image.toByteData(format:ui.ImageByteFormat.png);File('test/renders/sanjaal-chat-draft-${language}-${brightness.name}.png').writeAsBytesSync(data!.buffer.asUint8List());});
  });}
  for(final mode in ['write','readback']){
  testWidgets('$mode failure keeps composer and never sends',(t)async{

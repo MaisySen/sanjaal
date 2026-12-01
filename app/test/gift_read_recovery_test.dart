@@ -112,7 +112,7 @@ void main() {
             )
             .toImage(pixelRatio: 2);
         final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-        File('/downloads/sanjaal-gift-read-recovery.png')
+        File('test/renders/sanjaal-gift-read-recovery.png')
             .writeAsBytesSync(bytes!.buffer.asUint8List());
         image.dispose();
       });
@@ -126,7 +126,7 @@ void main() {
       await t.runAsync(() async {
         final image=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('gift-shot'))).toImage(pixelRatio:2);
         final bytes=await image.toByteData(format:ui.ImageByteFormat.png);
-        File('/downloads/sanjaal-gift-read-restored.png').writeAsBytesSync(bytes!.buffer.asUint8List());image.dispose();
+        File('test/renders/sanjaal-gift-read-restored.png').writeAsBytesSync(bytes!.buffer.asUint8List());image.dispose();
       });
       expect(s.reads, 4);
       expect(find.textContaining('Gift sending is unavailable.'),findsOneWidget);

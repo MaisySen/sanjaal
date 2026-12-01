@@ -13,7 +13,7 @@ Future<void> shot(WidgetTester t,GlobalKey key,String name)async {
  final boundary=key.currentContext!.findRenderObject() as RenderRepaintBoundary;
  final image=await boundary.toImage(pixelRatio:2);
  final data=await image.toByteData(format:ui.ImageByteFormat.png);
- await File('/downloads/sj-nav-$name.png').writeAsBytes(data!.buffer.asUint8List());image.dispose();
+ await File('test/renders/sj-nav-$name.png').writeAsBytes(data!.buffer.asUint8List());image.dispose();
  });
 }
 void main(){

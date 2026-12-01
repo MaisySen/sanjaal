@@ -98,7 +98,7 @@ void main() {
             )
             .toImage(pixelRatio: 2);
         final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-        await File('/downloads/sanjaal-inbox-return-error.png')
+        await File('test/renders/sanjaal-inbox-return-error.png')
             .writeAsBytes(bytes!.buffer.asUint8List());
         image.dispose();
       });

@@ -69,7 +69,7 @@ Future<void> picture(WidgetTester t, GlobalKey key, String label) async {
         await (key.currentContext!.findRenderObject() as RenderRepaintBoundary)
             .toImage(pixelRatio: 2);
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    await File('/downloads/sj-inset-$label.png')
+    await File('test/renders/sj-inset-$label.png')
         .writeAsBytes(bytes!.buffer.asUint8List());
     image.dispose();
   });

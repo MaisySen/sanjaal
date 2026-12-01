@@ -86,7 +86,7 @@ void main() {
     await t.pumpWidget(RepaintBoundary(key:const ValueKey('paging-shot'),child:MaterialApp(debugShowCheckedModeBanner:false,theme:ThemeData(fontFamily:'Roboto'),home:ReelsPage(session:session,active:true))));await flush(t);await flush(t);
     await t.drag(find.byType(PageView),const Offset(0,-600));await flush(t);await t.pumpAndSettle();expect(session.queries.last['cursor'],'second');
     expect(find.text('Could not load more.'),findsOneWidget);
-    await t.runAsync(()async{final image=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('paging-shot'))).toImage(pixelRatio:1);final data=await image.toByteData(format:ui.ImageByteFormat.png);File('/downloads/sanjaal-reel-page-retry.png').writeAsBytesSync(data!.buffer.asUint8List());image.dispose();});
+    await t.runAsync(()async{final image=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('paging-shot'))).toImage(pixelRatio:1);final data=await image.toByteData(format:ui.ImageByteFormat.png);File('test/renders/sanjaal-reel-page-retry.png').writeAsBytesSync(data!.buffer.asUint8List());image.dispose();});
     session.fail=false;await t.tap(find.text('Try again'));await flush(t);await t.pumpAndSettle();expect(session.queries.last['cursor'],'second');expect(find.text('Retained reel 1'),findsOneWidget);expect(t.takeException(),isNull);await t.pumpWidget(const SizedBox());await flush(t);
   });
   testWidgets('reel swipes wait for explicit retry after pagination failure', (t) async {
@@ -168,7 +168,7 @@ void main() {
           );
           final image = await boundary.toImage(pixelRatio: 2);
           final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-          await File('/downloads/sanjaal-reels-retained-error.png')
+          await File('test/renders/sanjaal-reels-retained-error.png')
               .writeAsBytes(bytes!.buffer.asUint8List());
           image.dispose();
         });

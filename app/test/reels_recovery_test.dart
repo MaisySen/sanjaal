@@ -40,7 +40,7 @@ Map<String, dynamic> reel(String owner) => {
   'likes_count': 0,
   'comments_count': 0,
 };
-void main() {
+void main() {Directory('test/renders/sanjaal-discovery-review').createSync(recursive:true);
   setUpAll(() async {
     for (final font in [
       (
@@ -149,7 +149,7 @@ void main() {
                     format: ui.ImageByteFormat.png,
                   );
                   File(
-                    '/downloads/sanjaal-discovery-review/reels-recovery-$lang-${signedOut ? 'out' : 'account'}-${mode.name}.png',
+                    'test/renders/sanjaal-discovery-review/reels-recovery-$lang-${signedOut ? 'out' : 'account'}-${mode.name}.png',
                   ).writeAsBytesSync(bytes!.buffer.asUint8List());
                   image.dispose();
                 });

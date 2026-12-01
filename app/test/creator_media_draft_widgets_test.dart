@@ -75,11 +75,11 @@ void main(){
   await t.pumpWidget(RepaintBoundary(key:const ValueKey('draft-delete-short'),child:MaterialApp(debugShowCheckedModeBanner:false,theme:buildTheme(Brightness.light,fontFamily:'Roboto'),builder:(c,w)=>MediaQuery(data:MediaQuery.of(c).copyWith(textScaler:const TextScaler.linear(1.8)),child:w!),home:CreatorDraftsPage(session:session))));await t.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:60)));await t.pumpAndSettle();
   await t.drag(find.byType(ListView),const Offset(0,-300));await t.pumpAndSettle();await t.tap(find.byTooltip('Delete draft'));await t.pumpAndSettle();expect(t.takeException(),isNull);
   await t.ensureVisible(find.text('Keep'));await t.pumpAndSettle();expect(find.text('Keep').hitTestable(),findsOneWidget);
-  await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('draft-delete-short'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('/downloads/sanjaal-draft-delete-short.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});
+  await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('draft-delete-short'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('test/renders/sanjaal-draft-delete-short.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});
   await t.drag(find.descendant(of:find.byType(AlertDialog),matching:find.byType(SingleChildScrollView)).first,const Offset(0,-130));await t.pumpAndSettle();
-  await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('draft-delete-short'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('/downloads/sanjaal-draft-delete-short-middle.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});
+  await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('draft-delete-short'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('test/renders/sanjaal-draft-delete-short-middle.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});
   await t.drag(find.descendant(of:find.byType(AlertDialog),matching:find.byType(SingleChildScrollView)).first,const Offset(0,-500));await t.pumpAndSettle();
-  await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('draft-delete-short'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('/downloads/sanjaal-draft-delete-short-explanation.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});
+  await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('draft-delete-short'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('test/renders/sanjaal-draft-delete-short-explanation.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});
   await t.tap(find.text('Keep'));await t.pumpAndSettle();expect((await t.runAsync(()=>const CreatorMediaDraftStore().read('a')))!.length,1);expect(t.takeException(),isNull);await t.pumpWidget(const SizedBox());
  });
  testWidgets('compose media controls stay reachable in short keyboard viewport large text',(t)async{
@@ -88,11 +88,11 @@ void main(){
   final session=Session()..user={'public_id':'a'};final draft=CreatorMediaDraft('fixture','revision','Selected photo',false,false,['selected.png'],[3]);
   await t.pumpWidget(RepaintBoundary(key:const ValueKey('compose-short-shot'),child:MaterialApp(debugShowCheckedModeBanner:false,theme:buildTheme(Brightness.light,fontFamily:'Roboto'),builder:(c,w)=>MediaQuery(data:MediaQuery.of(c).copyWith(textScaler:const TextScaler.linear(1.8),viewInsets:const EdgeInsets.only(bottom:160)),child:w!),home:ComposePage(session:session,initialMediaDraft:draft,savedMediaFiles:[XFile.fromData(File('test/fixtures/ridge.png').readAsBytesSync(),path:'selected.png')]))));
   await t.pumpAndSettle();expect(t.takeException(),isNull);
-  Future<void> capture(String name)async{await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('compose-short-shot'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('/downloads/sanjaal-compose-short-$name.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});}
+  Future<void> capture(String name)async{await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('compose-short-shot'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('test/renders/sanjaal-compose-short-$name.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});}
   await capture('top');
   await t.ensureVisible(find.byType(TextField).first);await t.pumpAndSettle();await capture('input');
   await t.ensureVisible(find.text('Remove media'));await t.pumpAndSettle();expect(find.text('Remove media').hitTestable(),findsOneWidget);
-  await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('compose-short-shot'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('/downloads/sanjaal-compose-short.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});
+  await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('compose-short-shot'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('test/renders/sanjaal-compose-short.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});
   await t.tap(find.text('Remove media'));await t.pumpAndSettle();expect(t.takeException(),isNull);await t.pumpWidget(const SizedBox());
  });
  testWidgets('story audience and share controls stay reachable in short keyboard viewport large text',(t)async{
@@ -101,12 +101,12 @@ void main(){
   final session=Session()..user={'public_id':'a'};session.protectedStoriesEnabled=true;
   await t.pumpWidget(RepaintBoundary(key:const ValueKey('compose-short-shot'),child:MaterialApp(debugShowCheckedModeBanner:false,theme:buildTheme(Brightness.light,fontFamily:'Roboto'),builder:(c,w)=>MediaQuery(data:MediaQuery.of(c).copyWith(textScaler:const TextScaler.linear(1.8),viewInsets:const EdgeInsets.only(bottom:160)),child:w!),home:StoryComposePage(session:session,isVideo:false,file:XFile.fromData(File('test/fixtures/ridge.png').readAsBytesSync(),path:'selected.png')))));
   await t.pumpAndSettle();expect(t.takeException(),isNull);
-  Future<void> capture(String name)async{await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('compose-short-shot'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('/downloads/sanjaal-story-short-$name.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});}
+  Future<void> capture(String name)async{await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('compose-short-shot'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('test/renders/sanjaal-story-short-$name.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});}
   await capture('top');
   await t.ensureVisible(find.byType(TextField).first);await t.pumpAndSettle();await capture('input');
   await t.ensureVisible(find.text('Followers'));await t.pumpAndSettle();expect(find.text('Followers').hitTestable(),findsOneWidget);await capture('audience');
   await t.ensureVisible(find.text('Share story'));await t.pumpAndSettle();expect(find.text('Share story').hitTestable(),findsOneWidget);
-  await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('compose-short-shot'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('/downloads/sanjaal-story-short.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});
+  await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('compose-short-shot'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('test/renders/sanjaal-story-short.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});
   expect(find.text('Followers'),findsOneWidget);expect(t.takeException(),isNull);await t.pumpWidget(const SizedBox());
  });
  testWidgets('overlapping compose media callbacks open one picker and recover after Back',(t)async{
@@ -155,7 +155,7 @@ void main(){
   await t.pumpWidget(RepaintBoundary(key:const ValueKey('photo-preview-shot'),child:MaterialApp(debugShowCheckedModeBanner:false,theme:buildTheme(Brightness.light,fontFamily:'Roboto'),home:ComposePage(session:session,initialMediaDraft:draft,savedMediaFiles:[XFile.fromData(Uint8List.fromList([1,2,3]),path:'selected.png')]))));
   await t.pumpAndSettle();expect(t.takeException(),isNull);
   expect(find.text('Photo preview unavailable'),findsOneWidget);expect(find.text('Remove media').hitTestable(),findsOneWidget);
-  await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('photo-preview-shot'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('/downloads/sanjaal-compose-photo-preview.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});
+  await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('photo-preview-shot'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('test/renders/sanjaal-compose-photo-preview.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});
   await t.tap(find.text('Remove media'));await t.pumpAndSettle();expect(find.text('Photo preview unavailable'),findsNothing);expect(session.sent,isNull);
   await t.pumpWidget(const SizedBox());await t.pumpAndSettle();expect(t.takeException(),isNull);
  });
@@ -167,7 +167,7 @@ void main(){
   await t.pumpWidget(RepaintBoundary(key:const ValueKey('photo-preview-shot'),child:MaterialApp(debugShowCheckedModeBanner:false,theme:buildTheme(Brightness.light,fontFamily:'Roboto'),home:ComposePage(session:session,initialMediaDraft:draft,savedMediaFiles:[XFile('${root.path}/missing-photo.png')]))));
   await t.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:40)));await t.pumpAndSettle();expect(t.takeException(),isNull);
   expect(find.text('Photo preview unavailable'),findsOneWidget);expect(find.text('Remove media').hitTestable(),findsOneWidget);
-  await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('photo-preview-shot'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('/downloads/sanjaal-compose-photo-missing.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});
+  await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('photo-preview-shot'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('test/renders/sanjaal-compose-photo-missing.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});
   await t.tap(find.text('Remove media'));await t.pumpAndSettle();expect(find.text('Photo preview unavailable'),findsNothing);expect(session.sent,isNull);
   await t.pumpWidget(const SizedBox());await t.pumpAndSettle();expect(t.takeException(),isNull);
  });

@@ -50,7 +50,7 @@ class FixtureSession extends Session {
   return {'data':[],'next_cursor':null};
  }
 }
-void main(){
+void main(){Directory('test/renders/sanjaal-pr-aligned').createSync(recursive:true);
  // v4 golden references: the approved redesign boards and brand assets, stored
  // small in the repo so this harness has no /downloads dependency. They document
  // the acceptance target; the screens below must keep rendering error-free
@@ -79,7 +79,7 @@ void main(){
   if(screen=='reels'){final tab=tester.widget<GlassNavBar>(find.byType(GlassNavBar));tab.onSelected(1);for(var i=0;i<5;i++){await tester.pump(const Duration(milliseconds:100));}}
   final errors=<String>[];Object? e;while((e=tester.takeException())!=null){errors.add(e.toString());}
   print('EXACT_SCREEN_RESULT $screen width=$width scale=$scale ${brightness.name} errors=$errors');
-  await tester.runAsync(()async{final image=await(key.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage(pixelRatio:2);final data=await image.toByteData(format:ui.ImageByteFormat.png);File('/downloads/sanjaal-pr-aligned/aligned-$screen-${width.toInt()}-$scale-${brightness.name}.png').writeAsBytesSync(data!.buffer.asUint8List());});
+  await tester.runAsync(()async{final image=await(key.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage(pixelRatio:2);final data=await image.toByteData(format:ui.ImageByteFormat.png);File('test/renders/sanjaal-pr-aligned/aligned-$screen-${width.toInt()}-$scale-${brightness.name}.png').writeAsBytesSync(data!.buffer.asUint8List());});
   if(screen=='feed'){
     await tester.tap(find.descendant(of:find.byType(GlassNavBar),matching:find.byTooltip('Search')));
     for(var i=0;i<5;i++){await tester.pump(const Duration(milliseconds:100));}

@@ -129,7 +129,7 @@ class RealResponseConsentSession extends ConsentSession {
   }
 }
 
-void main() {
+void main() {Directory('test/renders/sanjaal-discovery-review').createSync(recursive:true);
   setUpAll(() async {
     final font = FontLoader('Roboto')
       ..addFont(
@@ -331,10 +331,10 @@ void main() {
             final bytes = await image.toByteData(
               format: ui.ImageByteFormat.png,
             );
-            Directory('/downloads/sanjaal-discovery-review')
+            Directory('test/renders/sanjaal-discovery-review')
                 .createSync(recursive: true);
             File(
-              '/downloads/sanjaal-discovery-review/consent-$width-$scale-${mode.name}.png',
+              'test/renders/sanjaal-discovery-review/consent-$width-$scale-${mode.name}.png',
             ).writeAsBytesSync(bytes!.buffer.asUint8List());
           });
           await t.drag(find.byType(ListView), const Offset(0, -500));

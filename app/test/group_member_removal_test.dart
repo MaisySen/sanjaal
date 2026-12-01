@@ -68,7 +68,7 @@ Future<void> capture(WidgetTester t, String name) => t.runAsync(() async {
   );
   final image = await boundary.toImage(pixelRatio: 2);
   final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-  File('/downloads/sanjaal-group-member-removal-$name.png')
+  File('test/renders/sanjaal-group-member-removal-$name.png')
       .writeAsBytesSync(bytes!.buffer.asUint8List());
   image.dispose();
 });

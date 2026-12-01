@@ -24,7 +24,7 @@ void main() {
     expect(t.getTopLeft(notice).dy,greaterThanOrEqualTo(0));
     expect(t.getBottomRight(notice).dy,lessThan(t.getTopLeft(find.byType(TextField)).dy));
     expect(chat.text,'Keep this draft');expect(t.takeException(),isNull);
-    await t.runAsync(()async{final img=await (key.currentContext!.findRenderObject() as RenderRepaintBoundary).toImage(pixelRatio:2);final data=await img.toByteData(format:ui.ImageByteFormat.png);File('/downloads/sanjaal-room-publish-notice.png').writeAsBytesSync(data!.buffer.asUint8List());img.dispose();});
+    await t.runAsync(()async{final img=await (key.currentContext!.findRenderObject() as RenderRepaintBoundary).toImage(pixelRatio:2);final data=await img.toByteData(format:ui.ImageByteFormat.png);File('test/renders/sanjaal-room-publish-notice.png').writeAsBytesSync(data!.buffer.asUint8List());img.dispose();});
     await t.pumpWidget(const SizedBox());chat.dispose();
   });
   for (final fail in [false,true]) {

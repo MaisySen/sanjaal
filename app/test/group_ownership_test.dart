@@ -112,7 +112,7 @@ Future<void> capture(WidgetTester t, String name) async {
     );
     final image = await boundary.toImage(pixelRatio: 2);
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    File('/downloads/sanjaal-group-ownership-$name.png')
+    File('test/renders/sanjaal-group-ownership-$name.png')
         .writeAsBytesSync(bytes!.buffer.asUint8List());
     image.dispose();
   });
@@ -668,7 +668,7 @@ void main() {
             final bytes = await image.toByteData(
               format: ui.ImageByteFormat.png,
             );
-            File('/downloads/sanjaal-group-ownership-confirm-$language.png')
+            File('test/renders/sanjaal-group-ownership-confirm-$language.png')
                 .writeAsBytesSync(bytes!.buffer.asUint8List());
             image.dispose();
           });

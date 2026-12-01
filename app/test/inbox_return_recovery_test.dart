@@ -22,6 +22,10 @@ class InboxFixture extends Session {
     Map<String, dynamic>? body,
     Map<String, String>? query,
   }) async {
+    if (path == '/stories') {
+      // v4 StoriesBar read: outside inbox read accounting.
+      return {'data': <dynamic>[]};
+    }
     reads++;
     if (fail) throw ApiError('Inbox refresh failed.');
     return {

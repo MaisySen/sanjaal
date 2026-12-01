@@ -11,6 +11,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:sanjaal/chat_pages.dart';
 import 'package:sanjaal/main.dart' show buildTheme;
+import 'package:sanjaal/ui.dart' show t_;
 
 import 'upload_center_test.dart' as h;
 import '../integration_test/native_group_journey.dart';
@@ -109,7 +110,11 @@ void main() {
           for (var i = 0; i < 8; i++) {
             await t.pump(const Duration(milliseconds: 200));
           }
-          await t.tap(find.widgetWithText(TextButton, 'Live rooms'));
+          // v4: Live rooms lives in the hamburger menu.
+          await t.tap(find.byTooltip(t_('Menu')));
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 500));
+          await t.tap(find.text(t_('Live rooms')));
           await h.flush(t);
           await t.pageBack();
           for (var i = 0; i < 8; i++) {

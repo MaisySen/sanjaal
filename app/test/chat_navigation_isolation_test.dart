@@ -62,7 +62,7 @@ void main() {
       await t.tap(find.text('Thread alpha'));
       await flush(t);
       final alphaState = t.state(find.byType(ChatPage));
-      await t.enterText(find.byType(TextField), 'Private alpha draft');
+      await t.enterText(find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'Message'), 'Private alpha draft');
       await flush(t);
       await t.pageBack();
       await flush(t);
@@ -80,7 +80,7 @@ void main() {
       await flush(t);
       expect(identical(t.state(find.byType(ChatPage)), alphaState), isFalse);
       expect(
-        t.widget<TextField>(find.byType(TextField)).controller!.text,
+        t.widget<TextField>(find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'Message')).controller!.text,
         isEmpty,
       );
       s.alpha.complete({
@@ -97,7 +97,7 @@ void main() {
       });
       await flush(t);
       expect(find.text('Late alpha private reply'), findsNothing);
-      await t.enterText(find.byType(TextField), 'Explicit beta message');
+      await t.enterText(find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'Message'), 'Explicit beta message');
       await t.tap(find.byTooltip('Send message'));
       await flush(t);
       expect(s.sends, ['/conversations/beta/messages']);

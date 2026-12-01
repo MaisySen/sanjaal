@@ -80,6 +80,7 @@ void main(){
   },()=>MockClient((r)async{
    if(r.url.path.endsWith('/oauth/token'))return reply({'access_token':'fixture','expires_in':3600});
    if(r.url.path.endsWith('/auth/me'))return reply({'user':{'public_id':owner,'username':owner}});
+   if(r.url.path.endsWith('/stories'))return reply({'data':[]}); // v4 StoriesBar read: outside inbox read accounting
    inboxReads++;return reply({'data':[{'public_id':'private-chat','type':'direct','title':'Private title','last_message':{'body':'Private preview','kind':'text','created_at':'2026-11-20T00:00:00Z'},'unread':0}]});
   }));
  });

@@ -717,6 +717,8 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
   final input = TextEditingController();
   final scroll = ScrollController();
   Timer? timer;
+  Timer? _pace;
+  Completer<void>? _paceDone;
   bool loading = true;
   bool fetching = false;
   bool loadingOlder = false;
@@ -829,7 +831,7 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
     await _fetch();
     if (!mounted || _closed) return;
     // Do not immediately hide a first-load error behind a second read.
-    if (error != null) await Future<void>.delayed(const Duration(seconds: 2));
+    if (error != null) await _pacedWait();
     while (mounted && !_closed) {
       await _awaitVisible();
       if (!mounted || _closed || !_active) break;
@@ -837,9 +839,20 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
       await _fetch(wait: true);
       if (!mounted || _closed) break;
       if (DateTime.now().difference(before) < const Duration(seconds: 2)) {
-        await Future<void>.delayed(const Duration(seconds: 2));
+        await _pacedWait();
       }
     }
+  }
+
+  // Pacing delay between long polls; cancelled on dispose so no timer
+  // outlives the page.
+  Future<void> _pacedWait() {
+    final done = Completer<void>();
+    _paceDone = done;
+    _pace = Timer(const Duration(seconds: 2), () {
+      if (!done.isCompleted) done.complete();
+    });
+    return done.future;
   }
 
   @override
@@ -848,6 +861,9 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
     _wakeVisible();
     _session.removeListener(_accountChanged);
     timer?.cancel();
+    _pace?.cancel();
+    final paceDone = _paceDone;
+    if (paceDone != null && !paceDone.isCompleted) paceDone.complete();
     scroll.dispose();
     input.dispose();
     super.dispose();

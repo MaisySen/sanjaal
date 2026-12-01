@@ -72,7 +72,7 @@ void main() {
             (s) => ChatsPage(session: s),
             () async {
               if (archived) {
-                await t.tap(find.byTooltip(t_('More')));
+                await t.tap(find.byTooltip(t_('Menu')));
                 await p.flush(t);
                 await t.tap(find.text(t_('Archived chats')));
                 await p.flush(t);
@@ -300,7 +300,7 @@ void extraRecoveryCases() {
         (s) => ChatsPage(session: s),
         () async {
           if (cancel) {
-            await t.tap(find.byTooltip(t_('More')));
+            await t.tap(find.byTooltip(t_('Menu')));
             await p.flush(t);
             await t.tap(find.text(t_('Archived chats')));
             await p.flush(t);

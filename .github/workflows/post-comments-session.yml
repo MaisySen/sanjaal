@@ -27,11 +27,17 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos > analyze.log 2>&1
       - run: flutter test test/post_comments_session_test.dart test/comments_journey_test.dart test/discovery_journey_test.dart --reporter expanded > focused.log 2>&1
-      - name: Historical comments ownership negative control
+      - name: Comments session-binding mutation negative control
         run: |
           cp lib/feed_page.dart /tmp/comments-protected.dart
           trap 'cp /tmp/comments-protected.dart lib/feed_page.dart' EXIT
-          git show bd595ebb8c2169dd38195c85e67d3867214317ca:app/lib/feed_page.dart > lib/feed_page.dart
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          p=Path('lib/feed_page.dart');s=p.read_text()
+          old='bool get sessionActive=>super.sessionActive && widget.postId==_openingPost;'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,'bool get sessionActive=>true; // negative control: ownership binding deliberately absent'))
+          PYCODE
           set +e
           timeout --kill-after=10s 90 flutter test test/post_comments_session_test.dart --plain-name 'comments retires loaded after same login' --reporter expanded > negative.log 2>&1
           result=$?

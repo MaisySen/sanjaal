@@ -21,7 +21,9 @@ import 'package:sanjaal/ph.dart';
 Future<void> wait(
   WidgetTester t,
   bool Function() condition, {
-  int tries = 80,
+  // 160 x 250ms = 40s: ANR-heavy CI emulators can take >20s to bring a
+  // camera controller ready; the condition itself is unchanged.
+  int tries = 160,
 }) async {
   for (var i = 0; i < tries; i++) {
     if (condition()) return;

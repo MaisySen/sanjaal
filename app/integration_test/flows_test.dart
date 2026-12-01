@@ -238,7 +238,10 @@ void main() {
       await binding.takeScreenshot('flow7_chat_list');
     });
     await step('s3', () async {
-      await tester.tap(find.widgetWithText(TextButton, 'Live rooms'));
+      // v4: Live rooms moved into the chats hamburger (reviewed gap decision).
+      await tester.tap(find.byTooltip('Menu'));
+      await _settle(tester, 2);
+      await tester.tap(find.text('Live rooms'));
       await _until(tester,find.text('No rooms live right now'));
       expect(find.byType(CircularProgressIndicator),findsNothing);
       await tester.pump(const Duration(milliseconds:500));

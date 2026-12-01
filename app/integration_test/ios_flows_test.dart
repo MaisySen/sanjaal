@@ -274,7 +274,10 @@ void main(){
   await capture('ios_chat_server_confirmed');
   await t.pageBack();await t.pump(const Duration(milliseconds:600));
   await stage('rooms navigation');
-  await t.tap(find.widgetWithText(TextButton,'Live rooms'));
+  // v4: Live rooms moved into the chats hamburger (reviewed gap decision).
+  await t.tap(find.byTooltip('Menu'));
+  await t.pump(const Duration(milliseconds:600));
+  await t.tap(find.text('Live rooms'));
   await until(t,()=>find.text('No rooms live right now').evaluate().isNotEmpty);
   await t.pump(const Duration(milliseconds:600));
   await capture('ios_rooms_loaded');

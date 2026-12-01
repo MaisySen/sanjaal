@@ -16,7 +16,9 @@ for t in ${NATIVE_FLOW_TARGETS:-smoke signed_in flows native_media upload_retry}
     extra="$extra --dart-define=E2E_VIEWER_TOKEN=$(cat /tmp/e2e/viewer-token.txt)"
   fi
   if [ "$t" = upload_retry ]; then
-    # Second disposable local API (port 8001): replay-safe uploads ON and a one-shot lost-response fault.
+    # Second disposable local API behind the loopback socket-gate proxy (tests
+    # hit 8002; proxy forwards to the fault-injecting API on 8003): replay-safe
+    # uploads ON and a one-shot lost-response fault.
     extra="--dart-define=API_BASE_URL=http://10.0.2.2:8002/api/v1 --dart-define=E2E_TOKEN_BASE=http://10.0.2.2:8002 --dart-define=E2E_TOKEN=$(cat /tmp/e2e/token.txt)"
   fi
   mkdir -p build/screenshots

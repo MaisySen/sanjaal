@@ -272,7 +272,16 @@ void main() {
         expect(frame.image.height, inInclusiveRange(1, 320));
         frame.image.dispose(); codec.dispose();
       });
-      await t.pump(const Duration(seconds: 1));
+      // Same pop-transition race as the camera reopen above: the launcher
+      // must be hit-testable (transition settled) before the tap lands.
+      await wait(
+        t,
+        () => find
+            .text('Open actual gallery')
+            .hitTestable()
+            .evaluate()
+            .isNotEmpty,
+      );
       await t.tap(find.text('Open actual gallery'));
       // The bridge seeded a known synthetic image in Android MediaStore. No fake
       // library adapter, thumbnail override or request bypass is used here.
@@ -373,7 +382,14 @@ void main() {
           ),
         ),
       );
-      await t.pump(const Duration(seconds: 1));
+      await wait(
+        t,
+        () => find
+            .text('Review selected story')
+            .hitTestable()
+            .evaluate()
+            .isNotEmpty,
+      );
       await t.tap(find.text('Review selected story'));
       await wait(t, () => find.text('Followers').evaluate().isNotEmpty);
       await t.tap(find.byTooltip('Who can see this story'));

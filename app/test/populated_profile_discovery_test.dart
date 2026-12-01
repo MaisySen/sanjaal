@@ -11,7 +11,7 @@ import 'package:sanjaal/glass_nav.dart';
 import 'package:sanjaal/main.dart' show HomeShell,buildTheme;
 import 'package:sanjaal/profile_pages.dart';
 import 'package:sanjaal/search_page.dart';
-import 'package:sanjaal/ui.dart' show prefs;
+import 'package:sanjaal/ui.dart' show prefs, t_;
 import 'package:shared_preferences/shared_preferences.dart';
 
 final member=<String,dynamic>{'public_id':'review','username':'mira','name':'Mira Chen','bio':'Mountain trails, quiet streets and everyday finds.','posts_count':24,'followers_count':12340,'following_count':204,'avatar_url':null,'is_me':true};
@@ -57,7 +57,7 @@ void main(){
       expect(t.takeException(),isNull);
       // Reels profile tab is a real separately fetched grid, not playback proof.
       await t.drag(find.byType(CustomScrollView).last,const Offset(0,800));await t.pumpAndSettle();
-      final tab=find.descendant(of:find.byType(ProfilePosts),matching:find.byWidgetPredicate((w)=>w is Semantics && w.properties.button==true && w.properties.label!=null && w.properties.selected==false));
+      final tab=find.descendant(of:find.byType(ProfilePosts),matching:find.byWidgetPredicate((w)=>w is Semantics && w.properties.button==true && w.properties.label==t_('Reels')));
       expect(tab,findsOneWidget);
       {await t.tap(tab);await t.pumpAndSettle();await save(t,key,'profile-reels-$suffix');expect(session.reads.any((p)=>p.contains('kind: reel')),isTrue);}
       t.widget<GlassNavBar>(find.byType(GlassNavBar)).onSearch!();await t.pumpAndSettle();

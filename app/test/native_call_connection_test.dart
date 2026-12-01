@@ -1,6 +1,6 @@
 // Pinned-SDK adapter contract tests intentionally construct its internal peer
 // handle types. Production access and version guards are reviewed separately.
-// ignore_for_file: implementation_imports
+// ignore_for_file: implementation_imports, invalid_use_of_internal_member
 import 'dart:async';
 
 import 'package:flutter/services.dart';

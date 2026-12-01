@@ -2,9 +2,6 @@
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'profile_journey_test.dart' as review;
-import 'dart:io';
-import 'package:flutter/services.dart';
-import 'profile_journey_test.dart' as review;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sanjaal/reels_page.dart';

@@ -25,7 +25,7 @@ void main(){
    await f.fixture(t,(s,reads)async{
     await t.pumpWidget(MaterialApp(home:NotificationsPage(session:s)));await f.flush(t);await t.pumpAndSettle();
     final page=t.state(find.byType(NotificationsPage));final list=t.state(find.byType(Scrollable).last);
-    final refresh=t.widget<RefreshIndicator>(find.byType(RefreshIndicator)).onRefresh;
+    
     t.widget<IconButton>(find.byWidgetPredicate((w)=>w is IconButton && w.tooltip=='Refresh')).onPressed!();await f.flush(t);expect(gets,2);
     await t.drag(find.byType(Scrollable).last,const Offset(0,450));await t.pump(const Duration(seconds:1));await f.flush(t);expect(gets,2,reason:'coalesce while current HTTP is pending');
     if(detail){await t.tap(find.textContaining('@initial'));await f.flush(t);await t.pumpAndSettle();expect(find.byType(UserProfilePage),findsOneWidget);await t.pageBack();await f.flush(t);await t.pumpAndSettle();expect(identical(page,t.state(find.byType(NotificationsPage))),isTrue);expect(identical(list,t.state(find.byType(Scrollable).last)),isTrue);expect(gets,2);}

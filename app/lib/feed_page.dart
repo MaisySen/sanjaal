@@ -355,7 +355,6 @@ class FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin, 
     ]);
   }
 
-  @override
   Future<void> _pullRefresh() => Future.wait([
     load(refresh: true),
     if (widget.extraRefresh != null) widget.extraRefresh!(),

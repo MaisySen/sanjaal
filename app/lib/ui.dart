@@ -1113,7 +1113,7 @@ class Avatar extends StatelessWidget {
     return CircleAvatar(
       radius: radius,
       backgroundColor: _tones[name.hashCode.abs() % _tones.length],
-      foregroundImage: url == null ? null : NetworkImage(url),
+      foregroundImage: url == null ? null : ResizeImage(NetworkImage(url), width: (radius * 2 * 3).round(), policy: ResizeImagePolicy.fit),
       // A missing remote avatar keeps the existing initials fallback. The
       // optional decoration image must not become an unhandled page error.
       onForegroundImageError: url == null ? null : (Object _, StackTrace? _) {},

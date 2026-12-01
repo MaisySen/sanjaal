@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   archive:
-    if: github.repository == 'MaisySen/sanjaal' && github.ref == 'refs/heads/ios-testflight-v4' && contains(github.event.head_commit.message, '[ios-go]')
+    if: github.repository == 'MaisySen/sanjaal' && github.ref == 'refs/heads/ios-testflight-v4' && contains(github.event.head_commit.message, '[ios-go:7af8bad930ae]') && contains(github.event.head_commit.message, '[owner-compliance-confirmed]') && contains(github.event.head_commit.message, '[owner-2fa-ready]')
     environment: sanjaal-private-signing
     runs-on: macos-latest
     timeout-minutes: 45

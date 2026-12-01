@@ -49,7 +49,23 @@ jobs:
           php artisan route:cache && php artisan event:cache
           php artisan test
           php artisan route:clear && php artisan event:clear
-          PG_RACE=1 php artisan test tests/Concurrency
+          # Concurrency invariants each require their own explicitly disposable
+          # PostgreSQL (socket dir under /tmp, fixed port and database name are
+          # asserted by the tests so they can never touch a shared server).
+          # PostgresRaceTest accepts the job's postgres:18 service database.
+          PG_RACE=1 php artisan test tests/Concurrency/PostgresRaceTest.php
+          PG_IMAGE=postgres:18-alpine@sha256:b6972e1115a4ff8eba5d7f7d19184926d1e16d7d1136ae1e1a7ebf286da0f015
+          for spec in report:54387:sjreport_test:ReportStatusRaceTest ownership:54388:sjownership_test:GroupOwnershipRaceTest; do
+            name=$(echo "$spec" | cut -d: -f1); port=$(echo "$spec" | cut -d: -f2); db=$(echo "$spec" | cut -d: -f3); tfile=$(echo "$spec" | cut -d: -f4)
+            dir=$(mktemp -d "/tmp/sj-${name}-pg.XXXXXXXX")
+            mkdir -p "$dir/data" "$dir/socket"
+            chown -R 70:70 "$dir" && chmod 700 "$dir/data" && chmod 777 "$dir" "$dir/socket"
+            docker run -d --name "sj-${name}-pg" -e POSTGRES_USER=sanjaal -e POSTGRES_PASSWORD=local-fixture-only -e POSTGRES_DB="$db" -e PGDATA="$dir/data" -v "$dir:$dir" -p "$port:5432" "$PG_IMAGE" -c unix_socket_directories="$dir/socket"
+            ready=0; for i in $(seq 1 60); do docker exec "sj-${name}-pg" pg_isready -U sanjaal -d "$db" -q && ready=1 && break; sleep 1; done
+            test "$ready" = 1
+            PG_RACE=1 DB_HOST="$dir/socket" DB_PORT="$port" DB_DATABASE="$db" php artisan test "tests/Concurrency/${tfile}.php"
+            docker rm -f "sj-${name}-pg"
+          done
         env:
           APP_KEY: base64:Y2ktb25seS1rZXktbm90LWEtc2VjcmV0LTMyYnl0ZXM=
           DB_CONNECTION: pgsql

@@ -69,10 +69,8 @@ void main() {
     expect(armed?.statusCode, 200, reason: 'fault switch must be armed on the disposable server');
 
     await tester.tap(find.byTooltip('Post'));
-    await _until(tester, find.text('Continue'));
-    await tester.tap(find.text('Post').last);
-    await tester.pump();
-    await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+    await _until(tester, find.text('Create'));
+    await tester.tap(find.text('Photos or video for your feed'));
     await _until(tester, find.byType(TextField));
     await tester.tap(find.byType(TextField).first);
     await tester.pump(const Duration(milliseconds: 500));

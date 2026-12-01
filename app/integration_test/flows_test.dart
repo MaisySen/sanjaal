@@ -111,10 +111,8 @@ void main() {
 
     await step('poll', () async {
       await tester.tap(find.byTooltip('Post'));
-      await _until(tester, find.text('Continue'));
-      await tester.tap(find.text('Post').last);
-      await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+      await _until(tester, find.text('Create'));
+      await tester.tap(find.text('Photos or video for your feed'));
       await _until(tester, find.byType(TextField));
       await _type(tester, find.byType(TextField), 'Emulator poll: meetup day?');
       await tester.tap(find.text('Poll'));
@@ -195,10 +193,8 @@ void main() {
     });
     await step('s1', () async {
       await tester.tap(find.byTooltip('Post'));
-      await _until(tester, find.text('Continue'));
-      await tester.tap(find.text('Post').last);
-      await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+      await _until(tester, find.text('Create'));
+      await tester.tap(find.text('Photos or video for your feed'));
       await _until(tester, find.byType(TextField));
       await _type(tester, find.byType(TextField), 'Posted from the emulator run #sanjaal');
       await tester.pump();

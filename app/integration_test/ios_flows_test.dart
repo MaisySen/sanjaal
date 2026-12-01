@@ -160,10 +160,8 @@ void main(){
   expect(session.user?['name'],'Synthetic Member');
   await stage('post composer');
   await t.tap(find.byTooltip('Post'));
-  await until(t,()=>find.text('Post').evaluate().isNotEmpty);
-  await until(t,()=>find.text('Continue').evaluate().isNotEmpty);
-  await t.tap(find.text('Post').last);await t.pump(const Duration(milliseconds:300));
-  await t.tap(find.widgetWithText(FilledButton,'Continue'));
+  await until(t,()=>find.text('Create').evaluate().isNotEmpty);
+  await t.tap(find.text('Photos or video for your feed'));
   await until(t,()=>find.byType(TextField).evaluate().isNotEmpty);
   final caption='iOS simulator local post ${DateTime.now().millisecondsSinceEpoch}';
   await t.tap(find.byType(TextField).first);await t.enterText(find.byType(TextField).first,caption);
@@ -210,9 +208,8 @@ void main(){
   }
   final armed=await t.runAsync(()=>http.post(Uri.parse('$base/e2e/fault-arm'),headers:headers).timeout(const Duration(seconds:20)));
   expect(armed!.statusCode,200);
-  await t.tap(find.byTooltip('Post'));await until(t,()=>find.text('Continue').evaluate().isNotEmpty);
-  await t.tap(find.text('Post').last);await t.pump();
-  await t.tap(find.widgetWithText(FilledButton,'Continue'));
+  await t.tap(find.byTooltip('Post'));await until(t,()=>find.text('Create').evaluate().isNotEmpty);
+  await t.tap(find.text('Photos or video for your feed'));
   await until(t,()=>find.byType(TextField).evaluate().isNotEmpty);
   final retryMarker='iOS manual retry ${DateTime.now().millisecondsSinceEpoch}';
   await t.enterText(find.byType(TextField).first,retryMarker);

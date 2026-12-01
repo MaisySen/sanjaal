@@ -69,7 +69,10 @@ void main() {
       await t.widget<RefreshIndicator>(find.byType(RefreshIndicator)).onRefresh();await flush(t);
       expect(find.text('Community music'),findsOneWidget);expect(find.text('Shared a post'),findsOneWidget);expect(find.text('Could not refresh.'),findsOneWidget);
       await t.tap(find.text('Try again'));await flush(t);expect(reads,3);expect(find.text('Could not refresh.'),findsNothing);expect(t.takeException(),isNull);
-    },(_)async=>++reads==2?reply({'message':'Temporary failure'},503):reply({'data':[{'public_id':'chat','title':'Community music','last_message':{'kind':'post','created_at':'2026-11-17T00:00:00Z'}}]}));
+    },(r)async{
+      if(r.url.path.endsWith('/stories'))return reply({'data':[]});
+      return ++reads==2?reply({'message':'Temporary failure'},503):reply({'data':[{'public_id':'chat','title':'Community music','last_message':{'kind':'post','created_at':'2026-11-17T00:00:00Z'}}]});
+    });
   });
 
   for(final page in ['calls','rooms']){
@@ -94,13 +97,20 @@ void main() {
     });
   }
 
-  testWidgets('empty inbox has a direct create action and visible calls and rooms', (t) async {
+  testWidgets('empty inbox has a direct create action and calls and rooms in the menu', (t) async {
     await withSession(t, (s) async {
       await t.pumpWidget(app(ChatsPage(session: s)));
       await flush(t);
       expect(find.text('Start a conversation'), findsOneWidget);
-      expect(find.widgetWithText(TextButton, 'Calls'), findsOneWidget);
-      expect(find.widgetWithText(TextButton, 'Live rooms'), findsOneWidget);
+      // v4: Calls and Live rooms live in the hamburger menu, not the inbox body.
+      await t.tap(find.byTooltip('Menu'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      expect(find.text('Calls'), findsOneWidget);
+      expect(find.text('Live rooms'), findsOneWidget);
+      await t.tapAt(const Offset(200, 500));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
       await t.tap(find.widgetWithText(FilledButton, 'New chat'));
       await flush(t);
       expect(find.byType(NewChatPage), findsOneWidget);
@@ -108,11 +118,15 @@ void main() {
   });
 
   for (final destination in ['Calls', 'Live rooms']) {
-    testWidgets('inbox opens $destination without a menu', (t) async {
+    testWidgets('inbox opens $destination from the menu', (t) async {
       await withSession(t, (s) async {
         await t.pumpWidget(app(ChatsPage(session: s)));
         await flush(t);
-        await t.tap(find.widgetWithText(TextButton, destination));
+        // v4: destinations live in the hamburger menu.
+        await t.tap(find.byTooltip('Menu'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 500));
+        await t.tap(find.text(destination));
         await flush(t);
         expect(find.byType(destination == 'Calls' ? CallsPage : RoomsPage), findsOneWidget);
         expect(t.takeException(), isNull);
@@ -201,7 +215,7 @@ void main() {
     await withSession(t, (s) async {
       await t.pumpWidget(app(ChatsPage(session: s)));
       await t.pump();
-      await t.tap(find.byTooltip('More'));
+      await t.tap(find.byTooltip('Menu'));
       await t.pump();
       await t.pump(const Duration(milliseconds: 500));
       await t.tap(find.text('Archived chats'));
@@ -211,7 +225,7 @@ void main() {
       await flush(t);
       expect(find.text('Stale inbox'), findsNothing);
       expect(find.text('No archived chats'), findsOneWidget);
-    }, (r) async => r.url.queryParameters['archived'] == '1' ? reply({'data': []}) : inbox.future);
+    }, (r) async => r.url.path.endsWith('/stories') ? reply({'data': []}) : r.url.queryParameters['archived'] == '1' ? reply({'data': []}) : inbox.future);
   });
 
   testWidgets('room creation requires a meaningful title and cancel sends nothing', (t) async {

@@ -55,7 +55,14 @@ void main() {
                     .onPressed;
               }
               if (!first) {
-                await t.tap(find.byTooltip('Refresh profile'));
+                if (own) {
+                  // v4: own profile refreshes by pull-to-refresh (no refresh icon).
+                  await t
+                      .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+                      .onRefresh();
+                } else {
+                  await t.tap(find.byTooltip(t_('Refresh profile')));
+                }
                 await h.flush(t);
               }
               final wrong = find.text('777').evaluate().length;
@@ -217,7 +224,7 @@ void additionalCases() {
                   .onSelected!;
               old = () => selected(action);
             }
-            await t.tap(find.byTooltip('Refresh profile'));
+            await t.tap(find.byTooltip(t_('Refresh profile')));
             await h.flush(t);
             expect(find.text('Profile could not be loaded.'), findsOneWidget);
             old();

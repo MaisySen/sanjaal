@@ -92,13 +92,20 @@ void main() {
                 : UserProfilePage(session: s, username: 'asha'),
             () async {
               expect(find.text('9'), findsOneWidget);
-              t
-                  .widget<IconButton>(
-                    find.byWidgetPredicate(
-                      (w) => w is IconButton && w.tooltip == 'Refresh profile',
-                    ),
-                  )
-                  .onPressed!();
+              if (own) {
+                // v4: own profile refreshes by pull-to-refresh (no refresh icon).
+                await t
+                    .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+                    .onRefresh();
+              } else {
+                t
+                    .widget<IconButton>(
+                      find.byWidgetPredicate(
+                        (w) => w is IconButton && w.tooltip == 'Refresh profile',
+                      ),
+                    )
+                    .onPressed!();
+              }
               await p.flush(t);
               expect(t.takeException(), isNull);
               expect(find.text('9'), findsOneWidget);

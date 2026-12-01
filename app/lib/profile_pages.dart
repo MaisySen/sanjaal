@@ -428,13 +428,13 @@ class _MePageState extends State<MePage> with SessionBoundState<MePage> {
         title: Text('@${s.user?['username'] ?? t_('Me')}'),
         leading: IconButton(tooltip: t_('Settings'), icon: const PhIcon('list'), onPressed: () => _open(SettingsPage(session: s))),
         actions: [
-          IconButton(tooltip: t_('Refresh profile'), onPressed: loading ? null : _load, icon: const PhIcon('arrow-clockwise')),
           if (widget.onCompose != null) IconButton(tooltip: t_('Post'), onPressed: _compose, icon: const PhIcon('plus')),
         ],
       ),
       body: ProfilePosts(
         key: ValueKey(_refresh),
         includeSavedTab: true,
+        onRefresh: _load,
         session: s,
         query: {'username': (s.user?['username'] ?? '').toString()},
         emptyIcon: Ph.image_outlined,
@@ -478,10 +478,12 @@ class _MePageState extends State<MePage> with SessionBoundState<MePage> {
 
 /// Only content types backed by Sanjaal are shown. Reposts/tags are not fake tabs.
 class ProfilePosts extends StatefulWidget {
-  const ProfilePosts({super.key, required this.session, required this.query, required this.header, required this.emptyIcon, required this.emptyTitle, this.emptyHint, this.emptyAction, this.hideContent = false, this.includeSavedTab = false});
+  const ProfilePosts({super.key, required this.session, required this.query, required this.header, required this.emptyIcon, required this.emptyTitle, this.emptyHint, this.emptyAction, this.hideContent = false, this.includeSavedTab = false, this.onRefresh});
   final bool hideContent;
   // Own profile only: adds the Saved tab, order reels/photos/saved per v4.
   final bool includeSavedTab;
+  // v4: pull-to-refresh on the grid also refreshes the profile header.
+  final Future<void> Function()? onRefresh;
   final Session session;
   final Map<String, String> query;
   final Widget header;
@@ -512,7 +514,7 @@ class _ProfilePostsState extends State<ProfilePosts> {
       key: ValueKey(tabs[i]), session: widget.session,
       query: tabs[i] == 'saved' ? const {} : {...widget.query, 'kind': tabs[i]},
       path: tabs[i] == 'saved' ? '/saved' : '/posts',
-      grid: true,
+      grid: true, extraRefresh: widget.onRefresh,
       emptyIcon: tabs[i] == 'post' ? widget.emptyIcon : (tabs[i] == 'reel' ? Ph.movie_outlined : Ph.bookmark_outline),
       emptyTitle: tabs[i] == 'post' ? widget.emptyTitle : (tabs[i] == 'reel' ? t_('No reels yet') : t_('Nothing saved yet')),
       emptyHint: tabs[i] == 'post' ? widget.emptyHint : (tabs[i] == 'reel' ? t_('Share a short video with your community.') : t_('Open the menu on a post and choose Save. Only you can see this list.')),

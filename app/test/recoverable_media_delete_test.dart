@@ -46,7 +46,7 @@ void main() {
           Future.value(
             ByteData.sublistView(
               File(
-                '/tmp/sanjaal-flutter/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf',
+                '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf',
               ).readAsBytesSync(),
             ),
           ),

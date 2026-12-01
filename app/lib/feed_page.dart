@@ -143,10 +143,14 @@ class FeedList extends StatefulWidget {
     this.immersive = false,
     this.grid = false,
     this.path = '/posts',
+    this.extraRefresh,
   });
   final bool immersive;
   final bool grid;
   final String path;
+  // Runs alongside the list's own reload on pull-to-refresh (e.g. profile
+  // counts on the Me tab, which has no refresh icon since v4).
+  final Future<void> Function()? extraRefresh;
   final Session session;
   final Map<String, String> query;
   final Widget? header;
@@ -319,7 +323,7 @@ class FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin, 
       if (loading) const LinearProgressIndicator(),
       Expanded(
         child: RefreshIndicator(
-          onRefresh: () => load(refresh: true),
+          onRefresh: _pullRefresh,
           child: PageView.builder(
             controller: pager,
             scrollDirection: Axis.vertical,
@@ -352,12 +356,17 @@ class FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin, 
   }
 
   @override
+  Future<void> _pullRefresh() => Future.wait([
+    load(refresh: true),
+    if (widget.extraRefresh != null) widget.extraRefresh!(),
+  ]);
+
   Widget build(BuildContext context) {
     super.build(context);
     if(!sessionActive)return SessionRecoveryView(session:widget.session,embedded:true);
     final hasHeader = widget.header != null;
     if (widget.grid && posts.isNotEmpty) return RefreshIndicator(
-      onRefresh: () => load(refresh: true),
+      onRefresh: _pullRefresh,
       child: CustomScrollView(controller: scroll, physics: const AlwaysScrollableScrollPhysics(), slivers: [
         if (hasHeader) SliverToBoxAdapter(child: widget.header),
         SliverGrid(delegate: SliverChildBuilderDelegate((context, i) {
@@ -384,7 +393,7 @@ class FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin, 
     );
     if (widget.immersive && posts.isNotEmpty) return _pager();
     return RefreshIndicator(
-      onRefresh: () => load(refresh: true),
+      onRefresh: _pullRefresh,
       child: ListView.builder(
         controller: scroll,
         physics: const AlwaysScrollableScrollPhysics(),

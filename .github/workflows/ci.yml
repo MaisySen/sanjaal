@@ -263,10 +263,17 @@ jobs:
       - name: Build release APK
         run: |
           set +e
-          flutter build apk --release --split-per-abi --obfuscate \
-            --split-debug-info=build/debug-info \
-            --dart-define=API_BASE_URL=https://sanjaal-api.onrender.com/api/v1 > build.log 2>&1
-          code=$?
+          # Bounded retry for Maven Central HTTP 429 only (at most 3 attempts, 30s then 60s wait).
+          # Any other failure, or a third 429, still fails the step.
+          for attempt in 1 2 3; do
+            flutter build apk --release --split-per-abi --obfuscate \
+              --split-debug-info=build/debug-info \
+              --dart-define=API_BASE_URL=https://sanjaal-api.onrender.com/api/v1 > build.log 2>&1
+            code=$?
+            if [ $code -eq 0 ] || ! grep -q "429 from server" build.log || [ $attempt -eq 3 ]; then break; fi
+            echo "Maven 429 on attempt $attempt, waiting $((attempt*30))s before retrying"
+            sleep $((attempt*30))
+          done
           if [ $code -ne 0 ]; then
             grep -nE "error:|FAILURE|What went wrong|Execution failed|Caused by|minSdk|Could not" -A2 build.log | head -40 | tr '\n' ' ' | sed 's/%/%25/g' | cut -c1-3500 | while read -r l; do echo "::error title=APK build::$l"; done
           fi
@@ -336,9 +343,16 @@ jobs:
         env:
           SANJAAL_UNSIGNED_BUNDLE: '1'
         run: |
-          flutter build appbundle --release --target-platform android-arm64 --obfuscate \
-            --split-debug-info=build/bundle-debug-info \
-            --dart-define=API_BASE_URL=https://sanjaal-api.onrender.com/api/v1
+          # Bounded retry for Maven Central HTTP 429 only (at most 3 attempts); any other failure fails the step.
+          for attempt in 1 2 3; do
+            if flutter build appbundle --release --target-platform android-arm64 --obfuscate \
+              --split-debug-info=build/bundle-debug-info \
+              --dart-define=API_BASE_URL=https://sanjaal-api.onrender.com/api/v1 > bundle-build.log 2>&1; then tail -5 bundle-build.log; break; fi
+            tail -60 bundle-build.log
+            if ! grep -q "429 from server" bundle-build.log || [ $attempt -eq 3 ]; then exit 1; fi
+            echo "Maven 429 on attempt $attempt, waiting $((attempt*30))s before retrying"
+            sleep $((attempt*30))
+          done
           python3 - <<'PY_BUNDLE'
           import zipfile
           from pathlib import Path

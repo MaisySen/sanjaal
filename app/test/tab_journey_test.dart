@@ -343,4 +343,55 @@ void main() {
     });
   });
 
+
+  Map<String, dynamic> fixturePost(String id) => {'public_id': id, 'kind': 'post', 'body': 'Position fixture $id', 'author': {'public_id': 'u2', 'username': 'asha', 'name': 'Asha'}, 'created_at': '2026-11-17T00:00:00Z', 'media': [], 'hashtags': [], 'comments_count': 0, 'likes_count': 0};
+
+  testWidgets('Home scroll position survives a tab switch without another feed request', (t) async {
+    await fixture(t, (s, reads) async {
+      s.homeBundleEnabled = true;
+      await t.pumpWidget(MaterialApp(theme: buildTheme(Brightness.light), home: HomeShell(session: s)));
+      await flush(t);
+      final list = find.descendant(of: find.byType(FeedList), matching: find.byType(Scrollable)).first;
+      await t.drag(list, const Offset(0, -900));
+      await flush(t);
+      double offset() => t.state<ScrollableState>(list).position.pixels;
+      final before = offset();
+      expect(before, greaterThan(200));
+      final feedReads = reads.where((u) => u.path.contains('/posts') || u.path.endsWith('/home')).length;
+      await select(t, 'Chats');
+      await select(t, 'Home');
+      expect(offset(), before, reason: 'returning to Home keeps the reading position');
+      expect(reads.where((u) => u.path.contains('/posts') || u.path.endsWith('/home')).length, feedReads, reason: 'return makes no new feed request');
+      expect(t.takeException(), isNull);
+    }, onRequest: (r) async {
+      if (r.url.path.endsWith('/home')) {
+        return json({'feed': {'data': [for (var i = 0; i < 30; i++) fixturePost('p$i')], 'next_cursor': null}, 'stories': {'data': []}, 'unread_messages': 0});
+      }
+      return null;
+    });
+  });
+
+  testWidgets('Reels position survives a tab switch without another reel request', (t) async {
+    await fixture(t, (s, reads) async {
+      await t.pumpWidget(MaterialApp(theme: buildTheme(Brightness.light), home: HomeShell(session: s)));
+      await flush(t);
+      await select(t, 'Reels');
+      final pager = find.descendant(of: find.byType(ReelsPage), matching: find.byType(PageView));
+      await t.drag(pager, const Offset(0, -500));
+      await flush(t);
+      int page() => t.widget<PageView>(pager).controller!.page!.round();
+      expect(page(), 1);
+      final reelReads = reads.where((u) => u.queryParameters['kind'] == 'reel').length;
+      await select(t, 'Chats');
+      await select(t, 'Reels');
+      expect(page(), 1, reason: 'returning to Reels stays on the same reel');
+      expect(reads.where((u) => u.queryParameters['kind'] == 'reel').length, reelReads);
+      expect(t.takeException(), isNull);
+    }, onRequest: (r) async {
+      if (r.url.queryParameters['kind'] == 'reel') {
+        return json({'data': [for (var i = 0; i < 4; i++) {...fixturePost('r$i'), 'kind': 'reel'}], 'next_cursor': null});
+      }
+      return null;
+    });
+  });
 }

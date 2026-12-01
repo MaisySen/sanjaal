@@ -428,6 +428,7 @@ class _MePageState extends State<MePage> with SessionBoundState<MePage> {
         title: Text('@${s.user?['username'] ?? t_('Me')}'),
         leading: IconButton(tooltip: t_('Settings'), icon: const PhIcon('list'), onPressed: () => _open(SettingsPage(session: s))),
         actions: [
+          IconButton(tooltip: t_('Refresh profile'), onPressed: loading ? null : _load, icon: const PhIcon('arrow-clockwise')),
           if (widget.onCompose != null) IconButton(tooltip: t_('Post'), onPressed: _compose, icon: const PhIcon('plus')),
         ],
       ),

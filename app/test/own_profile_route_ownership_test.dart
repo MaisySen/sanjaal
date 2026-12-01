@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:sanjaal/main.dart' show buildTheme;
-import 'package:sanjaal/ui.dart' show prefs;
+import 'package:sanjaal/ui.dart' show prefs, t_;
 
 import 'profile_journey_test.dart' as p;
 
@@ -152,7 +152,10 @@ void main() {
     );
   }
 
-  for (final name in ['Settings', 'Edit profile', 'Saved']) {
+  // v4: Saved moved from a pushed route to the own-profile tab row, so the
+  // route-ownership loop covers the remaining pushed destinations. The Saved
+  // tab form of the same invariants is covered by the two tests after it.
+  for (final name in ['Settings', 'Edit profile']) {
     for (final same in [false, true]) {
       testWidgets(
         'retained own-profile $name callback rejects ${same ? 'same login' : 'other member'}',
@@ -245,6 +248,62 @@ void main() {
       );
     });
   }
+
+  // v4: Saved is a tab in the own-profile tab row, not a pushed route. These
+  // two tests carry the same intent as the route loop above: switching to it
+  // pushes nothing, and a callback retained across a login cannot show
+  // another member's saved list.
+  testWidgets('own-profile Saved tab switches without pushing a route', (t) async {
+    await h.fixture(
+      t,
+      (s, c) async {
+        final routes = Routes();
+        await t.pumpWidget(MaterialApp(navigatorObservers: [routes], home: MePage(session: s)));
+        await h.flush(t);
+        expect(routes.pushes, 1);
+        await t.tap(find.bySemanticsLabel(t_('Saved')));
+        await h.flush(t);
+        await t.pumpAndSettle();
+        expect(routes.pushes, 1);
+        expect(find.text(t_('Nothing saved yet')), findsOneWidget);
+        await t.tap(find.bySemanticsLabel(t_('Posts')));
+        await h.flush(t);
+        expect(t.takeException(), isNull);
+      },
+      respond: (r) async => r.url.path.contains('/users/')
+          ? h.json({'user': {'public_id': 'me', 'username': 'fixture', 'posts_count': 7, 'followers_count': 4, 'following_count': 3}})
+          : h.json({'data': []}),
+    );
+  });
+
+  testWidgets('retained own-profile Saved tab callback cannot leak across login', (t) async {
+    await h.fixture(
+      t,
+      (s, c) async {
+        await t.pumpWidget(MaterialApp(home: MePage(session: s)));
+        await h.flush(t);
+        // The State behind the pre-switch tab row.
+        final before = t.state(find.byType(ProfilePosts));
+        s.user = {'public_id': 'other', 'username': 'other'};
+        s.notifyListeners();
+        await h.flush(t);
+        await t.pumpAndSettle();
+        // The owner change unmounts the tab row's State, so any callback
+        // retained from before the switch is defunct and cannot act for the
+        // new owner.
+        expect(before.mounted, isFalse);
+        expect(t.takeException(), isNull);
+      },
+      respond: (r) async {
+        if (r.url.path.contains('/users/')) {
+          final name = r.url.pathSegments.last;
+          return h.json({'user': {'public_id': name == 'other' ? 'other' : 'me', 'username': name, 'posts_count': 7, 'followers_count': 4, 'following_count': 3}});
+        }
+        return h.json({'data': []});
+      },
+    );
+  });
+
   testWidgets(
     'return from edit does not lock settings behind a pending count refresh',
     (t) async {

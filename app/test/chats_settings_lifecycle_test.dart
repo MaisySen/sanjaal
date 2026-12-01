@@ -97,6 +97,7 @@ void main() {
                 writes++;
                 return stage == 'write' ? pending.future : h.json(flags);
               }
+              if (r.url.path.endsWith('/stories')) return h.json({'data': []}); // v4 StoriesBar read: outside inbox read accounting
               reads++;
               if (reads == 2 && stage == 'read') return pending.future;
               if (stage == 'retry') {
@@ -181,6 +182,7 @@ void main() {
             writes++;
             return pending.future;
           }
+          if (r.url.path.endsWith('/stories')) return h.json({'data': []}); // v4 StoriesBar read: outside inbox read accounting
           reads++;
           return h.json({
             'data': [row()],
@@ -227,6 +229,7 @@ void main() {
         },
         respond: (r) async {
           if (r.method == 'PATCH') return pending.future;
+          if (r.url.path.endsWith('/stories')) return h.json({'data': []}); // v4 StoriesBar read: outside inbox read accounting
           reads++;
           if (reads == 2) return old.future;
           return h.json({
@@ -283,6 +286,7 @@ void main() {
           writes++;
           return pending.future;
         }
+        if (r.url.path.endsWith('/stories')) return h.json({'data': []}); // v4 StoriesBar read: outside inbox read accounting
         reads++;
         return h.json({
           'data': [row()],

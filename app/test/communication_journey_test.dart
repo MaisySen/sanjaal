@@ -45,7 +45,7 @@ void main() {
       await t.pumpWidget(app(ChatsPage(session:s)));await flush(t);await t.pump(const Duration(seconds:12));await flush(t);expect(reads,2);
       await t.longPress(find.text('Community music'));await t.pumpAndSettle();await t.tap(find.text('Pin to top'));await flush(t);expect(writes,1);expect(reads,3);expect(find.text('Updated conversation'),findsOneWidget);
       old.complete(reply({'data':[row('Stale conversation')]}));await flush(t);expect(find.text('Stale conversation'),findsNothing);expect(find.text('Updated conversation'),findsOneWidget);expect(t.takeException(),isNull);
-    },(r)async{if(r.method=='PATCH'){writes++;return reply({});}reads++;return reads==2?old.future:reply({'data':[row(reads==1?'Community music':'Updated conversation')]});});
+    },(r)async{if(r.method=='PATCH'){writes++;return reply({});}if(r.url.path.endsWith('/stories'))return reply({'data':[]});reads++;return reads==2?old.future:reply({'data':[row(reads==1?'Community music':'Updated conversation')]});});
   });
 
   testWidgets('slow inbox polling does not overlap while current list is pending',(t)async{
@@ -53,7 +53,7 @@ void main() {
     await withSession(t,(s)async{
       await t.pumpWidget(app(ChatsPage(session:s)));await flush(t);await t.pump(const Duration(seconds:36));await flush(t);expect(reads,1);
       pending.complete(reply({'data':[]}));await flush(t);expect(find.text('Start a conversation'),findsOneWidget);expect(t.takeException(),isNull);
-    },(_)async{reads++;return pending.future;});
+    },(r)async{if(r.url.path.endsWith('/stories'))return reply({'data':[]});reads++;return pending.future;});
   });
   testWidgets('malformed inbox data retries without offering a broken chat destination',(t)async{
     var reads=0;
@@ -137,7 +137,7 @@ void main() {
         expect(reads, 2);
         expect(find.text('Could not load this.'), findsNothing);
         expect(t.takeException(), isNull);
-      }, (_) async { reads++; return reply(fail ? {'message': 'Fixture unavailable'} : {'data': []}, fail ? 503 : 200); });
+      }, (r) async { if (r.url.path.endsWith('/stories')) return reply({'data': []}); reads++; return reply(fail ? {'message': 'Fixture unavailable'} : {'data': []}, fail ? 503 : 200); });
     });
   }
 

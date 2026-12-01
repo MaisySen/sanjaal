@@ -117,6 +117,7 @@ void main() {
                 'archived': false,
               });
             }
+            if (r.url.path.endsWith('/stories')) return h.json({'data': []}); // v4 StoriesBar read: outside inbox read accounting
             reads++;
             final value = row(
               reads == 1
@@ -243,6 +244,7 @@ void main() {
               writes++;
               return pending.future;
             }
+            if (r.url.path.endsWith('/stories')) return h.json({'data': []}); // v4 StoriesBar read: outside inbox read accounting
             reads++;
             if (reads == 2) {
               return h.json({'message': 'Synthetic read failure'}, 503);

@@ -133,6 +133,7 @@ void main() {
             }
             return pending.future;
           }
+          if (r.url.path.endsWith('/stories')) return h.json({'data': []}); // v4 StoriesBar read: outside inbox read accounting
           reads++;
           if (reads == 2 && shape == 'pending read') return read.future;
           if (reads == 2 && shape == 'failed read') {

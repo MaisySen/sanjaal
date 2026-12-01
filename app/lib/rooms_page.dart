@@ -757,7 +757,7 @@ class RoomView extends StatelessWidget {
                   child: Row(children: [
                     if (speaker) IconButton.filledTonal(tooltip: t_(muted ? 'Unmute' : 'Mute'), onPressed: micBusy ? null : onToggleMic, icon: PhIcon(muted ? Ph.mic_off : Ph.mic)),
                     if (speaker) const SizedBox(width: 8),
-                    Expanded(child: TextField(controller: chat, enabled: interactionReady, maxLength: 300, buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null, decoration: const InputDecoration(hintText: 'Say something'), onSubmitted: interactionReady ? (_) => onSend() : null)),
+                    Expanded(child: TextField(controller: chat, enabled: interactionReady, maxLength: 300, buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null, decoration: InputDecoration(hintText: t_('Say something')), onSubmitted: interactionReady ? (_) => onSend() : null)),
                     const SizedBox(width: 8),
                     IconButton.filled(tooltip: t_('Send'), onPressed: interactionReady ? onSend : null, icon: PhIcon('paper-plane-tilt-fill', color: Theme.of(context).colorScheme.onPrimary)),
                   ]),

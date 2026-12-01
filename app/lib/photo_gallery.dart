@@ -131,7 +131,15 @@ class _Photo extends StatefulWidget {
 
 class _PhotoState extends State<_Photo> {
   int attempt = 0;
-  ImageProvider get image => widget.provider?.call(widget.url) ?? NetworkImage(widget.url, headers: widget.headers);
+  // Inline feed photos decode at screen width, not source resolution: phone
+  // photos are 3000+ px wide and full decodes make scrolling janky and memory heavy.
+  // The fullscreen viewer keeps the original so pinch-zoom stays sharp.
+  ImageProvider get image {
+    final custom = widget.provider?.call(widget.url);
+    if (custom != null) return custom;
+    final net = NetworkImage(widget.url, headers: widget.headers);
+    return widget.contain ? net : ResizeImage(net, width: 1080, policy: ResizeImagePolicy.fit);
+  }
   Future<void> retry() async {
     await image.evict();
     if (mounted) setState(() => attempt++);

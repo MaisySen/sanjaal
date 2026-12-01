@@ -174,6 +174,7 @@ class AppPrefs extends ChangeNotifier {
 final prefs = AppPrefs();
 
 const _ne = <String, String>{
+  'Say something': 'केही भन्नुहोस्',
   'Could not save your welcome choice. Try again.': 'स्वागत पृष्ठको छनोट सुरक्षित गर्न सकिएन। फेरि प्रयास गर्नुहोस्।',
   'Device access': 'डिभाइस पहुँच',
   'Allowed': 'अनुमति छ',

@@ -317,8 +317,9 @@ void main() {
           expect(find.text('Nothing here yet'), findsOneWidget);
           await t.tap(find.byTooltip('Post').first);
           await flush(t);
+          // v4 Create sheet rows are direct actions: the composer opens
+          // straight away, no Continue page.
           await tapText(t, 'Post');
-          await tapText(t, 'Continue');
           expect(find.byType(ComposePage), findsOneWidget);
           await t.enterText(
             find.byType(TextField),

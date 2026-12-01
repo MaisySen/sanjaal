@@ -157,7 +157,7 @@ void main(){
   final reply=Completer<http.Response>();var writes=0,reads=0;
   await fixture(t,(s,center)async{
    await t.pumpWidget(MaterialApp(theme:buildTheme(Brightness.dark),home:HomeShell(session:s)));await flush(t);
-   await t.tap(find.byTooltip('Post'));await t.pumpAndSettle();await t.tap(find.text('Post').last);await t.pump();await t.tap(find.widgetWithText(FilledButton,'Continue'));await t.pumpAndSettle();
+   await t.tap(find.byTooltip('Post'));await t.pumpAndSettle();await t.tap(find.text('Post').last);await t.pump();await t.pumpAndSettle(); // v4 Create sheet rows are direct actions: the composer opens straight away, no Continue page
    expect(t.widget<FilledButton>(find.widgetWithText(FilledButton,'Post')).onPressed,isNull);
    await t.enterText(find.byType(TextField),'An original pending upload');await t.pump();await t.tap(find.widgetWithText(FilledButton,'Post'));await flush(t);
    await t.pump(const Duration(milliseconds:400));

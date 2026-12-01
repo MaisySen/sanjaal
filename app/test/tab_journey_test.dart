@@ -94,7 +94,7 @@ void main() {
       await flush(t);
       expect(profileLists(),2);
       final profiles=t.stateList(find.byType(ProfilePosts)).toList();
-      expect((profiles.single as dynamic).tab,1);
+      expect((profiles.single as dynamic).tab,0); // v4 own-profile order: reels(0), photos(1), saved(2)
       expect(find.text('4'),findsWidgets);
       final before=t.stateList<FeedListState>(find.byType(FeedList,skipOffstage:false)).toList();
       await show(1);
@@ -102,7 +102,7 @@ void main() {
       final after=t.stateList<FeedListState>(find.byType(FeedList,skipOffstage:false)).toList();
       expect(after.length,before.length);
       for(var i=0;i<before.length;i++) { expect(identical(before[i],after[i]),isTrue); }
-      expect((t.state(find.byType(ProfilePosts)) as dynamic).tab,1,reason:'Reels stays selected while counts refresh');
+      expect((t.state(find.byType(ProfilePosts)) as dynamic).tab,0,reason:'Reels stays selected while counts refresh');
       expect(profileReads,2,reason:'one initial counts fetch and exactly one publish counts refresh');
       expect(find.text('9'),findsWidgets);
       expect(t.takeException(),isNull);

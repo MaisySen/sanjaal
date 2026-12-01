@@ -41,12 +41,15 @@ if ($prepare) {
     $focused = false;
     $after = '';
     // Slow CI emulators can leave the launcher ANR'd while the fixture app
-    // waits behind it; give focus up to 30s and re-raise the throwaway app.
-    for ($i = 0; $grant === 0 && $i < 150; $i++) {
+    // waits behind it; give focus up to 25s wall-clock and re-raise the
+    // throwaway app. Wall-clock bound keeps the negative contract (unfocused
+    // mode must still get its 502) and the 45s client timeout safe.
+    $deadline = microtime(true) + 25;
+    for ($i = 0; $grant === 0 && microtime(true) < $deadline; $i++) {
         [, $after] = $run(['shell', 'dumpsys', 'window']);
         $focused = preg_match('/mCurrentFocus=[^\r\n]*au\.fintex\.sanjaal\//', $after) === 1;
         if ($focused) break;
-        if ($i > 0 && $i % 25 === 0) {
+        if ($i > 0 && $i % 8 === 0) {
             $run(['shell', 'am', 'start', '-n', 'au.fintex.sanjaal/.MainActivity']);
         }
         usleep(200000);

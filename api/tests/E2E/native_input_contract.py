@@ -20,7 +20,7 @@ if args[:2]==['exec-out','cat']:print('<hierarchy fixture="true"/>')
  proc=subprocess.Popen([php,'-S',f'127.0.0.1:{port}','-t',str(server)],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
  def request(body,auth=True):
   req=urllib.request.Request(f'http://127.0.0.1:{port}/',data=json.dumps(body).encode(),headers={'Content-Type':'application/json','Authorization':'Bearer fixture-only' if auth else 'wrong'})
-  try:r=urllib.request.urlopen(req,timeout=20);return r.status,json.load(r)
+  try:r=urllib.request.urlopen(req,timeout=40);return r.status,json.load(r)
   except urllib.error.HTTPError as e:return e.code,json.load(e)
  try:
   time.sleep(.3)

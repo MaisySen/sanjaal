@@ -33,12 +33,13 @@ if ($action==='prepare') {
 }
 $focused=false;$window='';
 // Same slow-emulator patience as the native tap bridge: wait for focus up to
-// 30s, re-raising the throwaway app if the launcher is busy.
-for ($i=0;$i<150;$i++) {
+// 25s wall-clock, re-raising the throwaway app if the launcher is busy.
+$deadline=microtime(true)+25;
+for ($i=0;microtime(true)<$deadline;$i++) {
     [, $window]=$run(['shell','dumpsys','window']);
     $focused=preg_match('/mCurrentFocus=[^\r\n]*au\.fintex\.sanjaal\//',$window)===1;
     if ($focused) break;
-    if ($i>0 && $i%25===0) $run(['shell','am','start','-n','au.fintex.sanjaal/.MainActivity']);
+    if ($i>0 && $i%8===0) $run(['shell','am','start','-n','au.fintex.sanjaal/.MainActivity']);
     usleep(200000);
 }
 file_put_contents($dir.'/native_media_'.$action.'_window.txt',$window);

@@ -181,8 +181,8 @@ class _ShareSheetState extends State<_ShareSheet> with SessionBoundState<_ShareS
             const SizedBox(height: 12),
             OutlinedButton(onPressed: _load, child: Text(t_('Try again'))),
           ]))))
-          else if (list == null) const Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator())
-          else if (list.isEmpty) Padding(padding: const EdgeInsets.all(24), child: Text(t_('You have no chats yet. Start one from Chats.')))
+          else if (list == null) const Flexible(child: SingleChildScrollView(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator())))
+          else if (list.isEmpty) Flexible(child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: Text(t_('You have no chats yet. Start one from Chats.'))))
           else
             Flexible(
               child: ListView(shrinkWrap: true, children: [

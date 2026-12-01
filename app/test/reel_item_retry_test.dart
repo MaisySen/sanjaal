@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:sanjaal/main.dart' show buildTheme;
@@ -10,6 +11,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sanjaal/api.dart';
 import 'package:sanjaal/reels_page.dart';
+import 'package:sanjaal/ph.dart';
+import 'package:sanjaal/media_visibility.dart' show mediaRoutes;
+import 'package:video_player/video_player.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 import 'story_session_test.dart' as fixture;
@@ -60,12 +64,20 @@ Future<void> flush(WidgetTester t) async {
   await t.pump();
 }
 
+class HeldVolumeVideo extends fixture.StoryVideo {
+ final pending=Completer<void>();bool hold=true;bool reject=false;
+ @override Future<void> setVolume(int id,double volume)async{
+   calls.add('volume:$id:$volume');
+   if(hold && volume==0)await pending.future;
+   if(reject && volume==0)throw PlatformException(code:'fixture-volume-error');
+ }
+}
 void main() {
   setUpAll(() async {
     for (final pair in [
       (
         'Roboto',
-        '/tmp/sj-flutter-sdk/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf',
+        '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf',
       ),
       ('NotoDev', 'assets/fonts/NotoSansDevanagari.ttf'),
     ]) {
@@ -85,6 +97,72 @@ void main() {
   });
   tearDown(() {
     VideoPlayerPlatform.instance = previous;
+  });
+  testWidgets('held mute toggle times out without reviving after late acknowledgement',(t)async{
+    final held=HeldVolumeVideo()..hold=false;VideoPlayerPlatform.instance=held;
+    final muted=ValueNotifier(false);addTearDown(muted.dispose);final s=ReelsFixture(),item=reel(0);
+    await t.pumpWidget(MaterialApp(home:Scaffold(body:ValueListenableBuilder<bool>(valueListenable:muted,builder:(_,m,_)=>ReelItem(session:s,reel:item,playing:true,muted:m,onToggleMute:()=>muted.value=!muted.value)))));await flush(t);
+    held.hold=true;muted.value=true;await flush(t);await t.pump(const Duration(seconds:6));await flush(t);
+    expect(held.playing[0],isFalse);expect(find.text('Video could not load'),findsOneWidget);
+    held.pending.complete();await flush(t);expect(held.playing[0],isFalse);expect(find.text('Video could not load'),findsOneWidget);
+    await t.pumpWidget(const SizedBox());await flush(t);expect(t.takeException(),isNull);
+  });
+  testWidgets('mute toggle failure stops playback and offers retry',(t)async{
+    final held=HeldVolumeVideo()..hold=false;VideoPlayerPlatform.instance=held;
+    t.view.physicalSize=const Size(320,640);t.view.devicePixelRatio=1;addTearDown(t.view.reset);
+    final muted=ValueNotifier(false);addTearDown(muted.dispose);final s=ReelsFixture(),item=reel(0);
+    await t.pumpWidget(RepaintBoundary(key:const ValueKey('review'),child:MaterialApp(debugShowCheckedModeBanner:false,theme:buildTheme(Brightness.dark,fontFamily:'Roboto'),home:Scaffold(body:ValueListenableBuilder<bool>(valueListenable:muted,builder:(_,m,_)=>ReelItem(session:s,reel:item,playing:true,muted:m,onToggleMute:()=>muted.value=!muted.value))))));await flush(t);
+    expect(held.playing[0],isTrue);held.reject=true;muted.value=true;await flush(t);
+    expect(t.takeException(),isNull);expect(find.text('Video could not load'),findsOneWidget);expect(held.playing[0],isFalse);
+    await review.shot(t,'reel-mute-toggle-error');held.reject=false;await t.tap(find.text('Try again'));await flush(t);expect(held.playing[1],isTrue);
+    await t.pumpWidget(const SizedBox());await flush(t);expect(t.takeException(),isNull);
+  });
+  for(final paused in [false,true]) {
+  testWidgets('reel manual pause survives covered route paused=$paused',(t)async{
+    final nav=GlobalKey<NavigatorState>();
+    t.view.physicalSize=const Size(320,640);t.view.devicePixelRatio=1;addTearDown(t.view.reset);
+    await t.pumpWidget(RepaintBoundary(key:const ValueKey('review'),child:MaterialApp(debugShowCheckedModeBanner:false,theme:buildTheme(Brightness.dark,fontFamily:'Roboto'),navigatorKey:nav,navigatorObservers:[mediaRoutes],home:Scaffold(body:ReelItem(session:ReelsFixture(),reel:reel(0),playing:true,muted:false,onToggleMute:(){})))));await flush(t);
+    if(paused){await t.tap(find.byType(VideoPlayer));await flush(t);expect(video.playing[0],isFalse);}
+    nav.currentState!.push(MaterialPageRoute<void>(builder:(_)=>const Scaffold(body:Text('Read comments fixture'))));await t.pumpAndSettle();expect(video.playing[0],isFalse);
+    nav.currentState!.pop();await t.pumpAndSettle();expect(video.playing[0],!paused);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);await flush(t);expect(video.playing[0],isFalse);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);await flush(t);expect(video.playing[0],!paused);
+    if(paused){await review.shot(t,'reel-manual-return');await t.tap(find.byType(VideoPlayer));await flush(t);expect(video.playing[0],isTrue);}
+    await t.pumpWidget(const SizedBox());await flush(t);expect(t.takeException(),isNull);
+  });}
+  testWidgets('tap pause updates the reel play overlay and tap resume removes it',(t)async{
+    t.view.physicalSize=const Size(320,640);t.view.devicePixelRatio=1;addTearDown(t.view.reset);
+    await t.pumpWidget(RepaintBoundary(key:const ValueKey('review'),child:MaterialApp(debugShowCheckedModeBanner:false,theme:buildTheme(Brightness.dark,fontFamily:'Roboto'),home:Scaffold(body:ReelItem(session:ReelsFixture(),reel:reel(0),playing:true,muted:false,onToggleMute:(){})))));await flush(t);
+    Finder overlay()=>find.byWidgetPredicate((w)=>w is PhIcon && w.icon=='play-fill' && w.size==88);
+    expect(video.playing[0],isTrue);expect(overlay(),findsNothing);
+    await t.tap(find.byType(VideoPlayer));await flush(t);expect(video.playing[0],isFalse);expect(overlay(),findsOneWidget);
+    await review.shot(t,'reel-paused-overlay');
+    await t.tap(find.byType(VideoPlayer));await flush(t);expect(video.playing[0],isTrue);expect(overlay(),findsNothing);
+    await t.pumpWidget(const SizedBox());await flush(t);expect(t.takeException(),isNull);
+  });
+  testWidgets('muted reel waits for native volume before autoplay and ignores retired acknowledgement',(t)async{
+    final held=HeldVolumeVideo();VideoPlayerPlatform.instance=held;
+    final session=ReelsFixture();final item=reel(0);
+    Widget host(bool shown)=>MaterialApp(home:Scaffold(body:shown?ReelItem(session:session,reel:item,playing:true,muted:true,onToggleMute:(){}):const SizedBox()));
+    await t.pumpWidget(host(true));await flush(t);
+    expect(held.calls,contains('volume:0:0.0'));expect(held.calls,isNot(contains('play:0')));
+    await t.pumpWidget(host(false));await flush(t);held.pending.complete();await flush(t);
+    expect(held.calls,isNot(contains('play:0')));expect(t.takeException(),isNull);
+  });
+  testWidgets('initial mute acknowledgement gates autoplay until it completes',(t)async{
+    final held=HeldVolumeVideo();VideoPlayerPlatform.instance=held;
+    await t.pumpWidget(MaterialApp(home:Scaffold(body:ReelItem(session:ReelsFixture(),reel:reel(0),playing:true,muted:true,onToggleMute:(){}))));await flush(t);
+    expect(held.calls,isNot(contains('play:0')));held.pending.complete();await flush(t);expect(held.playing[0],isTrue);
+    await t.pumpWidget(const SizedBox());await flush(t);expect(t.takeException(),isNull);
+  });
+  testWidgets('native mute failure exposes recovery instead of autoplay',(t)async{
+    final held=HeldVolumeVideo()..hold=false..reject=true;VideoPlayerPlatform.instance=held;
+    t.view.physicalSize=const Size(320,640);t.view.devicePixelRatio=1;addTearDown(t.view.reset);
+    await t.pumpWidget(RepaintBoundary(key:const ValueKey('review'),child:MaterialApp(debugShowCheckedModeBanner:false,theme:buildTheme(Brightness.dark,fontFamily:'Roboto'),builder:(c,w)=>MediaQuery(data:MediaQuery.of(c).copyWith(textScaler:const TextScaler.linear(1.8)),child:w!),home:Scaffold(body:ReelItem(session:ReelsFixture(),reel:reel(0),playing:true,muted:true,onToggleMute:(){})))));await flush(t);
+    expect(held.calls,isNot(contains('play:0')));expect(find.text('Video could not load'),findsOneWidget);expect(find.text('Try again'),findsOneWidget);
+    await review.shot(t,'reel-volume-failure');
+    held.reject=false;await t.tap(find.text('Try again'));await flush(t);expect(held.playing[1],isTrue);
+    await t.pumpWidget(const SizedBox());await flush(t);expect(t.takeException(),isNull);
   });
   for (final lang in ['en', 'ne']) {
     for (final mode in [Brightness.light, Brightness.dark]) {

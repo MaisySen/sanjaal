@@ -22,6 +22,7 @@ class _SearchPageState extends State<SearchPage> with SessionBoundState<SearchPa
   void sessionRetired() {
     _debounce?.cancel();
     ++_seq;
+    _editedQuery = '';
     input.clear();
     users = [];
     tags = [];
@@ -29,6 +30,7 @@ class _SearchPageState extends State<SearchPage> with SessionBoundState<SearchPa
     loading = false;
     searched = false;
   }
+  String _editedQuery = '';
   final input = TextEditingController();
   Timer? _debounce;
   List<Map<String, dynamic>> users = [];
@@ -37,6 +39,8 @@ class _SearchPageState extends State<SearchPage> with SessionBoundState<SearchPa
   bool searched = false;
   String? error;
   int _seq = 0;
+  int? _runningRevision;
+  String? _runningQuery;
   bool _openingResult = false;
 
   Future<void> _openResult(int revision, WidgetBuilder destination) async {
@@ -58,6 +62,10 @@ class _SearchPageState extends State<SearchPage> with SessionBoundState<SearchPa
 
   void _changed(String v) {
     if (!sessionActive) return;
+    final normalized = v.trim();
+    // Whitespace-only edits reuse the same query and its pending response.
+    if (normalized == _editedQuery) return;
+    _editedQuery = normalized;
     _debounce?.cancel();
     // Invalidate at edit time, not after the next debounce. A slow response
     // for the old query must not repopulate cleared or newly edited results.
@@ -77,8 +85,10 @@ class _SearchPageState extends State<SearchPage> with SessionBoundState<SearchPa
     if (!sessionActive) return;
     _debounce?.cancel();
     final q = input.text.trim();
-    if (q.isEmpty) return;
+    if (q.isEmpty || (_runningRevision == _seq && _runningQuery == q)) return;
     final seq = ++_seq;
+    _runningRevision = seq;
+    _runningQuery = q;
     setState(() {
       loading = true;
       error = null;
@@ -97,9 +107,19 @@ class _SearchPageState extends State<SearchPage> with SessionBoundState<SearchPa
     } catch (e) {
       if (mounted && sessionActive && seq == _seq) setState(() => error = e is ApiError ? t_(e.message) : t_('Search could not be loaded.'));
     } finally {
+      if (_runningRevision == seq) {
+        _runningRevision = null;
+        _runningQuery = null;
+      }
       if (mounted && sessionActive && seq == _seq) setState(() => loading = false);
     }
   }
+
+  Widget _notice(Widget child) => LayoutBuilder(builder: (_, bounds) =>
+    SingleChildScrollView(child: ConstrainedBox(
+      constraints: BoxConstraints(minHeight: bounds.maxHeight), child: child,
+    )),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -111,17 +131,20 @@ class _SearchPageState extends State<SearchPage> with SessionBoundState<SearchPa
           controller: input,
           autofocus: true,
           textInputAction: TextInputAction.search,
-          decoration: InputDecoration(hintText: t_('Search people and #tags'), border: InputBorder.none, suffixIcon: loading ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))) : input.text.isNotEmpty ? IconButton(tooltip:t_('Clear search'),onPressed:(){input.clear();_changed('');},icon:const PhIcon('x')) : null),
+          decoration: InputDecoration(hintText: t_('Search people and #tags'), border: InputBorder.none, suffixIcon: loading || input.text.isNotEmpty ? Row(mainAxisSize: MainAxisSize.min, children: [
+            if (loading) const Padding(padding: EdgeInsets.all(8), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))),
+            if (input.text.isNotEmpty) IconButton(tooltip:t_('Clear search'),onPressed:(){input.clear();_changed('');},icon:const PhIcon('x')),
+          ]) : null),
           onChanged: _changed,
           onSubmitted: (_) => _run(),
         ),
       ),
       body: error != null
-          ? EmptyState(icon: widget.session.offline ? Ph.cloud_off : Ph.error_outline, title: error!, action: OutlinedButton(onPressed: _run, child: Text(t_('Try again'))))
+          ? _notice(EmptyState(icon: widget.session.offline ? Ph.cloud_off : Ph.error_outline, title: error!, action: OutlinedButton(onPressed: _run, child: Text(t_('Try again')))))
           : !searched
-              ? EmptyState(icon: Ph.search, title: t_('Find people to follow'), hint: t_('Type a name, a username or a hashtag.'))
+              ? _notice(EmptyState(icon: Ph.search, title: t_('Find people to follow'), hint: t_('Type a name, a username or a hashtag.')))
               : users.isEmpty && tags.isEmpty
-                  ? EmptyState(icon: Ph.search_off, title: t_('No matches'))
+                  ? _notice(EmptyState(icon: Ph.search_off, title: t_('No matches')))
                   : ListView(children: [
                       for (final tg in tags)
                         ListTile(

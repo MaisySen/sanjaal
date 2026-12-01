@@ -14,14 +14,14 @@ class UploadNotice extends StatelessWidget {
   Widget build(BuildContext context) => ConstrainedBox(
     constraints: BoxConstraints(maxHeight: (MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom) * 0.45),
     child: Material(color: Theme.of(context).colorScheme.surfaceContainerHigh, child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Flexible(child: SingleChildScrollView(child: Text(t_(message)))),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6), child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text(t_(message)),
         Wrap(spacing: 8, children: [
           if (openOriginal != null) TextButton(onPressed: openOriginal, child: Text(t_('Open original'))),
           if (retry != null) TextButton(onPressed: retry, child: Text(t_('Try again'))),
           if (prepareNew != null) TextButton(onPressed: prepareNew, child: Text(t_(newLabel ?? 'Prepare a new post'))),
         ]),
-      ]),
+      ])),
     )),
   );
 }

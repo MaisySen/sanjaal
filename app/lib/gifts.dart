@@ -14,7 +14,7 @@ const _giftIcons = <String, PhData>{
   'rocket': Ph.rocket_launch,
 };
 
-/// Bottom sheet that lists gifts and sends one to the creator of a post or reel.
+/// Read-only gifts until server operation lookup and replay safety are verified.
 Future<void> showGiftSheet(BuildContext context, Session session, String postId, String username, {String? path, void Function(Map<String, dynamic> gift)? onSent}) {
   return showReviewedGlassSheet<void>(
     context: context,
@@ -36,12 +36,12 @@ class _GiftSheet extends StatefulWidget {
 
 class _GiftSheetState extends State<_GiftSheet> with SessionBoundState<_GiftSheet> {
   @override Session get viewSession=>widget.session;
-  @override void sessionRetired(){gifts=[];balance=null;sending=null;}
+  @override void sessionRetired(){gifts=[];balance=null;}
 
   List<Map<String, dynamic>> gifts = [];
   int? balance;
-  String? sending;
   bool loading = true;
+  String? readError;
 
   @override
   void initState() {
@@ -50,6 +50,8 @@ class _GiftSheetState extends State<_GiftSheet> with SessionBoundState<_GiftShee
   }
 
   Future<void> _load() async {
+    if (!mounted || !sessionActive) return;
+    setState(() { loading = true; readError = null; });
     try {
       final g = await widget.session.call('GET', '/gifts');
       if(!mounted || !sessionActive)return;
@@ -62,34 +64,11 @@ class _GiftSheetState extends State<_GiftSheet> with SessionBoundState<_GiftShee
       });
     } catch (e) {
       if (!mounted || !sessionActive) return;
-      setState(() => loading = false);
-      showError(context, e);
+      setState(() { loading = false; readError = t_('Could not load this.'); });
     }
   }
 
   bool _affords(Map<String, dynamic> g) => balance == null || (g['coins'] as num) <= balance!;
-
-  void _short(Map<String, dynamic> g) {
-    if(!sessionActive)return;
-    final need = (g['coins'] as num).toInt() - (balance ?? 0);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tf_('Not enough coins. You need {n} more. Add coins from your wallet.', {'n': need}))));
-  }
-
-  Future<void> _send(Map<String, dynamic> g) async {
-    if (!sessionActive || sending != null) return;
-    setState(() => sending = g['key'] as String);
-    try {
-      final r = await widget.session.call('POST', widget.path, body: {'gift': g['key']});
-      if (!mounted || !sessionActive) return;
-      setState(() => balance = (r['balance'] as num).toInt());
-      widget.onSent?.call((r['gift'] as Map).cast<String, dynamic>());
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tf_('Sent {g} to @{u}', {'g': g['name'], 'u': widget.username}))));
-    } catch (e) {
-      if (mounted && sessionActive) showError(context, e);
-    } finally {
-      if (mounted && sessionActive) setState(() => sending = null);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -98,31 +77,35 @@ class _GiftSheetState extends State<_GiftSheet> with SessionBoundState<_GiftShee
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(tf_('Send a gift to @{u}', {'u': widget.username}), style: Theme.of(context).textTheme.titleMedium),
+          Text(tf_('Gifts for @{u}', {'u': widget.username}), style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 4),
           Text(balance == null ? '' : 'Your balance: $balance coins'),
           const SizedBox(height: 12),
+          Padding(padding: const EdgeInsets.symmetric(vertical:16), child: Text(t_('Gift sending is unavailable. No coins will be spent here. You can still view gifts and your balance.'))),
           if (loading)
             const Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator())
+          else if (readError != null)
+            Padding(padding: const EdgeInsets.all(20), child: Column(children: [
+              Text(readError!, textAlign: TextAlign.center),
+              TextButton(onPressed: _load, child: Text(t_('Try again'))),
+            ]))
           else
             GridView.count(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: 3,
+              crossAxisCount: MediaQuery.textScalerOf(context).scale(14) > 20 ? 2 : 3,
               mainAxisSpacing: 8,
               crossAxisSpacing: 8,
-              childAspectRatio: 1.1,
+              mainAxisExtent: MediaQuery.textScalerOf(context).scale(14) > 20 ? 176 : 112,
               children: [
                 for (final g in gifts)
                   Opacity(
                     opacity: _affords(g) ? 1 : 0.45,
                     child: Card(
                     child: InkWell(
-                      onTap: _affords(g) ? () => _send(g) : () => _short(g),
+                      onTap: null,
                       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        sending == g['key']
-                            ? const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 2))
-                            : PhIcon(_giftIcons[g['key']] ?? Ph.card_giftcard, size: 32),
+                        PhIcon(_giftIcons[g['key']] ?? Ph.card_giftcard, size: 32),
                         const SizedBox(height: 4),
                         Text(g['name'].toString()),
                         Text(tf_('{n} coins', {'n': g['coins']}), style: Theme.of(context).textTheme.bodySmall),

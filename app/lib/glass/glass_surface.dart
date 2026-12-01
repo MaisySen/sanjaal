@@ -51,7 +51,7 @@ class GlassSurface extends StatelessWidget {
                     ),
                   ),
           ),
-          if (!reduced)
+          if (!reduced && radius > 0)
             Positioned.fill(
               child: IgnorePointer(
                 child: DecoratedBox(
@@ -73,14 +73,17 @@ class GlassSurface extends StatelessWidget {
           Positioned.fill(
             child: IgnorePointer(
               child: DecoratedBox(
+                // Full-bleed headers (radius 0) get one bottom hairline, not a box.
                 decoration: BoxDecoration(
                   borderRadius: shape,
-                  border: Border.all(color: scheme.outlineVariant),
+                  border: radius == 0
+                      ? Border(bottom: BorderSide(color: scheme.outlineVariant.withValues(alpha: .7), width: .5))
+                      : Border.all(color: scheme.outlineVariant),
                 ),
               ),
             ),
           ),
-          if (!reduced)
+          if (!reduced && radius > 0)
             Positioned(top: 0, left: radius * .5, right: radius * .5, height: 1,
               child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Colors.transparent, Colors.white.withValues(alpha: .7), Colors.transparent]))))),
           Theme(data: Theme.of(context).copyWith(colorScheme: scheme.copyWith(onSurfaceVariant: scheme.onSurface)),

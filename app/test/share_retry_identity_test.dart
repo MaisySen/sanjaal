@@ -121,6 +121,36 @@ void main() {
           .load();
     }
   });
+  testWidgets('pending share recipient load fits short large-text viewport',(t)async{
+    t.view.physicalSize=const Size(320,200);t.view.devicePixelRatio=1;addTearDown(t.view.reset);
+    final pending=Completer<http.Response>();
+    await fixture(t,()async{
+      expect(t.takeException(),isNull);expect(find.byType(CircularProgressIndicator),findsOneWidget);
+      expect(find.byTooltip('Close').hitTestable(),findsOneWidget);await p.shot(t,'share-pending-short');
+      pending.complete(h.reply({'data':[]}));await h.flush(t);expect(find.text('You have no chats yet. Start one from Chats.'),findsOneWidget);
+      await t.tap(find.byTooltip('Close'));await h.flush(t);expect(t.takeException(),isNull);
+    },(r)async=>throw StateError('No message expected'),read:(_)async=>pending.future,scale:1.8);
+  });
+  for(final lang in ['en','ne']) {
+    testWidgets('empty share list remains readable in short viewport $lang',(t)async{
+      t.view.physicalSize=const Size(320,320);t.view.devicePixelRatio=1;addTearDown(t.view.reset);
+      await fixture(t,()async{
+        expect(t.takeException(),isNull);
+        final text=find.text(t_('You have no chats yet. Start one from Chats.'));
+        await t.ensureVisible(text);await t.pumpAndSettle();
+        expect(text,findsOneWidget);
+        final scroll=find.ancestor(of:text,matching:find.byType(SingleChildScrollView)).first;
+        await t.drag(scroll,const Offset(0,300));await t.pumpAndSettle();
+        await p.shot(t,'share-empty-short-top-$lang');
+        await t.drag(scroll,const Offset(0,-300));await t.pumpAndSettle();
+        final rich=find.descendant(of:text,matching:find.byType(RichText)).first;
+        expect(t.getBottomRight(rich).dy,lessThanOrEqualTo(320));
+        expect(t.takeException(),isNull);await p.shot(t,'share-empty-short-$lang');
+        await t.tap(find.byTooltip(t_('Close')));await h.flush(t);
+        expect(find.text('Open share'),findsOneWidget);
+      },(r)async=>throw StateError('No message expected'),read:(_)async=>h.reply({'data':[]}),language:lang,scale:1.8);
+    });
+  }
   testWidgets(
     'share retries lost receipt with the original logical message identity',
     (t) async {

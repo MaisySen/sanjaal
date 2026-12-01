@@ -69,6 +69,16 @@ class UploadCenter extends ChangeNotifier {
       if (epoch == generation) error = UploadError('Earlier upload safety info could not be read. Uploading is paused.', uncertain: true);
     } finally { if (epoch == generation) { restoring = false; notifyListeners(); } }
   }
+  void forgetConfirmedStory(String id) {
+    final before = confirmedStories.length;
+    confirmedStories.removeWhere((story) => story['public_id'] == id);
+    if (confirmedStories.length != before) { revision++; notifyListeners(); }
+  }
+  void forgetConfirmedPost(String id) {
+    final before = confirmedPosts.length;
+    confirmedPosts.removeWhere((post) => post['public_id'] == id);
+    if (confirmedPosts.length != before) { revision++; notifyListeners(); }
+  }
   bool start(String type, Future<Map<String, dynamic>> Function() original) {
     if (occupied || owner == null || !['post','reel','story'].contains(type)) return false;
     kind = type; result = null; _original = original; _localId = newUploadIntent();

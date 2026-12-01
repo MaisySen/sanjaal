@@ -3,6 +3,7 @@ import 'session_bound_state.dart';
 import 'dart:async';
 import 'room_microphone.dart';
 import 'room_lifecycle.dart';
+import 'room_publish.dart';
 import 'ph.dart';
 import 'dart:convert';
 import 'package:livekit_client/livekit_client.dart' hide Session;
@@ -25,7 +26,7 @@ class _RoomsPageState extends State<RoomsPage> with SessionBoundState<RoomsPage>
 
   BuildContext? _titleDialog;
   @override void sessionRetired(){
-    rooms=[];error=null;
+    rooms=[];error=null;_creationUncertain=false;_creationReviewed=false;_draftTitle='';
     final dialog=_titleDialog;
     if(dialog!=null && dialog.mounted && ModalRoute.of(dialog)?.isCurrent==true)Navigator.of(dialog).pop();
   }
@@ -35,6 +36,8 @@ class _RoomsPageState extends State<RoomsPage> with SessionBoundState<RoomsPage>
   String? error;
   bool starting = false;
   bool opening = false;
+  bool _creationUncertain = false, _creationReviewed = false;
+  String _draftTitle = '';
 
   @override
   void initState() {
@@ -44,12 +47,13 @@ class _RoomsPageState extends State<RoomsPage> with SessionBoundState<RoomsPage>
 
   Future<void> _load() async {
     if(!sessionActive || reading || !mounted) return;
+    final reviewingCreation = _creationUncertain;
     setState(()=>reading=true);
     try {
       final j = await widget.session.call('GET', '/rooms') as Map<String, dynamic>;
       final rows=(j['data'] as List).map((v)=>(v as Map).cast<String,dynamic>()).toList();
       if(rows.any((v)=>v['public_id'] is! String || (v['public_id'] as String).trim().isEmpty || v['title'] is! String)) throw const FormatException('Invalid rooms');
-      if (mounted && sessionActive) setState(() { rooms=rows; error=null; });
+      if (mounted && sessionActive) setState(() { rooms=rows; error=null; if(_creationUncertain && reviewingCreation)_creationReviewed=true; });
     } catch (e) {
       if (mounted && sessionActive) setState(() => error=e is ApiError?t_(e.message):t_('Rooms could not be loaded.'));
     } finally {
@@ -68,17 +72,44 @@ class _RoomsPageState extends State<RoomsPage> with SessionBoundState<RoomsPage>
     if(mounted && sessionActive) _load();
   }
 
+  Future<void> _prepareAnother() async {
+    if (!mounted || !sessionActive || starting || opening || !_creationUncertain || !_creationReviewed) return;
+    final confirmed = await showDialog<bool>(context: context, builder: (c) {
+      _titleDialog=c;
+      return AlertDialog(scrollable:true,title:Text(t_('Start another room?')),
+        content:Text(t_('The earlier room may still be live. Continuing prepares a new room, not a retry.')),
+        actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:Text(t_('Cancel'))),
+          FilledButton(onPressed:()=>Navigator.pop(c,true),child:Text(t_('Continue')))]);
+    });
+    _titleDialog=null;
+    if (!mounted || !sessionActive || confirmed != true) return;
+    setState((){_creationUncertain=false;_creationReviewed=false;});
+    await _start();
+  }
+
   Future<void> _start() async {
-    if (!mounted || !sessionActive || starting || opening) return;
+    if (!mounted || !sessionActive || starting || opening || _creationUncertain) return;
     setState(() => starting = true);
     try {
-      final title = await showDialog<String>(context: context, builder: (c) { _titleDialog=c;return const _RoomTitleDialog(); });
+      final title = await showDialog<String>(context: context, builder: (c) { _titleDialog=c;return _RoomTitleDialog(initialTitle:_draftTitle); });
+      _titleDialog=null;
       if (!mounted || !sessionActive || title == null) return;
+      _draftTitle=title;
       final j = await widget.session.call('POST', '/rooms', body: {'title': title}) as Map<String, dynamic>;
       if (!mounted || !sessionActive) return;
+      if (j['room_id'] is! String || (j['room_id'] as String).trim().isEmpty ||
+          j['url'] is! String || (j['url'] as String).trim().isEmpty ||
+          j['token'] is! String || (j['token'] as String).trim().isEmpty) {
+        throw const FormatException('Incomplete room creation receipt');
+      }
+      _draftTitle='';
       await _open(j['room_id'] as String, created: {...j, 'title': title, 'is_host': true});
     } catch (e) {
-      if (mounted && sessionActive) showError(context, e);
+      if (mounted && sessionActive) {
+        final rejected=e is ApiError && e.status != null && e.status! >= 400 && e.status! < 500;
+        if(rejected) { showError(context,e); }
+        else { setState((){_creationUncertain=true;_creationReviewed=false;}); }
+      }
     } finally {
       if (mounted && sessionActive) setState(() => starting = false);
     }
@@ -91,46 +122,44 @@ class _RoomsPageState extends State<RoomsPage> with SessionBoundState<RoomsPage>
       appBar: ReviewedAppBar(title: Text(t_('Live rooms')), actions: [
         IconButton(tooltip:t_('Refresh'),onPressed:reading?null:_load,icon:const PhIcon('arrow-clockwise')),
       ]),
-      body: Column(children:[
-        Align(alignment:Alignment.centerRight,child:Padding(padding:const EdgeInsets.fromLTRB(16,0,16,8),child:FilledButton.icon(
-          onPressed:starting?null:_start,icon:const PhIcon('microphone',size:18),label:Text(t_('Go live')),
+      body: RefreshIndicator(onRefresh: _load, child: ListView(physics:const AlwaysScrollableScrollPhysics(),children:[
+        if(_creationUncertain) Padding(padding:const EdgeInsets.fromLTRB(16,8,16,8),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Semantics(liveRegion:true,child:Text(t_('This room may already be live. Check rooms before starting another.'))),
+          Wrap(spacing:8,children:[
+            OutlinedButton(onPressed:reading?null:_load,child:Text(t_('Check rooms'))),
+            if(_creationReviewed) TextButton(onPressed:starting?null:_prepareAnother,child:Text(t_('Start another room'))),
+          ]),
+        ])),
+        if(!_creationUncertain) Align(alignment:Alignment.centerRight,child:Padding(padding:const EdgeInsets.fromLTRB(16,0,16,8),child:FilledButton.icon(
+          onPressed:starting || _creationUncertain?null:_start,icon:const PhIcon('microphone',size:18),label:Text(t_('Go live')),
         ))),
         if(error!=null && rooms.isNotEmpty) RefreshReadNotice(onRetry:reading?null:_load),
-        Expanded(child:RefreshIndicator(
-        onRefresh: _load,
-        child: loading
-            ? ListView(physics:const AlwaysScrollableScrollPhysics(),children: const [SizedBox(height: 300, child: Center(child: CircularProgressIndicator()))])
-            : rooms.isEmpty
-                ? ListView(physics:const AlwaysScrollableScrollPhysics(),children: [EmptyState(icon: Ph.podcasts, title: error ?? t_('No rooms live right now'), hint: error == null ? t_('Start one and others can listen in.') : null, action: error != null ? OutlinedButton(onPressed: reading?null:_load, child: Text(t_('Try again'))) : FilledButton.icon(onPressed: starting ? null : _start, icon: const PhIcon('microphone', size: 18), label: Text(t_('Go live'))))])
-                : ListView.separated(
-                    physics:const AlwaysScrollableScrollPhysics(),
-                    itemCount: rooms.length,
-                    separatorBuilder: (_, i) => const Divider(height: 1),
-                    itemBuilder: (_, i) {
-                      final r = rooms[i];
-                      return ListTile(
-                        leading: const CircleAvatar(child: PhIcon('waveform')),
-                        title: Text('${r['title']}'),
-                        subtitle: Text('${t_('Hosted by')} ${r['host_name'] ?? r['host_username'] ?? t_('Member')}'),
-                        trailing: const PhIcon('caret-right'),
-                        onTap: () => _open(r['public_id'] as String, source: r),
-                      );
-                    },
-                  ),
-      )),
-      ]),
+        if(loading) const SizedBox(height:300,child:Center(child:CircularProgressIndicator()))
+        else if(rooms.isEmpty) EmptyState(icon: Ph.podcasts, title: error ?? t_('No rooms live right now'), hint: error == null ? t_('Start one and others can listen in.') : null, action: error != null ? OutlinedButton(onPressed: reading?null:_load, child: Text(t_('Try again'))) : _creationUncertain ? null : FilledButton.icon(onPressed: starting || _creationUncertain ? null : _start, icon: const PhIcon('microphone', size: 18), label: Text(t_('Go live'))))
+        else for(final room in rooms) ...[
+          if(!identical(room,rooms.first)) const Divider(height:1),
+          ListTile(
+            leading:const CircleAvatar(child:PhIcon('waveform')),
+            title:Text('${room['title']}'),
+            subtitle:Text('${t_('Hosted by')} ${room['host_name'] ?? room['host_username'] ?? t_('Member')}'),
+            trailing:const PhIcon('caret-right'),
+            onTap:()=>_open(room['public_id'] as String,source:room),
+          ),
+        ],
+      ])),
     );
   }
 }
 
 class _RoomTitleDialog extends StatefulWidget {
-  const _RoomTitleDialog();
+  const _RoomTitleDialog({this.initialTitle=''});
+  final String initialTitle;
   @override
   State<_RoomTitleDialog> createState() => _RoomTitleDialogState();
 }
 
 class _RoomTitleDialogState extends State<_RoomTitleDialog> {
-  final title = TextEditingController();
+  late final title = TextEditingController(text:widget.initialTitle);
   @override
   void dispose() {
     title.dispose();
@@ -138,19 +167,26 @@ class _RoomTitleDialogState extends State<_RoomTitleDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(t_('Go live')),
-    content: TextField(
-      controller: title, autofocus: true, maxLength: 80,
-      textCapitalization: TextCapitalization.sentences,
-      decoration: InputDecoration(labelText: t_('Room title'), hintText: t_('What is your room about?')),
-      onChanged: (_) => setState(() {}),
-      onSubmitted: (_) { if (title.text.trim().length >= 2) Navigator.pop(context, title.text.trim()); },
+  Widget build(BuildContext context) => Dialog(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(t_('Go live'), style: Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height: 16),
+        TextField(
+          controller: title, autofocus: true, maxLength: 80,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(labelText: t_('Room title'), hintText: t_('What is your room about?')),
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (_) { if (title.text.trim().length >= 2) Navigator.pop(context, title.text.trim()); },
+        ),
+        const SizedBox(height: 16),
+        Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 8, children: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(t_('Cancel'))),
+          FilledButton(onPressed: title.text.trim().length < 2 ? null : () => Navigator.pop(context, title.text.trim()), child: Text(t_('Start'))),
+        ]),
+      ]),
     ),
-    actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: Text(t_('Cancel'))),
-      FilledButton(onPressed: title.text.trim().length < 2 ? null : () => Navigator.pop(context, title.text.trim()), child: Text(t_('Start'))),
-    ],
   );
 }
 
@@ -189,6 +225,18 @@ class RoomPage extends StatefulWidget {
 class _RoomPageState extends State<RoomPage> with SessionBoundState<RoomPage> {
   @override Session get viewSession => widget.session;
 
+  late final String _sourceRoom = widget.roomId;
+  bool _identityRetired = false;
+  bool get _roomActive => sessionActive && !_identityRetired && widget.roomId == _sourceRoom;
+  @override
+  void didUpdateWidget(covariant RoomPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_identityRetired && widget.roomId != _sourceRoom) {
+      _identityRetired = true;
+      sessionRetired();
+    }
+  }
+
   final Room room = Room();
   late final EventsListener<RoomEvent> _events = room.createListener();
   final _chat = TextEditingController();
@@ -220,7 +268,7 @@ class _RoomPageState extends State<RoomPage> with SessionBoundState<RoomPage> {
     microphone.addListener(_changed);
     _events.on<DataReceivedEvent>(_onData);
     _events.on<RoomDisconnectedEvent>((_) {
-      if (sessionActive && mounted && !ended && !failed) {
+      if (_roomActive && mounted && !ended && !failed) {
         unawaited(microphone.revoke().catchError(_micStopFailed));
         setState(() => status = 'Disconnected');
       }
@@ -235,11 +283,11 @@ class _RoomPageState extends State<RoomPage> with SessionBoundState<RoomPage> {
     unawaited(_releaseRoom());
   }
   void _changed() {
-    if (sessionActive && mounted) setState(() {});
+    if (_roomActive && mounted) setState(() {});
   }
 
   void _micStopFailed(Object error) {
-    if (sessionActive && mounted && !leaving) {
+    if (_roomActive && mounted && !leaving) {
       setState(() {
         failed = true;
         status = 'Microphone state could not be confirmed. Leave this room.';
@@ -249,7 +297,7 @@ class _RoomPageState extends State<RoomPage> with SessionBoundState<RoomPage> {
   }
 
   void _onData(DataReceivedEvent e) {
-    if (!sessionActive || !mounted) return;
+    if (!_roomActive || !mounted) return;
     try {
       final m = jsonDecode(utf8.decode(e.data)) as Map<String, dynamic>;
       final from = e.participant?.name ?? '';
@@ -276,30 +324,38 @@ class _RoomPageState extends State<RoomPage> with SessionBoundState<RoomPage> {
       final wasSpeaker = speaker;
       final accepted = await microphone.hostPacket(sender: sender, host: hostIdentity,
         me: myId, target: packet['to'], allow: packet['allow']);
-      if (!sessionActive || !mounted || leaving || !accepted) return;
+      if (!_roomActive || !mounted || leaving || !accepted) return;
       setState(() => handUp = false);
       if (packet['allow'] == true && !wasSpeaker) {
         showInfo(context, 'You can speak. Tap Unmute when ready.');
       }
     } catch (e) {
       if (microphone.stopUnconfirmed) _micStopFailed(e);
-      if (sessionActive && mounted && !leaving) showError(context, e);
+      if (_roomActive && mounted && !leaving) showError(context, e);
     }
   }
 
+  bool get _actionCurrent => mounted && _roomActive && !leaving &&
+      ModalRoute.of(context)?.isCurrent == true &&
+      (WidgetsBinding.instance.lifecycleState == null || WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed);
+
+  bool get _interactionReady => _actionCurrent && !failed &&
+      status == 'Live' && room.connectionState == ConnectionState.connected &&
+      room.localParticipant != null;
+
   Future<void> _send(Map<String, dynamic> m) async {
-    if(!sessionActive || leaving)return;
-    await room.localParticipant?.publishData(utf8.encode(jsonEncode(m)), reliable: true);
+    if (!_interactionReady)throw StateError('Room is not connected');
+    await room.localParticipant!.publishData(utf8.encode(jsonEncode(m)), reliable: true);
   }
 
   Future<void> _join() async {
     try {
       late Map<String, dynamic> j;
       final connected = await connectRoomWhileActive(
-        isActive: () => sessionActive && mounted && !leaving,
+        isActive: () => _roomActive && mounted && !leaving,
         requestToken: () async {
           j = widget.joined ?? await widget.session.call('POST', '/rooms/${widget.roomId}/join') as Map<String, dynamic>;
-          if (!sessionActive || !mounted || leaving) return;
+          if (!_roomActive || !mounted || leaving) return;
           title = (j['title'] ?? title).toString();
           isHost = j['is_host'] == true;
           myId = j['identity']?.toString();
@@ -310,10 +366,10 @@ class _RoomPageState extends State<RoomPage> with SessionBoundState<RoomPage> {
         prepareMicrophone: () async { if (isHost) await microphone.startHost(); },
       );
       if(!connected){await _stopFailedJoin();return;}
-      if (sessionActive && mounted && !leaving) setState(() => status = 'Live');
+      if (_roomActive && mounted && !leaving) setState(() => status = 'Live');
     } on ApiError catch (e) {
       await _stopFailedJoin();
-      if (sessionActive && mounted && !leaving) {
+      if (_roomActive && mounted && !leaving) {
         setState(() {
           failed = true;
           status = e.status == 410 ? 'This room has ended.' : t_(e.message);
@@ -321,7 +377,7 @@ class _RoomPageState extends State<RoomPage> with SessionBoundState<RoomPage> {
       }
     } catch (_) {
       await _stopFailedJoin();
-      if (sessionActive && mounted && !leaving) {
+      if (_roomActive && mounted && !leaving) {
         setState(() {
           failed = true;
           status = 'Could not join. Check your connection${isHost ? ' and microphone permission' : ''}.';
@@ -336,54 +392,100 @@ class _RoomPageState extends State<RoomPage> with SessionBoundState<RoomPage> {
   );
 
   Future<void> _toggleMic() async {
-    if (!sessionActive || leaving || room.connectionState != ConnectionState.connected) return;
+    if (!_actionCurrent || room.connectionState != ConnectionState.connected) return;
     try { await microphone.toggle(); } catch (e) {
       if (microphone.stopUnconfirmed) _micStopFailed(e);
-      if (sessionActive && mounted && !leaving) showError(context, e);
+      if (_roomActive && mounted && !leaving) showError(context, e);
     }
   }
 
   Future<void> _end() async {
-    if (!sessionActive || ended) return;
+    if (!_actionCurrent || !isHost || ended) return;
+    final sourceRoute = ModalRoute.of(context);
     ended = true;
     leaving = true;
-    try { await microphone.revoke(); } catch (_) {}
+    setState(() => status = 'Ending room...');
     try {
-      if(sessionActive)await widget.session.call('POST', '/rooms/${widget.roomId}/end');
-    } catch (_) {}
-    if (sessionActive && mounted) Navigator.pop(context);
-  }
-
-  Future<void> _sendChat() async {
-    if(!sessionActive || leaving)return;
-    final t = _chat.text.trim();
-    if (t.isEmpty) return;
-    _chat.clear();
-    final me = widget.session.user?['name'] ?? widget.session.user?['username'] ?? 'Me';
-    setState(() => messages.add({'from': '$me', 'text': t}));
-    await _send({'t': 'chat', 'text': t});
-  }
-
-  Future<void> _raise() async {
-    if(!sessionActive || leaving)return;
-    setState(() => handUp = true);
-    await _send({'t': 'hand'});
-  }
-
-  Future<void> _allow(String id, bool allow) async {
-    if(!sessionActive || leaving)return;
-    try {
-      await widget.session.call('POST', '/rooms/${widget.roomId}/speaker', body: {'identity': id, 'allow': allow});
-      if(!sessionActive || leaving)return;
-      await _send({'t': 'mic', 'to': id, 'allow': allow});
-      if (sessionActive && mounted) setState(() => hands.remove(id));
-    } catch (e) {
-      if (sessionActive && mounted) showError(context, e);
+      await confirmRoomEnd(
+        stopMicrophone: microphone.revoke,
+        isActive: () => _roomActive && mounted,
+        endRoom: () => widget.session.call('POST', '/rooms/${widget.roomId}/end'),
+      );
+      if (_roomActive && mounted) {
+        if (sourceRoute?.isCurrent == true) {
+          Navigator.of(context).removeRoute(sourceRoute!);
+        } else {
+          setState(() {failed = true; status = 'This room has ended.';});
+          unawaited(room.disconnect().catchError((_) {}));
+        }
+      }
+    } catch (_) {
+      if(_roomActive && mounted) {setState(() {
+        failed = true;
+        status = microphone.stopUnconfirmed
+            ? 'Microphone state could not be confirmed. Leave this room.'
+            : 'Could not confirm that this room ended. It may still be live. Return to rooms to check. No automatic retry was made.';
+      });}
+      unawaited(room.disconnect().catchError((_) {}));
     }
   }
 
+  final _publishing = RoomPublish();
+  String? publishNotice;
+  bool get _publishOwnerActive => _roomActive && mounted && !leaving;
+  void _publishUnconfirmed() {
+    setState(() => publishNotice = 'Could not confirm this room action. It may have reached others. No automatic retry was made.');
+  }
+  Future<void> _sendChat() async {
+    if(!_interactionReady || _publishing.busy)return;
+    final draft = _chat.text;
+    final text = draft.trim();
+    if (text.isEmpty) return;
+    final me = widget.session.user?['name'] ?? widget.session.user?['username'] ?? 'Me';
+    await _publishing.attempt(
+      isActive: () => _publishOwnerActive,
+      publish: () => _send({'t': 'chat', 'text': text}),
+      accepted: () {
+        if (_chat.text == draft) _chat.clear();
+        setState(() {
+          publishNotice = null;
+          messages.add({'from': '$me', 'text': text});
+          if (messages.length > 100) messages.removeAt(0);
+        });
+      },
+      unconfirmed: _publishUnconfirmed,
+      changed: _changed,
+    );
+  }
+
+  Future<void> _raise() async {
+    if(!_interactionReady || _publishing.busy)return;
+    await _publishing.attempt(
+      isActive: () => _publishOwnerActive,
+      publish: () => _send({'t': 'hand'}),
+      accepted: () => setState(() {handUp = true;publishNotice = null;}),
+      unconfirmed: _publishUnconfirmed,
+      changed: _changed,
+    );
+  }
+
+  Future<void> _allow(String id, bool allow) async {
+    if(!_interactionReady || !isHost || _publishing.busy || id.isEmpty)return;
+    await _publishing.attempt(
+      isActive: () => _publishOwnerActive,
+      publish: () => publishRoomSpeakerChange(
+        isActive: () => _interactionReady && isHost,
+        permission: () => widget.session.call('POST', '/rooms/${widget.roomId}/speaker', body: {'identity': id, 'allow': allow}),
+        packet: () => _send({'t': 'mic', 'to': id, 'allow': allow}),
+      ),
+      accepted: () => setState(() {hands.remove(id);publishNotice = null;}),
+      unconfirmed: _publishUnconfirmed,
+      changed: _changed,
+    );
+  }
+
   void _gift() {
-    if(!sessionActive || leaving)return;
+    if(!_interactionReady)return;
     showGiftSheet(
       context,
       widget.session,
@@ -392,7 +494,7 @@ class _RoomPageState extends State<RoomPage> with SessionBoundState<RoomPage> {
       path: '/rooms/${widget.roomId}/gifts',
       onSent: (g) {
         final me = widget.session.user?['name'] ?? widget.session.user?['username'] ?? 'Someone';
-        _send({'t': 'gift', 'from': '$me', 'name': g['name']});
+        unawaited(_send({'t': 'gift', 'from': '$me', 'name': g['name']}).catchError((_) {}));
       },
     );
   }
@@ -418,7 +520,8 @@ class _RoomPageState extends State<RoomPage> with SessionBoundState<RoomPage> {
 
   @override
   Widget build(BuildContext context) {
-    if(!sessionActive)return retiredSessionView();
+    if(_identityRetired)return Scaffold(appBar:ReviewedAppBar(),body:SingleChildScrollView(padding:const EdgeInsets.all(20),child:Text(t_('This room has changed. Close it and reopen the room.'))));
+    if(!_roomActive)return retiredSessionView();
     return RoomView(
       title: title,
       status: microphone.stopUnconfirmed ? 'Microphone state could not be confirmed. Leave this room.' : status,
@@ -444,6 +547,8 @@ class _RoomPageState extends State<RoomPage> with SessionBoundState<RoomPage> {
       onEnd: _end,
       onToggleMic: _toggleMic,
       micBusy: microphone.busy || leaving || room.connectionState != ConnectionState.connected,
+      interactionReady: _interactionReady && !_publishing.busy,
+      publishNotice: publishNotice,
       onRaise: _raise,
       onGift: _gift,
       onAllow: _allow,
@@ -472,6 +577,8 @@ class RoomView extends StatelessWidget {
     required this.onEnd,
     required this.onToggleMic,
     this.micBusy = false,
+    this.interactionReady = true,
+    this.publishNotice,
     required this.onRaise,
     required this.onGift,
     required this.onAllow,
@@ -486,6 +593,8 @@ class RoomView extends StatelessWidget {
   final bool muted;
   final bool handUp;
   final bool micBusy;
+  final bool interactionReady;
+  final String? publishNotice;
   final int inRoom;
   final Map<String, String> hands;
   final List<StageMember> stage;
@@ -504,7 +613,7 @@ class RoomView extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: ReviewedAppBar(title: Text(title), actions: [
-        if (!isHost && !failed) IconButton(tooltip: t_('Send a gift'), onPressed: onGift, icon: const PhIcon('gift')),
+        if (!isHost && !failed) IconButton(tooltip: t_('Send a gift'), onPressed: interactionReady ? onGift : null, icon: const PhIcon('gift')),
         if (isHost && !failed) TextButton(onPressed: onEnd, child: Text(t_('End'))),
       ]),
       body: failed
@@ -527,7 +636,10 @@ class RoomView extends StatelessWidget {
           : _roomBody(context, <Widget>[
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                child: Row(children: [
+                child: _large(context) ? Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  Text('${t_(status).toUpperCase()} · ${tf_('{n} in the room', {'n': inRoom})}',style:Theme.of(context).textTheme.bodyMedium),
+                  if (!isHost && !speaker) Padding(padding:const EdgeInsets.only(top:8),child:OutlinedButton.icon(onPressed: !interactionReady || handUp ? null : onRaise, icon: const PhIcon('hand-waving', size: 18), label: Text(handUp ? 'Hand raised' : 'Raise hand'))),
+                ]) : Row(children: [
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(color: scheme.primary, borderRadius: BorderRadius.circular(4)),
@@ -535,7 +647,7 @@ class RoomView extends StatelessWidget {
                   ),
                   const SizedBox(width: 10),
                   Expanded(child: Text(tf_('{n} in the room', {'n': inRoom}), style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant))),
-                  if (!isHost && !speaker) OutlinedButton.icon(onPressed: handUp ? null : onRaise, icon: const PhIcon('hand-waving', size: 18), label: Text(handUp ? 'Hand raised' : 'Raise hand'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 36))),
+                  if (!isHost && !speaker) OutlinedButton.icon(onPressed: !interactionReady || handUp ? null : onRaise, icon: const PhIcon('hand-waving', size: 18), label: Text(handUp ? 'Hand raised' : 'Raise hand'), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 36))),
                 ]),
               ),
               _fx(context, 3, _scr(context, Column(children: [
@@ -557,7 +669,7 @@ class RoomView extends StatelessWidget {
                                 const SizedBox(height: 6),
                                 Wrap(spacing: 8, runSpacing: 4, children: [
                                   TextButton(onPressed: () => onDismissHand(h.key), child: Text(t_('Dismiss'))),
-                                  FilledButton(onPressed: () => onAllow(h.key, true), child: Text(t_('Let speak'))),
+                                  FilledButton(onPressed: interactionReady ? () => onAllow(h.key, true) : null, child: Text(t_('Let speak'))),
                                 ]),
                               ])
                             : Row(children: [
@@ -566,7 +678,7 @@ class RoomView extends StatelessWidget {
                                 Expanded(child: Text(h.value.isEmpty ? 'Member' : h.value, maxLines: 1, overflow: TextOverflow.ellipsis)),
                                 TextButton(onPressed: () => onDismissHand(h.key), child: Text(t_('Dismiss'))),
                                 const SizedBox(width: 4),
-                                FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 38), padding: const EdgeInsets.symmetric(horizontal: 16)), onPressed: () => onAllow(h.key, true), child: Text(t_('Let speak'))),
+                                FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 38), padding: const EdgeInsets.symmetric(horizontal: 16)), onPressed: interactionReady ? () => onAllow(h.key, true) : null, child: Text(t_('Let speak'))),
                               ]),
                       ),
                     const SizedBox(height: 4),
@@ -606,7 +718,7 @@ class RoomView extends StatelessWidget {
                             Flexible(child: Text(m.muted ? 'Muted' : (m.speaking ? 'Speaking' : 'Mic on'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))),
                           ]),
                           if (isHost && !m.you && !m.host)
-                            TextButton(onPressed: () => onAllow(m.id, false), style: TextButton.styleFrom(minimumSize: const Size(0, 32), padding: const EdgeInsets.symmetric(horizontal: 8)), child: Text(t_('Move to listeners'), style: const TextStyle(fontSize: 12))),
+                            TextButton(onPressed: interactionReady ? () => onAllow(m.id, false) : null, style: TextButton.styleFrom(minimumSize: const Size(0, 32), padding: const EdgeInsets.symmetric(horizontal: 8)), child: Text(t_('Move to listeners'), style: const TextStyle(fontSize: 12))),
                         ]),
                       ),
                   ])),
@@ -617,6 +729,7 @@ class RoomView extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal:16, vertical:8),
                 child: Text(t_('You can speak. Tap Unmute when ready.')),
               ),
+              if(publishNotice != null) Padding(padding: const EdgeInsets.all(16), child: Semantics(liveRegion:true,child:Text(t_(publishNotice!),key:const ValueKey('room-publish-notice')))),
               Divider(height: 1, color: scheme.outlineVariant),
               _fx(context, 1, messages.isEmpty
                     ? (_large(context) ? Padding(padding: const EdgeInsets.fromLTRB(16,12,16,24), child: Text(t_('No messages yet. Say hello to the room.'), style: Theme.of(context).textTheme.bodyMedium)) : const SingleChildScrollView(child: EmptyState(icon: Ph.chat_bubble_outline, title: 'No messages yet', hint: 'Say hello to the room.')))
@@ -644,9 +757,9 @@ class RoomView extends StatelessWidget {
                   child: Row(children: [
                     if (speaker) IconButton.filledTonal(tooltip: t_(muted ? 'Unmute' : 'Mute'), onPressed: micBusy ? null : onToggleMic, icon: PhIcon(muted ? Ph.mic_off : Ph.mic)),
                     if (speaker) const SizedBox(width: 8),
-                    Expanded(child: TextField(controller: chat, maxLength: 300, buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null, decoration: const InputDecoration(hintText: 'Say something'), onSubmitted: (_) => onSend())),
+                    Expanded(child: TextField(controller: chat, enabled: interactionReady, maxLength: 300, buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null, decoration: const InputDecoration(hintText: 'Say something'), onSubmitted: interactionReady ? (_) => onSend() : null)),
                     const SizedBox(width: 8),
-                    IconButton.filled(tooltip: t_('Send'), onPressed: onSend, icon: PhIcon('paper-plane-tilt-fill', color: Theme.of(context).colorScheme.onPrimary)),
+                    IconButton.filled(tooltip: t_('Send'), onPressed: interactionReady ? onSend : null, icon: PhIcon('paper-plane-tilt-fill', color: Theme.of(context).colorScheme.onPrimary)),
                   ]),
                 ),
               ),

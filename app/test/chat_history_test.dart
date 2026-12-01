@@ -28,6 +28,23 @@ Future<void> fixture(WidgetTester t,Future<http.Response> Function(http.Request)
 }
 void main(){
  setUpAll(()async{for(final p in [('Roboto','${Platform.environment['FLUTTER_ROOT']??''}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf'),('MaterialIcons','${Platform.environment['FLUTTER_ROOT']??''}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf'),('NotoDev','assets/fonts/NotoSansDevanagari.ttf')]){final f=File(p.$2);if(f.existsSync()){final l=FontLoader(p.$1)..addFont(Future.value(ByteData.sublistView(f.readAsBytesSync())));await l.load();}}});
+ for(final lang in ['en','ne']) { for(final brightness in [Brightness.light,Brightness.dark]) {
+ testWidgets('older reader can return to latest without incoming messages $lang ${brightness.name}',(t)async{
+  t.view.physicalSize=const Size(320,640);t.view.devicePixelRatio=1;addTearDown(t.view.reset);
+  final held=Completer<http.Response>();var reads=0;
+  await fixture(t,(r)async{reads++;return r.url.queryParameters.containsKey('after_seq')?held.future:json({'data':page(51,100)});},()async{
+    final label=lang=='en'?'Latest messages':'नयाँ सन्देशतिर';
+    expect(find.text(label),findsNothing);await top(t);await flush(t);
+    expect(find.text(label),findsOneWidget);final beforeReads=reads;
+    final c=ctl(t);final offset=c.offset;await t.enterText(find.byType(TextField),'Retained draft');await flush(t);expect(c.offset,offset);
+    await t.runAsync(()async{final b=t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('history-shot')));final im=await b.toImage(pixelRatio:2);final bytes=await im.toByteData(format:ui.ImageByteFormat.png);File('test/renders/chat_latest_${lang}_${brightness.name}.png').writeAsBytesSync(bytes!.buffer.asUint8List());});
+    await t.tap(find.text(label));await flush(t);
+    expect(c.position.extentAfter,lessThan(2));expect(find.text(msg(100)['body']),findsOneWidget);
+    expect(find.text(label),findsNothing);expect(find.text('Retained draft'),findsOneWidget);expect(reads,beforeReads);
+    held.complete(json({'data':[]}));expect(t.takeException(),isNull);
+  },lang:lang,brightness:brightness,scale:1.8);
+ });
+ }}
  for(final language in ['en','ne']){
  testWidgets('foreign private photo stays unavailable without a credentialed image $language',(t)async{
   t.view.physicalSize=const Size(320,640);t.view.devicePixelRatio=1;addTearDown(t.view.reset);

@@ -165,15 +165,21 @@ class NativeMediaLibrary implements MediaLibrary {
 
 /// Normalize a selected photo with the same codec and multipart identity on IO/web.
 Future<XFile?> normalizeLibraryPhoto(Uint8List bytes) async {
-  final codec = await ui.instantiateImageCodec(
-    bytes,
-    targetWidth: 1280,
-    allowUpscaling: false,
-  );
-  final frame = await codec.getNextFrame();
-  final encoded = await frame.image.toByteData(format: ui.ImageByteFormat.png);
-  frame.image.dispose();
-  codec.dispose();
+  // Bound the longest side, not only width. Tall phone photos and
+  // panoramas must not decode an unbounded other axis.
+  final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+  final codec = await ui.instantiateImageCodecWithSize(buffer, getTargetSize: (width, height) {
+    if (width <= 1280 && height <= 1280) return const ui.TargetImageSize();
+    return width >= height
+        ? const ui.TargetImageSize(width: 1280)
+        : const ui.TargetImageSize(height: 1280);
+  });
+  ByteData? encoded;
+  try {
+    final frame = await codec.getNextFrame();
+    try { encoded = await frame.image.toByteData(format: ui.ImageByteFormat.png); }
+    finally { frame.image.dispose(); }
+  } finally { codec.dispose(); }
   if (encoded == null) return null;
   return XFile.fromData(
     encoded.buffer.asUint8List(),
@@ -219,7 +225,8 @@ class _MediaLibraryPageState extends State<MediaLibraryPage>
   LibraryAccess? access;
   bool needsAuthorize = true;
   bool launchingPicker = false;
-  bool get selectionBusy=>resolving || launchingPicker;
+  bool managing = false;
+  bool get selectionBusy=>resolving || launchingPicker || managing;
   bool get _current => mounted && ModalRoute.of(context)?.isCurrent == true;
   Route<dynamic>? _pickerChoice;
   NavigatorState? _pickerNavigator;
@@ -238,6 +245,7 @@ class _MediaLibraryPageState extends State<MediaLibraryPage>
   String? error;
   List<LibraryAsset>? retrySelection;
   int page = 0, epoch = 0;
+  int _selectionEpoch = 0;
   late bool videos = widget.kind != CreatorKind.post;
   late bool images = widget.kind != CreatorKind.reel;
   int get maxSeconds => widget.kind == CreatorKind.story ? 20 : 60;
@@ -247,7 +255,7 @@ class _MediaLibraryPageState extends State<MediaLibraryPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     scroll.addListener(() {
-      if (scroll.hasClients && scroll.position.extentAfter < 500) load();
+      if (error == null && scroll.hasClients && scroll.position.extentAfter < 500) load();
     });
     authorize();
   }
@@ -274,7 +282,9 @@ class _MediaLibraryPageState extends State<MediaLibraryPage>
       retrySelection = null;
     });
     try {
-      final permission = await (ask ? library.request() : library.status());
+      // An interactive permission prompt has no arbitrary UI deadline. A
+      // non-interactive foreground status read must not lock the grid forever.
+      final permission = await (ask ? library.request() : library.status().timeout(const Duration(seconds: 15)));
       if (!mounted || request != epoch) return;
       access = permission;
       needsAuthorize = false;
@@ -288,7 +298,7 @@ class _MediaLibraryPageState extends State<MediaLibraryPage>
         });
         return;
       }
-      final result = await library.albums(videos: videos, images: images);
+      final result = await library.albums(videos: videos, images: images).timeout(const Duration(seconds: 15));
       if (!mounted || request != epoch) return;
       setState(() {
         albums = result;
@@ -323,7 +333,7 @@ class _MediaLibraryPageState extends State<MediaLibraryPage>
       error = null;
     });
     try {
-      final result = await library.page(current.id, page);
+      final result = await library.page(current.id, page).timeout(const Duration(seconds: 15));
       if (!mounted || request != epoch) return;
       final known = items.map((a) => a.id).toSet();
       setState(() {
@@ -365,6 +375,7 @@ class _MediaLibraryPageState extends State<MediaLibraryPage>
   Future<void> resolve(List<LibraryAsset> chosen) async {
     if (!_current || selectionBusy || chosen.isEmpty) return;
     final route = ModalRoute.of(context)!;
+    final request = ++_selectionEpoch;
     setState(() {
       resolving = true;
       error = null;
@@ -374,7 +385,7 @@ class _MediaLibraryPageState extends State<MediaLibraryPage>
       final result = <CreatorMedia>[];
       for (final asset in chosen) {
         final file = await library.file(asset);
-        if (!mounted || !route.isCurrent) return;
+        if (!mounted || request != _selectionEpoch || !route.isCurrent) return;
         if (file == null)
           throw StateError(
             t_(
@@ -382,16 +393,16 @@ class _MediaLibraryPageState extends State<MediaLibraryPage>
             ),
           );
         final length = await file.length();
-        if (!mounted || !route.isCurrent) return;
+        if (!mounted || request != _selectionEpoch || !route.isCurrent) return;
         if (length > 25 * 1024 * 1024)
           throw StateError(
             t_('That file is over 25 MB. Choose a smaller one.'),
           );
         result.add(CreatorMedia(file, isVideo: asset.video));
       }
-      if (mounted && route.isCurrent) Navigator.pop(context, result);
+      if (mounted && request == _selectionEpoch && route.isCurrent) Navigator.pop(context, result);
     } catch (e) {
-      if (mounted && route.isCurrent)
+      if (mounted && request == _selectionEpoch && route.isCurrent)
         setState(() {
           retrySelection = List.of(chosen);
           error = e is StateError
@@ -401,8 +412,18 @@ class _MediaLibraryPageState extends State<MediaLibraryPage>
                 );
         });
     } finally {
-      if (mounted) setState(() => resolving = false);
+      if (mounted && request == _selectionEpoch) setState(() => resolving = false);
     }
+  }
+
+  void cancelSelection() {
+    if (!_current || !resolving) return;
+    ++_selectionEpoch;
+    setState(() {
+      resolving = false;
+      retrySelection = null;
+      error = null;
+    });
   }
 
   Future<void> launch(Future<void> Function() action) async {
@@ -411,7 +432,12 @@ class _MediaLibraryPageState extends State<MediaLibraryPage>
     setState(()=>launchingPicker=true);
     try { await action(); }
     catch (_) { if(mounted && route.isCurrent) showInfo(context,t_('Camera or media picker could not be opened. Try again.')); }
-    finally { if(mounted) setState(()=>launchingPicker=false); }
+    finally {
+      if(mounted) setState(()=>launchingPicker=false);
+      // Returning from native settings can finish its permission refresh
+      // before the launch acknowledgement. Page loading was blocked until now.
+      if (_current && album != null && items.isEmpty && !needsAuthorize) load();
+    }
   }
 
   Future<void> capture()=>launch(_capture);
@@ -455,13 +481,13 @@ class _MediaLibraryPageState extends State<MediaLibraryPage>
             navigator.pop(value);
           }
           return SafeArea(
-            child: Column(
+            child: SingleChildScrollView(child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 ListTile(title: Text(t_('Choose a photo')), onTap: () => finish(false)),
                 ListTile(title: Text(t_('Choose a video')), onTap: () => finish(true)),
               ],
-            ),
+            )),
           );
         },
       );
@@ -508,19 +534,26 @@ class _MediaLibraryPageState extends State<MediaLibraryPage>
   }
 
   Future<void> manage() async {
-    if (selectionBusy || loading) return;
+    if (!_current || selectionBusy || loading) return;
+    final route = ModalRoute.of(context)!;
+    setState(() => managing = true);
     try {
       await library.manage();
-      if (mounted) authorize();
+      if (mounted && route.isCurrent) await authorize();
     } catch (_) {
-      if (mounted)
+      if (mounted && route.isCurrent)
         showInfo(context, t_('Choose more photos in your device settings.'));
+    } finally {
+      if (mounted) setState(() => managing = false);
+      // Loading is normally blocked while the native manager is active.
+      if (_current && album != null && items.isEmpty && !needsAuthorize) load();
     }
   }
 
   @override
   void dispose() {
     epoch++;
+    _selectionEpoch++;
     final choice = _pickerChoice, navigator = _pickerNavigator;
     if (choice != null && navigator != null) _retireChoice(choice, navigator);
     WidgetsBinding.instance.removeObserver(this);
@@ -568,18 +601,23 @@ class _MediaLibraryPageState extends State<MediaLibraryPage>
             ),
             centerTitle: true,
             actions: [
+              if (resolving) TextButton(
+                key: const ValueKey('cancel-media-selection'),
+                onPressed: cancelSelection,
+                child: Text(t_('Cancel')),
+              ),
               IconButton(
                 tooltip: t_('Photo permissions'),
                 onPressed: selectionBusy
                     ? null
-                    : () async {
+                    : () => launch(() async {
                         waitingSettings = true;
                         try { await library.settings(); }
                         catch (_) {
                           waitingSettings=false;
                           if(context.mounted) showInfo(context,t_('Photo permissions could not be opened. Try again.'));
                         }
-                      },
+                      }),
                 icon: const PhIcon('gear'),
               ),
             ],
@@ -592,7 +630,7 @@ class _MediaLibraryPageState extends State<MediaLibraryPage>
                 SliverToBoxAdapter(
                   child: Column(
                     children: [
-                      if (loading || resolving) const LinearProgressIndicator(),
+                      if (loading || resolving || managing) const LinearProgressIndicator(),
                       Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
@@ -925,6 +963,7 @@ class _LibraryTileState extends State<_LibraryTile> {
                       value.data!,
                       fit: BoxFit.cover,
                       excludeFromSemantics: true,
+                      errorBuilder: (_, _, _) => const Center(child: PhIcon('image', color: Colors.white54)),
                     )
                   : const Center(child: PhIcon('image', color: Colors.white54)),
             ),

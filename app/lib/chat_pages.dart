@@ -6,6 +6,7 @@ import 'ph.dart';
 import 'dart:async';
 import 'draft_exit_guard.dart';
 import 'group_draft_store.dart';
+import 'chat_draft_store.dart';
 import 'dart:convert' show jsonEncode;
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -87,7 +88,8 @@ class _ChatsPageState extends State<ChatsPage> {
   void didUpdateWidget(ChatsPage old) {
     super.didUpdateWidget(old);
     _accountChanged();
-    if (widget.active && !old.active) _load(quiet: true);
+    // Returning to this destination is explicit reconciliation, not background polling.
+    if (widget.active && !old.active) _load();
   }
 
   @override
@@ -636,11 +638,64 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
   late final Session _session;
   late final String? _owner;
   late final int _sessionGeneration;
-  bool get _active=>identical(widget.session,_session) && _owner!=null && widget.session.user?['public_id']==_owner && widget.session.generation==_sessionGeneration;
+  late final String _conversationId;
+  bool _retired = false;
+  bool get _active=>!_retired && identical(widget.session,_session) && widget.convo['public_id']==_conversationId && _owner!=null && widget.session.user?['public_id']==_owner && widget.session.generation==_sessionGeneration;
   void _accountChanged(){
     if(_active || !mounted)return;
+    final dialog = _savedTextDialog;
+    if (dialog != null && dialog.mounted && ModalRoute.of(dialog)?.isCurrent == true) Navigator.of(dialog).pop();
+    _retired=true;
     _closed=true;timer?.cancel();_wakeVisible();
     setState((){msgs.clear();input.clear();replyTo=null;typing=[];recording=false;pickingMedia=false;});
+  }
+  BuildContext? _savedTextDialog;
+  bool _draftBusy = false;
+  bool get _cleanTextDraft => _canContact && !recording && !pickingMedia && replyTo == null &&
+      !msgs.any((m) => m['pending'] == true || m['failed'] == true || m['_file'] != null);
+  Future<void> _savedText() async {
+    if (!_cleanTextDraft || _draftBusy || ModalRoute.of(context)?.isCurrent != true) return;
+    setState(() => _draftBusy = true);
+    final snapshot = input.text;
+    final owner = _owner!;
+    try {
+      const store = ChatDraftStore();
+      var saved = await store.read(owner, id);
+      if (!mounted || !_active || ModalRoute.of(context)?.isCurrent != true) return;
+      final action = await showDialog<String>(context: context, builder: (c) { _savedTextDialog = c; return AlertDialog(
+        scrollable: true,
+        title: Text(t_('Saved text')),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(t_('Only unsent text, saved on this device. No automatic sending. Copying or sending keeps the saved copy. Delete it here when finished.')),
+          if (saved != null) Padding(padding: const EdgeInsets.only(top: 16), child: Text(saved.text)),
+          if (saved == null) Padding(padding: const EdgeInsets.only(top: 16), child: Text(t_('No saved text.'))),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(t_('Cancel'))),
+          if (saved != null) TextButton(onPressed: () => Navigator.pop(c, 'delete'), child: Text(t_('Delete saved text'))),
+          if (saved != null && snapshot.isEmpty) FilledButton(onPressed: () => Navigator.pop(c, 'restore'), child: Text(t_('Copy to composer'))),
+          if (saved == null && snapshot.trim().isNotEmpty) FilledButton(onPressed: () => Navigator.pop(c, 'save'), child: Text(t_('Save text'))),
+        ],
+      ); });
+      _savedTextDialog = null;
+      if (!mounted || !_active || ModalRoute.of(context)?.isCurrent != true || input.text != snapshot || !_cleanTextDraft) return;
+      if (action == 'save') {
+        saved = await store.save(owner, id, snapshot);
+        if (mounted && _active && input.text == snapshot) {
+          input.clear();
+          if (ModalRoute.of(context)?.isCurrent == true) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t_('Text saved on this device.'))));
+        }
+      } else if ((action == 'restore' || action == 'delete') && saved != null) {
+        if (action == 'delete') await store.remove(owner, id, saved.revision);
+        if (action == 'restore') {
+          final current = await store.read(owner, id);
+          if (current?.revision != saved.revision) throw StateError('Saved text changed');
+          if (mounted && _active && ModalRoute.of(context)?.isCurrent == true && input.text == snapshot) input.text = saved.text;
+        }
+      }
+    } catch (_) {
+      if (mounted && _active) showError(context, t_('Saved text could not be updated. Your composer has not been cleared. Reopen Saved text to check.'));
+    } finally { if (mounted && _active) setState(() => _draftBusy = false); }
   }
   final msgs = <Map<String, dynamic>>[];
   final input = TextEditingController();
@@ -653,6 +708,7 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
   int? historyBoundary;
   String? olderError;
   int unseen = 0;
+  bool _awayFromLatest = false;
   final historyCenter = const ValueKey('chat-recent-center');
   bool get nearEnd => !scroll.hasClients || scroll.position.extentAfter < 80;
   int get firstSeq => msgs.where((m) => m['seq'] != null).fold(1 << 62, (a, m) => (m['seq'] as num).toInt() < a ? (m['seq'] as num).toInt() : a);
@@ -671,6 +727,7 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
   @override
   void didUpdateWidget(ChatPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _accountChanged();
     if (!identical(oldWidget.convo, widget.convo) || !identical(oldWidget.session, widget.session)) {
       ++_groupInfoVersion;
       _groupView = null;
@@ -701,9 +758,16 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
   void initState() {
     super.initState();
     _session=widget.session;_owner=widget.session.user?['public_id'] as String?;_sessionGeneration=widget.session.generation;
+    _conversationId=widget.convo['public_id'] as String;
     widget.session.addListener(_accountChanged);
     input.addListener(_composerChanged);
-    scroll.addListener(() { if (unseen > 0 && nearEnd && mounted) setState(() => unseen = 0); });
+    scroll.addListener(() {
+      if (!mounted || !_active) return;
+      final away = !nearEnd;
+      if (_awayFromLatest != away || (unseen > 0 && !away)) {
+        setState(() { _awayFromLatest = away; if (!away) unseen = 0; });
+      }
+    });
     _loop();
   }
 
@@ -784,13 +848,21 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
     });
   }
 
-  void _toEnd() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && scroll.hasClients) {
-        scroll.jumpTo(scroll.position.maxScrollExtent);
+  int _endJump = 0;
+  void _toEnd({bool settleLatest = false}) {
+    final jump = ++_endJump;
+    // Lazy variable-height slivers refine their estimated end as they build.
+    // Settle that estimate before treating the latest message as reached.
+    void settle(int remaining) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_active || jump != _endJump || !scroll.hasClients) return;
+        final end = scroll.position.maxScrollExtent;
+        scroll.jumpTo(end);
         if (unseen != 0) setState(() => unseen = 0);
-      }
-    });
+        if (remaining > 0) { settle(remaining - 1); WidgetsBinding.instance.scheduleFrame(); }
+      });
+    }
+    settle(settleLatest ? 5 : 0);
   }
 
   Future<void> _older() async {
@@ -800,7 +872,7 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
     try {
       final j = await widget.session.call('GET', '/conversations/$id/messages', query: {'before_seq': '$before'}) as Map<String, dynamic>;
       final page = (j['data'] as List).cast<Map<String, dynamic>>();
-      if (page.any((m) => m['seq'] is! num || (m['seq'] as num) >= before)) throw const FormatException('Invalid history cursor');
+      if (page.any((m) => (m['conversation_id'] != null && m['conversation_id'] != id) || m['seq'] is! num || (m['seq'] as num) >= before)) throw const FormatException('Invalid history cursor');
       if (!mounted || !_active) return;
       setState(() {
         final known = msgs.map((m) => m['public_id']).toSet();
@@ -828,6 +900,9 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
       final nowTyping = ((j['typing'] as List?) ?? const []).map((e) => e.toString()).toList();
       if (mounted && _active && nowTyping.join(',') != typing.join(',')) setState(() => typing = nowTyping);
       final items = (j['data'] as List).cast<Map<String, dynamic>>();
+      if (items.any((m) => m['conversation_id'] != null && m['conversation_id'] != id)) {
+        throw const FormatException('Messages belong to a different conversation');
+      }
       if (!mounted || !_active) return;
       final follow = nearEnd;
       if (first) {
@@ -867,7 +942,7 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
 
   Future<void> _send() async {
     final t = input.text.trim();
-    if (!_canContact || t.isEmpty) return;
+    if (!_canContact || _draftBusy || t.isEmpty) return;
     input.clear();
     final cid = newUploadIntent();
     final me = widget.session.user!;
@@ -898,6 +973,11 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
           : await widget.session.upload('/conversations/$id/messages', fields: {'client_id': '$cid', if (replyId != null) 'reply_to': '$replyId'}, file: file);
       final server = (j['message'] as Map).cast<String, dynamic>();
       if (server['public_id'] is! String || server['sender'] is! Map || server['body'] is! String) throw const FormatException('Incomplete message response');
+      if ((server['sender'] as Map)['public_id'] != (local['sender'] as Map)['public_id'] ||
+          (server['client_id'] != null && server['client_id'] != cid) ||
+          (server['conversation_id'] != null && server['conversation_id'] != id)) {
+        throw const FormatException('Message confirmation does not match this send');
+      }
       if (!mounted || !_active) return;
       final follow = nearEnd;
       setState(() {
@@ -919,7 +999,7 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
   }
 
   Future<void> _attach() async {
-    if (!_canContact || hasLocalMedia || pickingMedia) return;
+    if (!_canContact || _draftBusy || hasLocalMedia || pickingMedia) return;
     setState(() => pickingMedia = true);
     try {
       final x = await guardPick(context, () => ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1280, imageQuality: 78));
@@ -1086,7 +1166,7 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
     final group = conversation['type'] == 'group';
     return DraftExitGuard(
       hasChanges: hasLocalMedia || input.text.trim().isNotEmpty || replyTo!=null || recording || msgs.any((m)=>m['failed']==true || m['pending']==true),
-      busy: pickingMedia || recording || msgs.any((m)=>m['pending']==true),
+      busy: _draftBusy || pickingMedia || recording || msgs.any((m)=>m['pending']==true),
       title: 'Leave chat?', message: 'Leaving removes unsent text and local retry copies, not messages that may have arrived.',
       keepLabel: 'Stay here', discardLabel: 'Leave', busyMessage: recording?'Finish or cancel the recording before leaving.':pickingMedia?'Wait for the media picker to close before leaving.':'Your message is still sending.',
       child: Scaffold(
@@ -1109,6 +1189,7 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
           ]),
         ),
         actions: [
+          IconButton(tooltip: t_('Saved text'), icon: const PhIcon('floppy-disk'), onPressed: _draftBusy || !_cleanTextDraft ? null : _savedText),
           IconButton(tooltip: t_('Voice call'), icon: const PhIcon('phone-fill'), onPressed: _membershipUnavailable ? null : () => _call(false)),
           IconButton(tooltip: t_('Video call'), icon: const PhIcon('video-camera'), onPressed: _membershipUnavailable ? null : () => _call(true)),
         ],
@@ -1156,8 +1237,8 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
                           rows(recent, key: historyCenter),
                           const SliverToBoxAdapter(child: SizedBox(height: 12)),
                         ]),
-                        if (unseen > 0) Positioned(bottom: 8, left: 0, right: 0, child: Center(child: FilledButton.tonalIcon(
-                          onPressed: _toEnd, icon: const PhIcon('arrow-down', size: 18), label: Text(t_('New messages')),
+                        if (unseen > 0 || _awayFromLatest) Positioned(bottom: 8, left: 0, right: 0, child: Center(child: FilledButton.tonalIcon(
+                          onPressed: () => _toEnd(settleLatest: true), icon: const PhIcon('arrow-down', size: 18), label: Text(t_(unseen > 0 ? 'New messages' : 'Latest messages')),
                         ))),
                       ]);
                     }),
@@ -1192,7 +1273,7 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
               Row(children: [
                 IconButton(tooltip: t_('Attach photo'), onPressed: hasLocalMedia || pickingMedia ? null : _attach, icon: const PhIcon('image')),
                 Expanded(child: TextField(controller: input, onChanged: (_) => _typingPing(), minLines: 1, maxLines: 4, maxLength: 4000, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(hintText: 'Message', hintMaxLines: 1, counterText: '', filled: true, fillColor: Theme.of(context).colorScheme.surfaceContainerHigh, contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12), border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none)))),
-                IconButton(onPressed: hasLocalMedia || pickingMedia ? null : () { if (_canContact) setState(() => recording = true); }, icon: const PhIcon('microphone'), tooltip: 'Voice message'),
+                IconButton(onPressed: hasLocalMedia || pickingMedia ? null : () { if (_canContact && !_draftBusy) setState(() => recording = true); }, icon: const PhIcon('microphone'), tooltip: 'Voice message'),
                 IconButton.filled(tooltip: t_('Send message'), onPressed: _send, icon: PhIcon('paper-plane-tilt-fill', color: Theme.of(context).colorScheme.onPrimary)),
               ]),
             ]),
@@ -1309,12 +1390,20 @@ class _GroupInfoPageState extends State<GroupInfoPage> {
     try {
       final j = await widget.session.call('POST', '/conversations/${widget.convo['public_id']}/members', body: {'usernames': names}) as Map<String, dynamic>;
       final c = j['conversation'] as Map<String, dynamic>;
+      final nextMembers = c['members'];
+      if (c['public_id'] != widget.convo['public_id'] ||
+          (c['type'] != null && c['type'] != 'group') ||
+          nextMembers is! List ||
+          nextMembers.any((m) => m is! Map<String, dynamic> || m['public_id'] is! String || m['username'] is! String || (m['avatar_url'] != null && m['avatar_url'] is! String))) {
+        throw const FormatException('Invalid group member receipt');
+      }
+      final parsed = nextMembers.cast<Map<String, dynamic>>().toList();
       if (mounted && _active) {
-        setState(() => members = ((c['members'] as List?) ?? const []).cast<Map<String, dynamic>>());
+        setState(() => members = parsed);
         _publish();
       }
-    } on ApiError catch (e) {
-      if (mounted && _active) _say(t_(e.message));
+    } catch (e) {
+      if (mounted && _active) showError(context, e);
     } finally {
       if (mounted && _active) setState(() => busy = false);
     }
@@ -1341,12 +1430,17 @@ class _GroupInfoPageState extends State<GroupInfoPage> {
     try {
       final j = await widget.session.call('PATCH', '/conversations/${widget.convo['public_id']}', body: {'title': name}) as Map<String, dynamic>;
       final c = j['conversation'] as Map<String, dynamic>;
+      if (c['public_id'] != widget.convo['public_id'] ||
+          (c['type'] != null && c['type'] != 'group') ||
+          c['title'] is! String || (c['title'] as String).trim().isEmpty) {
+        throw const FormatException('Invalid group rename receipt');
+      }
       if (mounted && _active) {
-        setState(() => title = (c['title'] ?? name).toString());
+        setState(() => title = c['title'] as String);
         _publish();
       }
-    } on ApiError catch (e) {
-      if (mounted && _active) _say(t_(e.message));
+    } catch (e) {
+      if (mounted && _active) showError(context, e);
     } finally {
       if (mounted && _active) setState(() => busy = false);
     }
@@ -1372,11 +1466,10 @@ class _GroupInfoPageState extends State<GroupInfoPage> {
     try {
       await widget.session.call('POST', '/conversations/${widget.convo['public_id']}/leave');
       if (mounted && _active) Navigator.of(context).popUntil((r) => r.isFirst);
-    } on ApiError catch (e) {
-      if (mounted && _active) {
-        setState(() => busy = false);
-        _say(t_(e.message));
-      }
+    } catch (e) {
+      if (mounted && _active) showError(context, e);
+    } finally {
+      if (mounted && _active) setState(() => busy = false);
     }
   }
 

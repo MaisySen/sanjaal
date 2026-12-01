@@ -24,6 +24,9 @@ class _StoryReplyPageState extends State<StoryReplyPage>
     with SessionBoundState<StoryReplyPage> {
   @override
   Session get viewSession => widget.session;
+  late final String _sourceStory = widget.storyId;
+  @override
+  bool get sessionActive => super.sessionActive && widget.storyId == _sourceStory;
   final input = TextEditingController();
   final clientId = newUploadIntent();
   String? attemptedText;
@@ -85,7 +88,16 @@ class _StoryReplyPageState extends State<StoryReplyPage>
 
   @override
   Widget build(BuildContext context) {
-    if (!sessionActive) return retiredSessionView();
+    if (!sessionActive) {
+      if (widget.storyId != _sourceStory) {
+        return Scaffold(
+          appBar: ReviewedAppBar(title: Text(t_('Reply to story'))),
+          body: SingleChildScrollView(padding: const EdgeInsets.all(20), child: Text(t_(
+            'This story is unavailable. It may have expired or its audience changed.'))),
+        );
+      }
+      return retiredSessionView();
+    }
     final uncertain = attemptedText != null;
     return DraftExitGuard(
       hasChanges: !sent && (input.text.isNotEmpty || uncertain),

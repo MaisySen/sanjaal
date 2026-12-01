@@ -120,4 +120,23 @@ void main() {
     });
   }
 
+  for(final receipt in [null,{'ended':false},<String,dynamic>{},{'ended':true}]){
+    test('end requires affirmative receipt $receipt',()async{
+      var stopped=0,posts=0;
+      final work=confirmRoomEnd(stopMicrophone:()async{stopped++;},isActive:()=>true,endRoom:()async{posts++;return receipt;});
+      if(receipt?['ended']==true){await work;}else{await expectLater(work,throwsA(isA<FormatException>()));}
+      expect(stopped,1);expect(posts,1);
+    });
+  }
+  test('microphone stop uncertainty cannot claim confirmed end but still requests remote end',()async{
+    var posts=0;
+    await expectLater(confirmRoomEnd(stopMicrophone:()async=>throw StateError('Synthetic stop failure'),isActive:()=>true,endRoom:()async{posts++;return {'ended':true};}),throwsA(isA<StateError>()));
+    expect(posts,1);
+  });
+  test('replacement owner cannot receive host end request',()async{
+    var posts=0;
+    await expectLater(confirmRoomEnd(stopMicrophone:()async{},isActive:()=>false,endRoom:()async{posts++;return {'ended':true};}),throwsA(isA<StateError>()));
+    expect(posts,0);
+  });
+
 }

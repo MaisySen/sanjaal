@@ -304,14 +304,24 @@ class _CapturePageState extends State<CapturePage>
         NativeCaptureDevice(video: video, front: front);
     device = current;
     try {
-      await current.initialize();
+      await current.initialize().timeout(const Duration(seconds: 15));
       if (!mounted || request != epoch || !foreground) {
         await releaseDevice(current);
         return;
       }
       setState(() => ready = true);
     } catch (e) {
-      if (mounted && request == epoch) setState(() => error = captureError(e));
+      if (mounted && request == epoch) {
+        if (e is TimeoutException) {
+          ++epoch;
+          device = null;
+          restartRequired = true;
+          if (current is NativeCaptureDevice) current.quarantine();
+          setState(() { ready = false; error = restartMessage; });
+        } else {
+          setState(() => error = captureError(e));
+        }
+      }
       await releaseDevice(current);
       if (mounted && restartRequired) setState(() => error = restartMessage);
     }
@@ -696,18 +706,31 @@ class _CapturePageState extends State<CapturePage>
 
   Future<void> setting(Future<void> Function() action) async {
     if (!canConfigure) return;
+    final request=epoch;
+    final current=device;
     setState(() => busy = true);
     try {
-      await action();
+      await action().timeout(const Duration(seconds: 8));
+    } on TimeoutException {
+      if (mounted && request==epoch && identical(current,device)) {
+        // A late native setting cannot safely be undone or applied to a new
+        // camera. Retire it and require restart rather than offer reuse.
+        ++epoch;
+        device=null;
+        restartRequired=true;
+        if (current is NativeCaptureDevice) current.quarantine();
+        setState(() {busy=false;ready=false;error=restartMessage;});
+        await releaseDevice(current);
+      }
     } catch (_) {
-      if (mounted) {
+      if (mounted && request==epoch) {
         showInfo(
           context,
           t_('That camera setting is not supported on this device.'),
         );
       }
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted && request==epoch) setState(() => busy = false);
     }
   }
 
@@ -917,12 +940,15 @@ class _CapturePageState extends State<CapturePage>
                             IconButton(
                               tooltip: t_(torch ? 'Flash on' : 'Flash off'),
                               onPressed: canConfigure
-                                  ? () => setting(() async {
-                                      await device!.flash(!torch);
-                                      if (mounted) {
-                                        setState(() => torch = !torch);
-                                      }
-                                    })
+                                  ? () {
+                                      final current=device!,request=epoch,next=!torch;
+                                      setting(() async {
+                                        await current.flash(next);
+                                        if (mounted && request==epoch && identical(current,device)) {
+                                          setState(() => torch = next);
+                                        }
+                                      });
+                                    }
                                   : null,
                               icon: PhIcon(
                                 torch ? 'lightning-fill' : 'lightning-slash',
@@ -931,13 +957,16 @@ class _CapturePageState extends State<CapturePage>
                             ),
                             TextButton(
                               onPressed: canConfigure
-                                  ? () => setting(() async {
+                                  ? () {
+                                      final current=device!,request=epoch;
                                       final next = zoom == 1 ? 2.0 : 1.0;
-                                      final actual = await device!.zoom(next);
-                                      if (mounted) {
-                                        setState(() => zoom = actual);
-                                      }
-                                    })
+                                      setting(() async {
+                                        final actual = await current.zoom(next);
+                                        if (mounted && request==epoch && identical(current,device)) {
+                                          setState(() => zoom = actual);
+                                        }
+                                      });
+                                    }
                                   : null,
                               child: Text(
                                 '${zoom == zoom.roundToDouble() ? zoom.toStringAsFixed(0) : zoom.toStringAsFixed(1)}x',

@@ -92,6 +92,8 @@ class AppPrefs extends ChangeNotifier {
   String lang = 'en';
   bool seenOnboarding = true;
   bool ready = false;
+  bool modeSaveFailed = false;
+  bool languageSaveFailed = false;
 
   Future<void> load() async {
     final p = await SharedPreferences.getInstance();
@@ -107,37 +109,66 @@ class AppPrefs extends ChangeNotifier {
     mode = nextMode;
     lang = nextLang;
     seenOnboarding = nextOnboarding;
+    modeSaveFailed = false;
+    languageSaveFailed = false;
     ready = true;
     notifyListeners();
   }
 
   Future<void> setMode(ThemeMode m) async {
     mode = m;
+    modeSaveFailed = false;
     notifyListeners();
-    final p = await SharedPreferences.getInstance();
-    final saved = await p.setString('theme', m == ThemeMode.dark ? 'dark' : m == ThemeMode.light ? 'light' : 'system');
-    if (!saved) throw StateError('Theme preference was not saved');
+    SharedPreferences? p;
+    try {
+      p = await SharedPreferences.getInstance();
+      final saved = await p.setString('theme', m == ThemeMode.dark ? 'dark' : m == ThemeMode.light ? 'light' : 'system');
+      if (!saved) throw StateError('Theme preference was not saved');
+    } catch (_) {
+      // Keep the current preview, but never publish failed writes as saved state.
+      modeSaveFailed = true;
+      notifyListeners();
+      await p?.reload();
+      rethrow;
+    }
   }
 
   Future<void> setLang(String l) async {
     lang = l;
+    languageSaveFailed = false;
     notifyListeners();
-    final p = await SharedPreferences.getInstance();
-    final saved = await p.setString('lang', l);
-    if (!saved) throw StateError('Language preference was not saved');
+    SharedPreferences? p;
+    try {
+      p = await SharedPreferences.getInstance();
+      final saved = await p.setString('lang', l);
+      if (!saved) throw StateError('Language preference was not saved');
+    } catch (_) {
+      languageSaveFailed = true;
+      notifyListeners();
+      await p?.reload();
+      rethrow;
+    }
   }
 
   Future<void> finishOnboarding() async {
+    final p = await SharedPreferences.getInstance();
+    try {
+      final saved = await p.setBool('onboarded', true);
+      if (!saved) throw StateError('Onboarding preference was not saved');
+    } catch (_) {
+      // Both a rejection and an exception can leave the cache ahead of storage.
+      await p.reload();
+      rethrow;
+    }
     seenOnboarding = true;
     notifyListeners();
-    final p = await SharedPreferences.getInstance();
-    await p.setBool('onboarded', true);
   }
 }
 
 final prefs = AppPrefs();
 
 const _ne = <String, String>{
+  'Could not save your welcome choice. Try again.': 'स्वागत पृष्ठको छनोट सुरक्षित गर्न सकिएन। फेरि प्रयास गर्नुहोस्।',
   'Device access': 'डिभाइस पहुँच',
   'Allowed': 'अनुमति छ',
   'Not allowed': 'अनुमति छैन',
@@ -309,6 +340,11 @@ const _ne = <String, String>{
   'Archived chats': 'अभिलेखमा राखिएका च्याटहरू',
   'More': 'थप',
   'Calls could not be loaded.': 'कलहरू लोड हुन सकेनन्।',
+  'This room may already be live. Check rooms before starting another.': 'यो रुम पहिले नै लाइभ भएको हुन सक्छ। अर्को सुरु गर्नुअघि रुमहरू हेर्नुहोस्।',
+  'Check rooms': 'रुमहरू हेर्नुहोस्',
+  'Start another room': 'अर्को रुम सुरु गर्नुहोस्',
+  'Start another room?': 'अर्को रुम सुरु गर्ने?',
+  'The earlier room may still be live. Continuing prepares a new room, not a retry.': 'अघिल्लो रुम अझै लाइभ हुन सक्छ। जारी राख्दा नयाँ रुम तयार हुन्छ, पुरानो फेरि प्रयास हुँदैन।',
   'Rooms could not be loaded.': 'रुमहरू लोड हुन सकेनन्।',
   'Hosted by': 'सञ्चालक:',
   'Missed': 'छुटेको',
@@ -485,6 +521,12 @@ const _ne = <String, String>{
   'Discard this recording?': 'यो रेकर्डिङ हटाउने?',
   'Device picker': 'फोनबाट छान्नुहोस्',
   'Close camera': 'क्यामेरा बन्द गर्नुहोस्',
+  'Latest messages': 'नयाँ सन्देशतिर',
+  'Pause story': 'स्टोरी रोक्नुहोस्',
+  'Resume story': 'स्टोरी फेरि चलाउनुहोस्',
+  'Voice message position': 'आवाज सन्देशको स्थान',
+  'Could not move within this voice message.': 'यो आवाज सन्देशको स्थान बदल्न सकिएन।',
+  'Read full caption': 'पूरा पढ्नुहोस्',
   'Close': 'बन्द गर्नुहोस्',
   'Close without confirming delivery?': 'डेलिभरी पुष्टि नगरी बन्द गर्ने?',
   'Check the original chat before sharing this post again. This screen will not keep the retry.': 'यो पोस्ट फेरि साझा गर्नुअघि पहिले छानेको च्याट जाँच्नुहोस्। यो स्क्रिनले पुनः प्रयासको विवरण राख्ने छैन।',
@@ -704,10 +746,12 @@ const _ne = <String, String>{
   'Discard': 'हटाउनुहोस्',
   'Your upload is still in progress.': 'तपाईंको अपलोड जारी छ।',
   'Photo preview unavailable': 'तस्बिरको पूर्वावलोकन उपलब्ध छैन',
+  'Retry preview': 'पूर्वावलोकन फेरि प्रयास गर्नुहोस्',
   'File could not be read': 'फाइल पढ्न सकिएन',
   'Video preview unavailable. Your video is still selected.': 'भिडियोको पूर्वावलोकन उपलब्ध छैन। तपाईंको भिडियो चयन भएकै छ।',
   'That file is over 25 MB. Choose a smaller one.': 'यो फाइल २५ एमबीभन्दा ठूलो छ। सानो फाइल छान्नुहोस्।',
   'Updating chat settings': 'च्याट सेटिङ अद्यावधिक हुँदैछ',
+  'Could not load more.': 'थप सामग्री लोड हुन सकेन।',
   'Could not refresh.': 'रिफ्रेस हुन सकेन।',
   'Nothing yet': 'अहिलेसम्म केही छैन',
   'Likes, comments and new followers show up here.': 'लाइक, टिप्पणी र नयाँ फलोअरहरू यहाँ देखिन्छन्।',
@@ -734,6 +778,14 @@ const _ne = <String, String>{
   'Wait for the media picker to close before leaving.': 'बाहिरिनुअघि मिडिया छनोट बन्द हुन पर्खनुहोस्।',
   'Your message is still sending.': 'तपाईंको सन्देश अझै पठाइँदैछ।',
   'Leaving removes local retry copies, not messages that may have arrived.': 'बाहिरिँदा यहाँका प्रतिलिपि हट्छन्। पुगेका सन्देश मेटिँदैनन्।',
+  'Text saved on this device.': 'पाठ यस उपकरणमा सुरक्षित भयो।',
+  'Saved text': 'सुरक्षित पाठ',
+  'No saved text.': 'सुरक्षित पाठ छैन।',
+  'Save text': 'पाठ सुरक्षित गर्नुहोस्',
+  'Delete saved text': 'सुरक्षित पाठ मेटाउनुहोस्',
+  'Copy to composer': 'लेख्ने ठाउँमा प्रतिलिपि गर्नुहोस्',
+  'Only unsent text, saved on this device. No automatic sending. Copying or sending keeps the saved copy. Delete it here when finished.': 'नपठाइएको पाठ मात्र यस उपकरणमा सुरक्षित हुन्छ। आफैँ पठाइँदैन। प्रतिलिपि गर्दा वा पठाउँदा सुरक्षित प्रति रहन्छ। सकिएपछि यहाँ मेटाउनुहोस्।',
+  'Saved text could not be updated. Your composer has not been cleared. Reopen Saved text to check.': 'सुरक्षित पाठ अद्यावधिक भएन। लेखिरहेको पाठ हटाइएको छैन। जाँच्न सुरक्षित पाठ फेरि खोल्नुहोस्।',
   'Stay here': 'यहीँ रहनुहोस्',
   'Leave': 'बाहिरिनुहोस्',
   'Your attachment is still sending.': 'तपाईंको संलग्नक अझै पठाइँदैछ।',
@@ -891,6 +943,13 @@ const _ne = <String, String>{
   'Balance': 'मौज्दात',
   'Calls': 'कल',
   'Gift': 'उपहार',
+  'Could not confirm that this room ended. It may still be live. Return to rooms to check. No automatic retry was made.': 'कोठा अन्त्य भएको पुष्टि गर्न सकिएन। अझै लाइभ हुन सक्छ। जाँच गर्न कोठाहरूमा फर्कनुहोस्। स्वचालित रूपमा फेरि प्रयास गरिएको छैन।',
+  'This room has changed. Close it and reopen the room.': 'यो कोठा परिवर्तन भएको छ। बन्द गरेर फेरि खोल्नुहोस्।',
+  'Could not confirm this reaction. Refresh to check.': 'प्रतिक्रिया पुष्टि गर्न सकिएन। जाँच गर्न रिफ्रेस गर्नुहोस्।',
+  'Ending room...': 'कोठा अन्त्य गर्दै...',
+  'Could not confirm this room action. It may have reached others. No automatic retry was made.': 'यो कार्य पुष्टि गर्न सकिएन। अरूलाई पुगेको हुन सक्छ। स्वचालित रूपमा फेरि प्रयास गरिएको छैन।',
+  'Gifts for @{u}': '@{u} का लागि उपहार',
+  'Gift sending is unavailable. No coins will be spent here. You can still view gifts and your balance.': 'उपहार पठाउन उपलब्ध छैन। यहाँ सिक्का खर्च हुँदैन। उपहार र आफ्नो मौज्दात हेर्न सक्नुहुन्छ।',
   'Go live': 'लाइभ जानुहोस्',
   'Let speak': 'बोल्न दिनुहोस्',
   'Live rooms': 'लाइभ कोठा',
@@ -1034,6 +1093,9 @@ class Avatar extends StatelessWidget {
       radius: radius,
       backgroundColor: _tones[name.hashCode.abs() % _tones.length],
       foregroundImage: url == null ? null : NetworkImage(url),
+      // A missing remote avatar keeps the existing initials fallback. The
+      // optional decoration image must not become an unhandled page error.
+      onForegroundImageError: url == null ? null : (Object _, StackTrace? _) {},
       child: Text(letter, style: TextStyle(fontSize: radius * 0.9, color: Colors.white, fontWeight: FontWeight.w700)),
     );
   }
@@ -1087,6 +1149,7 @@ class Logo extends StatelessWidget {
 
 /// Opens a picture full screen with pinch zoom.
 void openImage(BuildContext context, String url, {Map<String, String>? headers}) {
+  if (!context.mounted || ModalRoute.of(context)?.isCurrent == false) return;
   Navigator.of(context).push(MaterialPageRoute(
     fullscreenDialog: true,
     builder: (_) => PhotoViewer(urls: [url], headers: headers),

@@ -743,11 +743,23 @@ class Session extends ChangeNotifier {
 
   Future<dynamic> call(String method, String path,
       {Map<String, dynamic>? body, Map<String, String>? query}) async {
+    void requireAllowedGiftRequest() {
+      // Defense in depth: catalogue/balance reads remain available, spending
+      // stays off even if a caller bypasses the read-only gift sheet.
+      final segments = Uri.parse(path).pathSegments;
+      if (method.toUpperCase() != 'GET' && method.toUpperCase() != 'HEAD' &&
+          segments.length == 3 && (segments[0] == 'posts' || segments[0] == 'rooms') && segments[2] == 'gifts') {
+        throw ApiError('Gift sending is unavailable. No gift request was sent.');
+      }
+    }
+    requireAllowedGiftRequest();
     final epoch = _sessionEpoch;
     final uri = Uri.parse('$apiBase$path').replace(queryParameters: query);
     for (var attempt = 0; attempt < 2; attempt++) {
+      requireAllowedGiftRequest();
       final token = await _token(identityRead: method=='GET' && path=='/auth/me');
       _checkSession(epoch);
+      requireAllowedGiftRequest();
       final headers = {
         'Authorization': 'Bearer $token',
         'Accept': 'application/json',

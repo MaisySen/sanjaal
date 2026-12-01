@@ -25,6 +25,7 @@ class FakeUpdates implements AppUpdateGateway {
   };
   Future<Map<String, dynamic>> Function()? onCheck;
   Future<String> Function()? onStart;
+  Future<void> Function()? onComplete;
   bool failCheck = false, failInstall = false;
   int checks = 0, starts = 0, installs = 0;
   String consent = 'ACCEPTED';
@@ -52,6 +53,7 @@ class FakeUpdates implements AppUpdateGateway {
   Future<void> complete() async {
     installs++;
     if (failInstall) throw StateError('no storage');
+    await onComplete?.call();
   }
 }
 
@@ -77,6 +79,26 @@ void main() {
       expect(t.takeException(),isNull);
     }
     expect(gateway.checks+gateway.starts+gateway.installs,0);
+  });
+  test('nonfinite or impossible progress cannot become a download percentage',()async{
+    await controller.check();
+    for(final pair in [(double.nan,100.0),(double.infinity,100.0),(10.0,double.infinity),(-1.0,100.0),(101.0,100.0),(10.0,0.0)]) {
+      gateway.stream.add({'installStatus':2,'bytesDownloaded':pair.$1,'totalBytes':pair.$2});
+      expect(controller.phase,UpdatePhase.downloading);expect(controller.progress,isNull,reason:'Invalid native progress must stay indeterminate');
+    }
+    gateway.stream.add({'installStatus':2,'bytesDownloaded':25,'totalBytes':100});expect(controller.progress,.25);
+    gateway.stream.add({'installStatus':2,'bytesDownloaded':double.nan,'totalBytes':100});expect(controller.progress,isNull);
+    expect(gateway.starts+gateway.installs,0);
+  });
+  testWidgets('invalid progress renders indeterminate until a valid event arrives',(t)async{
+    await controller.check();
+    gateway.stream.add({'installStatus':2,'bytesDownloaded':double.nan,'totalBytes':100});
+    await t.pumpWidget(MaterialApp(home:Scaffold(body:AppUpdateTile(controller:controller))));await t.pump();
+    expect(t.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value,isNull);
+    gateway.stream.add({'installStatus':2,'bytesDownloaded':40,'totalBytes':100});await t.pump();
+    expect(t.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value,.4);
+    expect(gateway.starts+gateway.installs,0);expect(t.takeException(),isNull);
+    await t.pumpWidget(const SizedBox());await t.pump();
   });
   test('idle has no silent check, download or install', () {
     expect(controller.phase, UpdatePhase.idle);
@@ -240,6 +262,33 @@ void main() {
     await controller.install();
     expect(controller.phase, UpdatePhase.failed);
   });
+  for(final status in [3,6,11]) {for(final timeout in [false,true]) {
+    testWidgets('new native status $status beats delayed install timeout=$timeout',(t)async{
+      final pending=Completer<void>();gateway.onComplete=()=>pending.future;
+      gateway.info['installStatus']=11;await controller.check();
+      final work=controller.install();gateway.stream.add({'installStatus':status});
+      if(timeout){await t.pump(const Duration(seconds:21));}else{pending.completeError(StateError('Fixture delayed method failure'));}
+      await work;
+      expect(controller.phase,{3:UpdatePhase.installing,6:UpdatePhase.canceled,11:UpdatePhase.ready}[status]);
+      if(timeout){pending.complete();await t.pump();}
+      expect(gateway.installs,1);
+    });
+  }}
+  testWidgets('current install timeout still fails without a newer state',(t)async{
+    final pending=Completer<void>();gateway.onComplete=()=>pending.future;
+    gateway.info['installStatus']=11;await controller.check();final work=controller.install();
+    await t.pump(const Duration(seconds:21));await work;
+    expect(controller.phase,UpdatePhase.failed);expect(gateway.installs,1);
+    pending.complete();await t.pump();expect(controller.phase,UpdatePhase.failed);
+  });
+  test('new install attempt is not failed by the old completion',()async{
+    final old=Completer<void>(),current=Completer<void>();gateway.onComplete=()=>gateway.installs==1?old.future:current.future;
+    gateway.info['installStatus']=11;await controller.check();final first=controller.install();
+    gateway.stream.add({'installStatus':11});final second=controller.install();
+    old.completeError(StateError('Fixture old attempt'));await first;
+    expect(controller.phase,UpdatePhase.installing);expect(gateway.installs,2);
+    current.complete();await second;expect(controller.phase,UpdatePhase.installing);
+  });
   test('failed and canceled stream states are distinct', () async {
     await controller.check();
     gateway.stream.add({'installStatus': 5});
@@ -272,7 +321,7 @@ void main() {
     expect(find.textContaining('may restart'), findsOneWidget);
   });
   for (final brightness in Brightness.values) {
-    for (final scenario in ['ready', 'unknown', 'canceled', 'current']) {
+    for (final scenario in ['ready', 'unknown', 'canceled', 'current', 'invalid-progress', 'late-install']) {
     testWidgets('render $scenario $brightness at narrow large text', (
       tester,
     ) async {
@@ -295,6 +344,13 @@ void main() {
       if (scenario == 'canceled') gateway.info['installStatus'] = 6;
       await controller.check();
       if (scenario == 'ready') gateway.stream.add({'installStatus': 11});
+      if (scenario == 'invalid-progress') gateway.stream.add({'installStatus': 2,'bytesDownloaded': double.nan,'totalBytes':100});
+      if (scenario == 'late-install') {
+        final pending=Completer<void>();gateway.onComplete=()=>pending.future;
+        gateway.stream.add({'installStatus':11});final work=controller.install();
+        gateway.stream.add({'installStatus':11});pending.completeError(StateError('Fixture old method failure'));await work;
+        expect(controller.phase,UpdatePhase.ready);expect(gateway.installs,1);
+      }
       final key = GlobalKey();
       await tester.pumpWidget(
         RepaintBoundary(
@@ -325,7 +381,8 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      if(scenario=='invalid-progress'){await tester.pump(const Duration(milliseconds:200));}else{await tester.pumpAndSettle();}
+      if(scenario=='late-install'){expect(find.text('Restart and install'),findsOneWidget);expect(find.textContaining('did not finish'),findsNothing);}
       expect(tester.takeException(), isNull);
       await tester.runAsync(() async {
         final boundary =

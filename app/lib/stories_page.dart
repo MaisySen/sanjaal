@@ -22,6 +22,9 @@ import 'api.dart';
 import 'ui.dart';
 
 /// Row of story rings above the feed. First tile adds your own story.
+// Offline fixtures can hold the first decoded frame without a live download.
+ImageProvider Function(String url)? storyImageProvider;
+
 class StoriesBar extends StatefulWidget {
   const StoriesBar({super.key, required this.session, this.contentRevision = 0});
   final Session session;
@@ -40,6 +43,7 @@ class _StoriesBarState extends State<StoriesBar> with AutomaticKeepAliveClientMi
   bool loadFailed = false;
   bool loading = false;
   int _loadVersion = 0;
+  bool _opening = false;
   late final uploads = UploadCenter.of(widget.session);
   int _uploadRevision = -1;
   void _mergeLocal() {
@@ -81,9 +85,14 @@ class _StoriesBarState extends State<StoriesBar> with AutomaticKeepAliveClientMi
       final bundled = version == 1 ? await widget.session.takeHome('stories') : null;
       if(!mounted || !sessionActive || version!=_loadVersion)return;
       final j = (bundled is Map ? bundled.cast<String, dynamic>() : null) ?? await widget.session.call('GET', '/stories') as Map<String, dynamic>;
+      final rows = (j['data'] as List).map((g) => (g as Map).cast<String, dynamic>()).toList();
+      if (rows.any((g) => g['author'] is! Map)) throw const FormatException('Invalid story author');
+      if(rows.any((g)=>g['items'] is! List || (g['items'] as List).any((item)=>item is! Map<String,dynamic>))) {
+        throw const FormatException('Invalid story items');
+      }
       if (mounted && sessionActive && version == _loadVersion) {
         setState(() {
-          groups = (j['data'] as List).cast<Map<String, dynamic>>();
+          groups = rows;
           _mergeLocal();
           loaded = true;
           loading = false;
@@ -172,9 +181,14 @@ class _StoriesBarState extends State<StoriesBar> with AutomaticKeepAliveClientMi
   }
 
   Future<void> _open(Map<String, dynamic> group) async {
-    if(!sessionActive)return;
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => StoryViewer(session: widget.session, group: group)));
-    if(mounted && sessionActive)_load();
+    if (!mounted || !sessionActive || _opening || ModalRoute.of(context)?.isCurrent != true || !groups.any((current) => identical(current, group))) return;
+    _opening = true;
+    try {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => StoryViewer(session: widget.session, group: group)));
+      if (mounted && sessionActive) await _load();
+    } finally {
+      _opening = false;
+    }
   }
 }
 
@@ -194,8 +208,7 @@ class _StoryViewerState extends State<StoryViewer> with MediaVisibility<StoryVie
     ++_startVersion;timer?.cancel();timer=null;
     final bytes=storyBytes;storyBytes=null;storyHeaders=const {};
     if(bytes!=null)unawaited(MemoryImage(bytes).evict());
-    final ctl=video;video=null;
-    if(ctl!=null){unawaited(ctl.pause().catchError((_){}));unawaited(ctl.dispose());}
+    _retireVideo();
   }
   @override void sessionRetired(){
     _clearMedia();
@@ -206,10 +219,31 @@ class _StoryViewerState extends State<StoryViewer> with MediaVisibility<StoryVie
   int index = 0;
   Timer? timer;
   VideoPlayerController? video;
+  VoidCallback? _videoListener;
+  Future<void>? _startingPlay;
+  Timer? _videoDeadline;
+  void _retireVideo() {
+    _videoDeadline?.cancel();_videoDeadline=null;
+    final ctl=video;video=null;
+    if(ctl!=null && _videoListener!=null)ctl.removeListener(_videoListener!);
+    _videoListener=null;
+    final pending=_startingPlay;_startingPlay=null;
+    if(ctl!=null)unawaited(_disposeVideo(ctl,pending));
+  }
+  Future<void> _disposeVideo(VideoPlayerController ctl,Future<void>? pending) async {
+    if(pending!=null){
+      try{await ctl.pause().timeout(const Duration(seconds:5));}catch(_){}
+      // A late play completion creates a plugin polling timer. Dispose after it.
+      try{await pending;}catch(_){}
+    }
+    try{await ctl.dispose();}catch(_){}
+  }
   double progress = 0;
-  bool paused = false;
+  bool _manualPause = false, _temporaryPause = false;
+  bool get paused => _manualPause || _temporaryPause;
   int _startVersion = 0;
   bool mediaLoading = true;
+  bool _photoFrameReady = false;
   String? mediaError;
   Uint8List? storyBytes;
   Map<String,String> storyHeaders = const {};
@@ -230,8 +264,11 @@ class _StoryViewerState extends State<StoryViewer> with MediaVisibility<StoryVie
     if(!sessionActive)return;
     final version = ++_startVersion;
     timer?.cancel();
-    final previous=video;video=null;
-    await previous?.dispose();
+    if (items[index]['type'] != 'video' && items[index]['protected_media'] != true) {
+      final url = items[index]['url'] as String;
+      await (storyImageProvider?.call(url) ?? NetworkImage(url)).evict();
+    }
+    _retireVideo();
     if (!mounted || !sessionActive || version != _startVersion) return;
     video = null;
     progress = 0;
@@ -240,6 +277,7 @@ class _StoryViewerState extends State<StoryViewer> with MediaVisibility<StoryVie
     storyBytes = null;
     mediaError = null;
     mediaLoading = true;
+    _photoFrameReady = false;
     storyHeaders = const {};
     setState(() {});
     final item = items[index];
@@ -263,22 +301,64 @@ class _StoryViewerState extends State<StoryViewer> with MediaVisibility<StoryVie
     if (item['type'] == 'video') {
       final c = VideoPlayerController.networkUrl(Uri.parse(item['url'] as String), httpHeaders: storyHeaders);
       video = c;
+      void changed() {
+        if (!mounted || !sessionActive || version != _startVersion || !identical(video,c) || !c.value.hasError) return;
+        // Decoder errors can arrive after initialize has already succeeded.
+        // Stop the clock and retire this player even while manually paused.
+        ++_startVersion;
+        timer?.cancel(); timer=null;
+        _retireVideo();
+        setState(() {
+          mediaLoading=false;
+          mediaError=t_('This story is unavailable. It may have expired or its audience changed.');
+        });
+      }
+      _videoListener=changed;
+      c.addListener(changed);
       try {
+        final deadline=Timer(const Duration(seconds:15),(){
+          if(!mounted || !sessionActive || version!=_startVersion || !identical(video,c))return;
+          ++_startVersion;_retireVideo();
+          setState((){mediaLoading=false;mediaError=t_('This story is unavailable. It may have expired or its audience changed.');});
+        });
+        _videoDeadline=deadline;
         await c.initialize();
         if (!mounted || !sessionActive || version != _startVersion) return;
-        if (mediaVisible && !paused) await c.play();
+        if (mediaVisible && !paused) {
+          final work=c.play();_startingPlay=work;
+          try{await work;}finally{if(identical(_startingPlay,work))_startingPlay=null;}
+        }
+        if (!mounted || !sessionActive || version != _startVersion) return;
+        deadline.cancel();if(identical(_videoDeadline,deadline))_videoDeadline=null;
         total = c.value.duration > Duration.zero ? c.value.duration : total;
       } catch (_) {
-        if (mounted && sessionActive && version == _startVersion) setState(() { mediaLoading = false; mediaError = t_('This story is unavailable. It may have expired or its audience changed.'); });
+        if (mounted && sessionActive && version == _startVersion) {
+          ++_startVersion;
+          _retireVideo();
+          setState(() { mediaLoading = false; mediaError = t_('This story is unavailable. It may have expired or its audience changed.'); });
+        }
         return;
       }
     }
     if (!mounted || !sessionActive || version != _startVersion) return;
     setState(() => mediaLoading = false);
+    if (item['type'] != 'video') return;
+    _runTimer(total);
+  }
+
+  void _runTimer(Duration total) {
+    timer?.cancel();
     const tick = Duration(milliseconds: 50);
     timer = Timer.periodic(tick, (t) {
       if (!sessionActive || paused || !mediaVisible) return;
-      progress += tick.inMilliseconds / total.inMilliseconds;
+      final ctl = video;
+      if (items[index]['type'] == 'video') {
+        if (ctl == null || !ctl.value.isInitialized || ctl.value.duration <= Duration.zero) return;
+        progress = (ctl.value.position.inMilliseconds / ctl.value.duration.inMilliseconds).clamp(0.0, 1.0);
+        if (ctl.value.isCompleted) progress = 1;
+      } else {
+        progress += tick.inMilliseconds / total.inMilliseconds;
+      }
       if (progress >= 1) {
         t.cancel();
         _next();
@@ -286,6 +366,28 @@ class _StoryViewerState extends State<StoryViewer> with MediaVisibility<StoryVie
         setState(() {});
       }
     });
+  }
+
+  Widget _photoFrame(BuildContext context, Widget child, int? frame, bool synchronous) {
+    if (frame != null && !_photoFrameReady) {
+      _photoFrameReady = true;
+      final version = _startVersion;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !sessionActive || version != _startVersion || mediaError != null) return;
+        _runTimer(const Duration(seconds: 6));
+      });
+    }
+    return child;
+  }
+
+  Widget _photoError(BuildContext context, Object error, StackTrace? stack) {
+    final version = _startVersion;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if(!mounted || !sessionActive || version != _startVersion || mediaError != null) return;
+      timer?.cancel();
+      setState(() { mediaLoading = false; mediaError = t_('Photo could not load'); });
+    });
+    return const SizedBox.shrink();
   }
 
   @override
@@ -297,10 +399,19 @@ class _StoryViewerState extends State<StoryViewer> with MediaVisibility<StoryVie
 
   void _pause(bool value) {
     if (!mounted || !sessionActive) return;
-    paused = value;
+    _temporaryPause = value;
     final ctl = video;
     if (!sessionActive || ctl == null || !ctl.value.isInitialized) return;
-    !value && mediaVisible ? ctl.play() : ctl.pause();
+    !paused && mediaVisible ? ctl.play() : ctl.pause();
+  }
+
+  void _togglePause() {
+    if (!mounted || !sessionActive) return;
+    setState(() => _manualPause = !_manualPause);
+    final ctl = video;
+    if (ctl != null && ctl.value.isInitialized) {
+      !paused && mediaVisible ? ctl.play() : ctl.pause();
+    }
   }
 
   void _next() {
@@ -351,7 +462,10 @@ class _StoryViewerState extends State<StoryViewer> with MediaVisibility<StoryVie
     }
     try {
       await widget.session.call('DELETE', '/stories/$storyId');
-      if (mounted && sessionActive && version==_startVersion) Navigator.of(context).pop();
+      if (mounted && sessionActive && version==_startVersion) {
+        UploadCenter.of(widget.session).forgetConfirmedStory(storyId as String);
+        Navigator.of(context).pop();
+      }
     } catch (e) {
       _pause(false);
       if (mounted && sessionActive && version==_startVersion) showError(context, e);
@@ -392,7 +506,7 @@ class _StoryViewerState extends State<StoryViewer> with MediaVisibility<StoryVie
     final caption = (item['caption'] as String?) ?? '';
     Widget media;
     if (mediaError != null) {
-      media = Center(child:Padding(padding:const EdgeInsets.all(28),child:Column(mainAxisSize:MainAxisSize.min,children:[Text(mediaError!,textAlign:TextAlign.center,style:const TextStyle(color:Colors.white)),const SizedBox(height:12),TextButton(onPressed:_start,child:Text(t_('Try again')))])));
+      media = const SizedBox.shrink();
     } else if (mediaLoading) {
       media = const Center(child:CircularProgressIndicator());
     } else if (item['type'] == 'video') {
@@ -401,16 +515,18 @@ class _StoryViewerState extends State<StoryViewer> with MediaVisibility<StoryVie
           ? Center(child: AspectRatio(aspectRatio: c.value.aspectRatio, child: VideoPlayer(c)))
           : const Center(child: CircularProgressIndicator());
     } else if (storyBytes != null) {
-      media = Center(child:Image.memory(storyBytes!,width:double.infinity,height:double.infinity,fit:BoxFit.contain,errorBuilder:(_,e,s)=>Text(t_('Photo preview unavailable'),style:const TextStyle(color:Colors.white))));
+      media = Center(child:Image.memory(storyBytes!,key:ValueKey(_startVersion),width:double.infinity,height:double.infinity,fit:BoxFit.contain,frameBuilder:_photoFrame,errorBuilder:_photoError));
     } else {
       media = Center(
-        child: Image.network(
-          item['url'] as String,
+        child: Image(
+          key: ValueKey(_startVersion),
+          image: storyImageProvider?.call(item['url'] as String) ?? NetworkImage(item['url'] as String),
+          frameBuilder: _photoFrame,
           width: double.infinity,
           height: double.infinity,
           fit: BoxFit.contain,
           loadingBuilder: (_, child, p) => p == null ? child : const Center(child: CircularProgressIndicator()),
-          errorBuilder: (_, __, ___) => const PhIcon('image-broken', color: Colors.white54, size: 48),
+          errorBuilder: _photoError,
         ),
       );
     }
@@ -454,23 +570,39 @@ class _StoryViewerState extends State<StoryViewer> with MediaVisibility<StoryVie
               top: 20,
               left: 12,
               right: 4,
-              child: Row(children: [
+              child: Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[Row(children: [
                 Avatar(user: author, radius: 16),
                 const SizedBox(width: 8),
                 Expanded(child: Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[Text('${author['username']}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w600)),Text(ago(item['created_at'] as String),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white70,fontSize:12))])),
+                if(isMine) const SizedBox(width:8),
+                if(!isMine) ...[
+                  IconButton(tooltip:t_(_manualPause ? 'Resume story' : 'Pause story'),onPressed:_togglePause,icon:PhIcon(_manualPause?'play-fill':'pause-circle-fill',color:Colors.white)),
+                  IconButton(tooltip:t_('Close'),onPressed:()=>Navigator.of(context).pop(),icon:const PhIcon('x',color:Colors.white)),
+                ],
+              ]),
+              if(isMine) Row(mainAxisAlignment:MainAxisAlignment.end,children:[
                 if (isMine) IconButton(tooltip:t_('Story viewers'),onPressed: _viewers, icon: const PhIcon('eye', color: Colors.white)),
                 if (isMine) IconButton(tooltip:t_('Delete story'),onPressed: _delete, icon: const PhIcon('trash', color: Colors.white)),
+                IconButton(tooltip:t_(_manualPause ? 'Resume story' : 'Pause story'),onPressed: _togglePause, icon: PhIcon(_manualPause ? 'play-fill' : 'pause-circle-fill', color: Colors.white)),
                 IconButton(tooltip:t_('Close'),onPressed: () => Navigator.of(context).pop(), icon: const PhIcon('x', color: Colors.white)),
               ]),
+              ]),
             ),
-            if (caption.isNotEmpty)
+            if (caption.isNotEmpty && mediaError == null)
               Positioned(left: 16, right: 16, bottom: !isMine && widget.session.storyRepliesEnabled ? 92 : 28, child: Text(caption, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 16, shadows: [Shadow(blurRadius: 6)]))),
-            if (!isMine && widget.session.storyRepliesEnabled)
+            if (!isMine && widget.session.storyRepliesEnabled && mediaError == null)
               Positioned(left: 16, right: 16, bottom: 12, child: OutlinedButton(
                 style: OutlinedButton.styleFrom(foregroundColor: Colors.white, backgroundColor: Colors.black54, side: const BorderSide(color: Colors.white70), minimumSize: const Size(44, 48)),
                 onPressed: mediaLoading || mediaError != null ? null : _reply,
                 child: Text(t_('Reply to story')),
               )),
+            if(mediaError != null) Positioned.fill(top:isMine?128:88,child:Material(color:Colors.black,child:SingleChildScrollView(
+              padding:const EdgeInsets.fromLTRB(20,8,20,20),child:Column(children:[
+                Text(mediaError!,textAlign:TextAlign.center,style:const TextStyle(color:Colors.white)),
+                TextButton(style:TextButton.styleFrom(foregroundColor:Colors.white),onPressed:_start,child:Text(t_('Try again'))),
+                if(caption.isNotEmpty) Text(caption,textAlign:TextAlign.center,style:const TextStyle(color:Colors.white)),
+              ]),
+            ))),
           ]),
         ),
       ),
@@ -565,6 +697,23 @@ class _StoryComposePageState extends State<StoryComposePage> {
   Future<void> share() async {
     if (!_active || busy || _saving || uploadError?.terminal == true) return;
     if (!widget.session.protectedStoriesEnabled) { showInfo(context, t_('Story sharing needs the protected-story server update. Your draft is still here.')); return; }
+    // Restored drafts are verified through the encrypted store below. Do not
+    // let an unrelated picker-preview future gate that authoritative copy.
+    if(_saved==null){
+    // Local preflight must finish before locking an audience or marking a
+    // persisted draft as attempted. An unreadable file never reached upload.
+    setState(()=>_saving=true);
+    try {
+      final selected=await bytes;
+      if(selected.length>25*1024*1024)throw ApiError(t_('That file is over 25 MB. Choose a smaller one.'));
+    } catch(e) {
+      if(mounted && _active)showError(context,e);
+      return;
+    } finally {
+      if(mounted)setState(()=>_saving=false);
+    }
+    if(!mounted || !_active)return;
+    }
     final saved=_saved;
     if(saved!=null){
       if(saved.attempted){showInfo(context,t_('This saved draft may already be posted. Check your profile before preparing a separate upload.'));return;}
@@ -652,19 +801,27 @@ class _StoryComposePageState extends State<StoryComposePage> {
    if(!_active)return Scaffold(appBar:AppBar(title:Text(t_('Local draft'))),body:Padding(padding:const EdgeInsets.all(20),child:Text(t_('This editor belongs to another signed-in session. Close it and sign in again to continue.'))));
    return DraftExitGuard(hasChanges: !handedOff && _savedFingerprint!=_fingerprint, busy: busy || _saving, child: Scaffold(
     appBar: AppBar(title: Text(t_('Your story')),actions:[IconButton(tooltip:t_('Save media draft'),onPressed:busy || _saving || handedOff || _saved?.attempted==true?null:_save,icon:const PhIcon('bookmark-simple'))]),
-    body: SafeArea(top: false, child: Column(children: [
-      Expanded(child: ListView(padding: const EdgeInsets.all(16), children: [
+    body: SafeArea(top: false, child: LayoutBuilder(builder:(context,bounds){
+      final short=bounds.maxHeight<300;
+      Widget layout(Widget child)=>short?child:Expanded(child:child);
+      final content=Column(mainAxisSize:short?MainAxisSize.min:MainAxisSize.max,children: [
+      layout(ListView(shrinkWrap:short,physics:short?const NeverScrollableScrollPhysics():null,padding: const EdgeInsets.all(16), children: [
       if(_saved?.attempted==true)Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(t_('This saved draft may already be posted. Check your profile before preparing a separate upload.')),TextButton(onPressed:busy || _saving?null:_separate,child:Text(t_('Prepare a separate upload')))]),
         if(_saved!=null && !_saved!.attempted)Text(t_('Local draft. Posting is manual. The saved copy stays in Drafts until you delete it.')),
         Text(t_('Preview'), style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
         Text(t_('Disappears after 24 hours'), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         const SizedBox(height: 16),
-        ClipRRect(borderRadius: BorderRadius.circular(16), child: ColoredBox(color: Colors.black, child: SizedBox(height: 280, child: widget.isVideo
+        FutureBuilder<Uint8List>(future:bytes,builder:(context,readState)=>ClipRRect(borderRadius: BorderRadius.circular(16), child: ColoredBox(color: Colors.black, child: SizedBox(height: !widget.isVideo && readState.hasError ? 176 : 280, child: widget.isVideo
           ? widget.file.path.startsWith('draft-memory://')?MemoryVideoPreview(key:ValueKey(widget.file.path),session:widget.session,file:widget.file):widget.file.path.contains('://')?Center(child:Text(t_('Video preview unavailable. Your video is still selected.'),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white))):_StoryVideoPreview(file: widget.file)
           : FutureBuilder<Uint8List>(future: bytes, builder: (_, value) => value.hasData
             ? Image.memory(value.data!, fit: BoxFit.contain, errorBuilder: (_, error, stack) => Center(child: Text(t_('Photo preview unavailable'), style: const TextStyle(color: Colors.white))))
-            : value.hasError ? Center(child: Text(t_('File could not be read'), style: const TextStyle(color: Colors.white))) : const Center(child: CircularProgressIndicator()))))),
+            : value.hasError ? Center(child: Padding(padding:const EdgeInsets.all(16),child:Column(mainAxisSize:MainAxisSize.min,children:[
+              Text(t_('File could not be read'),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white)),
+              const SizedBox(height:12),
+              TextButton(onPressed:busy || _saving || audienceLocked?null:()=>setState((){bytes=widget.file.readAsBytes();}),
+                style:TextButton.styleFrom(foregroundColor:Colors.white),child:Text(t_('Retry preview'),textAlign:TextAlign.center)),
+            ]))) : const Center(child: CircularProgressIndicator())))))),
         const SizedBox(height: 16),
         TextField(controller: caption, enabled: !busy && !_saving, maxLength: 200, minLines: 2, maxLines: 4, decoration: InputDecoration(labelText: t_('Caption (optional)'))),
         if (widget.session.protectedStoriesEnabled) ...[
@@ -684,8 +841,9 @@ class _StoryComposePageState extends State<StoryComposePage> {
       Padding(padding: const EdgeInsets.all(16), child: SizedBox(width: double.infinity, child: FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: brandRed, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))), onPressed: !widget.session.protectedStoriesEnabled || busy || _saving || _saved?.attempted==true || handedOff || uploadError?.terminal == true ? null : share,
         icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const PhIcon('paper-plane-tilt', size: 20),
         label: Text(t_(busy ? 'Sharing...' : error != null && uploadError?.terminal != true ? 'Try again' : 'Share story'))))),
-    ])),
-  ));
+    ]);
+      return short?SingleChildScrollView(child:content):content;
+    })),  ));
   }
 }
 

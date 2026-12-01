@@ -19,7 +19,9 @@ String _clock(Duration d) {
 
 /// Records a voice message. Calls [onDone] with the AAC bytes, or [onCancel] when discarded.
 class VoiceRecorderBar extends StatefulWidget {
-  const VoiceRecorderBar({super.key, required this.onDone, required this.onCancel, required this.onError});
+  const VoiceRecorderBar({super.key, required this.onDone, required this.onCancel, required this.onError, this.recordingClock});
+  /// Monotonic elapsed source for focused timing fixtures.
+  final Duration Function()? recordingClock;
   final void Function(List<int> bytes) onDone;
   final VoidCallback onCancel;
   final void Function(String message) onError;
@@ -32,7 +34,14 @@ class _VoiceRecorderBarState extends State<VoiceRecorderBar> with MediaVisibilit
   late final Future<void> _starting;
   Future<void>? _ending, _closing;
   Timer? _tick;
+  final Stopwatch _recordingWatch = Stopwatch();
+  Duration _startedAt = Duration.zero;
   Duration _elapsed = Duration.zero;
+  Duration get _now => widget.recordingClock?.call() ?? _recordingWatch.elapsed;
+  void _readElapsed() {
+    final current = _now - _startedAt;
+    if (current > _elapsed) _elapsed = current;
+  }
   String? _path, _stoppedPath;
   bool _ready = false, _finished = false, _cancelled = false;
   bool _startRequested = false, _nativeEnded = false, _notified = false;
@@ -89,10 +98,12 @@ class _VoiceRecorderBarState extends State<VoiceRecorderBar> with MediaVisibilit
       _startRequested = true;
       await _rec.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 48000, sampleRate: 22050, numChannels: 1), path: _path!);
       if (!_active || _finished) return;
+      _recordingWatch.start();
+      _startedAt = _now;
       setState(() => _ready = true);
       _tick = Timer.periodic(const Duration(milliseconds: 250), (_) {
         if (!_active || _finished) return;
-        setState(() => _elapsed += const Duration(milliseconds: 250));
+        setState(_readElapsed);
         if (_elapsed.inSeconds >= maxVoiceSeconds) _send();
       });
     } catch (_) {
@@ -106,6 +117,8 @@ class _VoiceRecorderBarState extends State<VoiceRecorderBar> with MediaVisibilit
 
   Future<void> _send() async {
     if (_finished || !_ready || !_active) return;
+    _readElapsed();
+    _recordingWatch.stop();
     setState(() => _finished = true);
     _tick?.cancel();
     _ending = _sendAndFinish();
@@ -139,6 +152,7 @@ class _VoiceRecorderBarState extends State<VoiceRecorderBar> with MediaVisibilit
   Future<void> _discard() async {
     if (_finished) return;
     _cancelled = true;
+    _recordingWatch.stop();
     setState(() => _finished = true);
     _tick?.cancel();
     _ending = _discardAndFinish();
@@ -168,6 +182,7 @@ class _VoiceRecorderBarState extends State<VoiceRecorderBar> with MediaVisibilit
   @override
   void dispose() {
     _cancelled = true;
+    _recordingWatch.stop();
     _tick?.cancel();
     // A start/stop in flight owns the recorder until it returns. Shutdown waits
     // for both, then cancels remaining capture and deletes only our temp files.
@@ -203,55 +218,106 @@ class VoiceBubble extends StatefulWidget {
 }
 
 class _VoiceBubbleState extends State<VoiceBubble> with MediaVisibility<VoiceBubble> {
+  static _VoiceBubbleState? _playbackOwner;
+  Future<void> _yieldPlayback() async {
+    _commandTimer?.cancel();
+    ++_generation;
+    _seeking = null;
+    if (mounted) setState(() { _playing = false; _busy = false; });
+    await _player?.pause();
+  }
+  Future<void> _claimPlayback() async {
+    final previous = _playbackOwner;
+    _playbackOwner = this;
+    if (previous != null && !identical(previous, this)) await previous._yieldPlayback();
+  }
+  Timer? _commandTimer;
+  void _releasePlayback() {
+    _commandTimer?.cancel();
+    if (identical(_playbackOwner, this)) _playbackOwner = null;
+  }
   AudioPlayer? _player;
   final List<StreamSubscription<dynamic>> _subs = [];
   bool _playing = false;
   bool _busy = false;
   bool _sourceReady = false;
   int _generation = 0;
+  int _completedGeneration = -1;
   Duration _pos = Duration.zero;
   Duration _total = Duration.zero;
+  double? _seeking;
 
   AudioPlayer _ensure() {
     final existing = _player;
     if (existing != null) return existing;
     final p = AudioPlayer();
-    _subs.add(p.onDurationChanged.listen((d) {
-      if (mounted) setState(() => _total = d);
-    }));
-    _subs.add(p.onPositionChanged.listen((d) {
-      if (mounted) setState(() => _pos = d);
-    }));
-    _subs.add(p.onPlayerComplete.listen((_) {
-      if (mounted) {
-        setState(() {
-          _playing = false;
-          _pos = Duration.zero;
-        });
+    // One event subscription owns both completion and decoder failures. Errors
+    // forwarded by filtered streams otherwise become uncaught asynchronous
+    // errors, leaving a failed bubble labelled as playing.
+    _subs.add(p.eventStream.listen((event) {
+      if (!mounted || !identical(_player, p)) return;
+      if (event.eventType == AudioEventType.duration && event.duration != null) {
+        setState(() => _total = event.duration!);
+      } else if (event.eventType == AudioEventType.complete) {
+        _completedGeneration=++_generation;
+        _releasePlayback();
+        // The default native release mode discards its prepared source at
+        // completion. A later explicit Play must prepare it again.
+        setState(() { _busy = false; _playing = false; _sourceReady = false; _seeking = null; _pos = Duration.zero; });
+      }
+    }, onError: (Object _, StackTrace _) {
+      if (!mounted || !identical(_player, p)) return;
+      _releasePlayback();
+      _generation++;
+      _retirePlayer();
+      setState(() {
+        _busy = false;
+        _playing = false;
+        _sourceReady = false;
+        _seeking = null;
+        _pos = Duration.zero;
+        _total = Duration.zero;
+      });
+      if (mediaVisible) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t_('Could not play this voice message.'))));
       }
     }));
+    _subs.add(p.onPositionChanged.listen((d) {
+      if (mounted && identical(_player, p)) setState(() => _pos = d);
+    }, onError: (Object _, StackTrace _) {}));
     _player = p;
     return p;
+  }
+
+  void _retirePlayer() {
+    _commandTimer?.cancel();
+    for (final s in _subs) { s.cancel(); }
+    _subs.clear();
+    final p = _player;
+    _player = null;
+    p?.dispose().catchError((_) {});
   }
 
   @override
   void mediaVisibilityChanged(bool visible) {
     if (visible) return;
+    _releasePlayback();
     _generation++;
+    _seeking = null;
     _player?.pause().catchError((_) {});
-    if (mounted) setState(() => _playing = false);
+    if (mounted) setState(() { _playing = false; _busy = false; });
   }
 
   @override
   void didUpdateWidget(covariant VoiceBubble oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.url != widget.url || oldWidget.session != widget.session) {
+      _releasePlayback();
       _generation++;
-      for (final s in _subs) { s.cancel(); }
-      _subs.clear();
-      _player?.dispose().catchError((_) {});
-      _player = null;
+      _retirePlayer();
       _sourceReady = false;
+      _seeking = null;
+      _busy = false;
       _playing = false;
       _pos = Duration.zero;
       _total = Duration.zero;
@@ -262,12 +328,34 @@ class _VoiceBubbleState extends State<VoiceBubble> with MediaVisibility<VoiceBub
     if (_busy || !mediaVisible) return;
     final generation = _generation;
     setState(() => _busy = true);
+    final deadline = Timer(const Duration(seconds: 20), () {
+      if (!mounted || generation != _generation) return;
+      ++_generation;
+      _releasePlayback();
+      // Native commands are not cancelable. Detach this player so Retry has
+      // its own decoder, and attempt cleanup without blocking the controls.
+      _player?.pause().catchError((_) {});
+      _retirePlayer();
+      setState(() {
+        _busy = false; _playing = false; _sourceReady = false;
+        _seeking = null; _pos = Duration.zero; _total = Duration.zero;
+      });
+      if (mediaVisible) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t_('Could not play this voice message.'))));
+      }
+    });
+    _commandTimer = deadline;
     try {
       final p = _ensure();
       if (_playing) {
         await p.pause();
-        if (mounted && generation == _generation) setState(() => _playing = false);
+        if (mounted && generation == _generation) {
+          _releasePlayback();
+          setState(() => _playing = false);
+        }
       } else {
+        await _claimPlayback();
+        if (!mediaVisible || generation != _generation || !identical(_playbackOwner, this)) return;
         if (!_sourceReady) {
           final s = widget.session;
           final source = s == null ? UrlSource(widget.url) : BytesSource(await s.fetchBytes(widget.url));
@@ -278,6 +366,9 @@ class _VoiceBubbleState extends State<VoiceBubble> with MediaVisibility<VoiceBub
           _sourceReady = true;
         }
         await p.resume();
+        // Completion is newer than this acknowledgement. Do not relabel it
+        // playing or pause a fresh replay that now owns the same player.
+        if(generation<_completedGeneration)return;
         if (!mediaVisible || generation != _generation) {
           await p.pause();
           return;
@@ -286,35 +377,77 @@ class _VoiceBubbleState extends State<VoiceBubble> with MediaVisibility<VoiceBub
       }
     } catch (_) {
       if (mediaVisible && generation == _generation) {
+        _releasePlayback();
         setState(() => _playing = false);
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t_('Could not play this voice message.'))));
       }
-    } finally { if (mounted) setState(() => _busy = false); }
+    } finally {
+      deadline.cancel();
+      if (mounted && generation == _generation) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _seek(double fraction) async {
+    if (_busy || !mediaVisible || !_sourceReady || _total <= Duration.zero || _player == null) return;
+    final generation = _generation;
+    final p = _player!;
+    final target = Duration(milliseconds: (_total.inMilliseconds * fraction.clamp(0.0, 1.0)).round());
+    setState(() { _busy = true; _seeking = fraction.clamp(0.0, 1.0); });
+    final deadline = Timer(const Duration(seconds: 35), () {
+      if (!mounted || generation != _generation) return;
+      ++_generation;
+      _releasePlayback();
+      p.pause().catchError((_) {});
+      _retirePlayer();
+      setState(() {
+        _busy = false; _playing = false; _sourceReady = false;
+        _seeking = null; _pos = Duration.zero; _total = Duration.zero;
+      });
+      if (mediaVisible) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t_('Could not move within this voice message.'))));
+      }
+    });
+    _commandTimer = deadline;
+    try {
+      await p.seek(target);
+      if (mounted && mediaVisible && generation == _generation) setState(() => _pos = target);
+    } catch (_) {
+      if (mounted && mediaVisible && generation == _generation) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t_('Could not move within this voice message.'))));
+      }
+    } finally {
+      deadline.cancel();
+      if (mounted && generation == _generation) setState(() { _busy = false; _seeking = null; });
+    }
   }
 
   @override
   void dispose() {
+    _releasePlayback();
     _generation++;
-    for (final s in _subs) {
-      s.cancel();
-    }
-    _player?.dispose().catchError((_) {});
+    _retirePlayer();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final ink = DefaultTextStyle.of(context).style.color ?? Theme.of(context).colorScheme.onSurface;
-    final progress = _total.inMilliseconds == 0 ? 0.0 : (_pos.inMilliseconds / _total.inMilliseconds).clamp(0.0, 1.0);
+    final displayedPosition = _seeking == null ? _pos : Duration(milliseconds: (_total.inMilliseconds * _seeking!).round());
+    final progress = _seeking ?? (_total.inMilliseconds == 0 ? 0.0 : (_pos.inMilliseconds / _total.inMilliseconds).clamp(0.0, 1.0));
     return SizedBox(
       width: 210,
       child: Row(children: [
         IconButton(tooltip: t_(_busy ? 'Loading voice message' : _playing ? 'Pause voice message' : 'Play voice message'), onPressed: _busy ? null : _toggle, icon: _busy ? SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 2, color: ink)) : PhIcon(_playing ? Ph.pause_circle_filled : Ph.play_circle_fill, size: 36, color: ink)),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            LinearProgressIndicator(value: progress, minHeight: 4, borderRadius: BorderRadius.circular(2), backgroundColor: ink.withValues(alpha: 0.28), color: ink),
+            SliderTheme(data: SliderTheme.of(context).copyWith(trackHeight: 4, thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5), overlayShape: const RoundSliderOverlayShape(overlayRadius: 12)), child: Semantics(
+              label: t_('Voice message position'),
+              child: Slider(value: progress, activeColor: ink, inactiveColor: ink.withValues(alpha: .28),
+                onChanged: !_busy && _sourceReady && _total > Duration.zero ? (v) => setState(() => _seeking = v) : null,
+                onChangeEnd: !_busy && _sourceReady && _total > Duration.zero ? (v) => _seek(v) : null),
+            )),
             const SizedBox(height: 4),
-            Text(_total == Duration.zero ? t_('Voice message') : '${_clock(_playing || _pos > Duration.zero ? _pos : _total)} / ${_clock(_total)}', style: const TextStyle(fontSize: 11)),
+            Text(_total == Duration.zero ? t_('Voice message') : '${_clock(displayedPosition)} / ${_clock(_total)}', style: const TextStyle(fontSize: 11)),
           ]),
         ),
       ]),

@@ -62,9 +62,9 @@ void main() {
           .load();
     }
   });
-  for (final replaySafe in [false, true]) {
+  for (final (replaySafe, reopen) in [(false, false), (true, false), (false, true), (true, true)]) {
     testWidgets(
-      'connected photo selection lost response ${replaySafe ? 'explicit original retry' : 'legacy check before a separate upload'}',
+      'connected photo selection lost response ${replaySafe ? 'explicit original retry' : 'legacy check before a separate upload'} reopen=$reopen',
       (t) async {
         SharedPreferences.setMockInitialValues({
           'onboarded': true,
@@ -194,7 +194,47 @@ void main() {
               key,
               'photo-recovery-${replaySafe ? 'replay' : 'legacy'}',
             );
-            if (replaySafe) {
+            if (reopen) {
+              final savedBefore = await const UploadPendingStore().read('member');
+              expect(savedBefore, isNotNull);
+              await t.pumpWidget(const SizedBox());
+              await t.pump(const Duration(seconds: 5));
+              await t.pumpWidget(RepaintBoundary(
+                key: key,
+                child: const SanjaalApp(fontFamily: 'Roboto'),
+              ));
+              await connected.flush(t);
+              final restoredSession = t.widget<HomeShell>(find.byType(HomeShell)).session;
+              expect(identical(restoredSession, session), isFalse);
+              final restored = UploadCenter.of(restoredSession);
+              expect(restored.restoring, isFalse);
+              expect(restored.occupied, isTrue);
+              expect(restored.canRetry, isFalse,
+                reason: 'an uncertainty marker is not a persisted upload job');
+              expect(restored.start('post', () async {
+                fail('a restored uncertainty marker must block a separate job');
+              }), isFalse);
+              expect(writes, 1);
+              expect(picker.selections, 1);
+              expect(await const UploadPendingStore().read('member'), savedBefore);
+              expect(find.text('An earlier upload may already be posted. Check your profile before starting another.'), findsOneWidget);
+              expect(find.text('Try again'), findsNothing);
+              expect(find.text('A moment worth keeping'), findsOneWidget);
+              await t.tap(find.descendant(of: find.byType(GlassNavBar), matching: find.byTooltip('Me')));
+              await connected.flush(t);
+              await t.tap(find.descendant(of: find.byType(GlassNavBar), matching: find.byTooltip('Home')));
+              await connected.flush(t);
+              expect(restored.occupied, isTrue);
+              expect(writes, 1);
+              await connected.capture(t, key, 'photo-reopened-${replaySafe ? 'replay' : 'legacy'}');
+              await t.tap(find.byTooltip('Dismiss'));
+              await t.pumpAndSettle();
+              expect(find.text('Discard this draft?'), findsOneWidget);
+              await connected.tapText(t, 'Cancel');
+              expect(restored.occupied, isTrue);
+              expect(await const UploadPendingStore().read('member'), savedBefore);
+              expect(writes, 1);
+            } else if (replaySafe) {
               await t.tap(
                 find.descendant(
                   of: find.byType(UploadStrip),
@@ -276,7 +316,7 @@ void main() {
             final path = r.url.path.replaceFirst('/api/v1', '');
             requests.add('${r.method} $path');
             if (path.endsWith('/oauth/token')) {
-              return response({'access_token': 'fixture', 'expires_in': 3600});
+              return response({'access_token': 'fixture', 'refresh_token': 'fixture-refresh', 'expires_in': 3600});
             }
             if (path == '/auth/me') {
               return response({

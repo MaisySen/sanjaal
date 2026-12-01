@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'full_caption.dart';
 import 'glass/glass_sheet.dart';
 import 'glass/glass_app_bar.dart';
 import 'glass/glass_action.dart';
@@ -8,6 +10,7 @@ import 'dart:convert' show jsonEncode;
 import 'creator_draft_store.dart';
 import 'creator_media_draft_store.dart';
 import 'media_library_page.dart';
+import 'capture_page.dart' show CreatorMedia;
 import 'upload_center.dart';
 import 'ph.dart';
 import 'photo_gallery.dart';
@@ -56,7 +59,7 @@ class _FeedPageState extends State<FeedPage> with SessionBoundState<FeedPage> {
   int get storyRevision => widget.storyRevision;
   bool _opening = false;
   Future<void> _open(Widget page) async {
-    if (!mounted || !sessionActive || _opening) return;
+    if (!mounted || !sessionActive || _opening || ModalRoute.of(context)?.isCurrent != true) return;
     _opening = true;
     try {
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
@@ -65,7 +68,7 @@ class _FeedPageState extends State<FeedPage> with SessionBoundState<FeedPage> {
     }
   }
   Future<void> onCompose() async {
-    if (!mounted || !sessionActive || _opening) return;
+    if (!mounted || !sessionActive || _opening || ModalRoute.of(context)?.isCurrent != true) return;
     _opening = true;
     try { await widget.onCompose(); } finally { _opening = false; }
   }
@@ -77,6 +80,7 @@ class _FeedPageState extends State<FeedPage> with SessionBoundState<FeedPage> {
       length: 2,
       child: Scaffold(
         appBar: ReviewedAppBar(
+          centerTitle: false,
           automaticallyImplyLeading: false,
           toolbarHeight: MediaQuery.textScalerOf(context).scale(14) > 20 ? 64 : 56,
           title: const FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Row(mainAxisSize: MainAxisSize.min, children: [Logo(size: 32), SizedBox(width: 8), Text('Sanjaal', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -.8))])),
@@ -165,6 +169,7 @@ class FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin, 
   bool loading = false;
   bool done = false;
   bool _refreshQueued = false;
+  bool _retryRefresh = false;
   String? error;
   late final uploads = UploadCenter.of(widget.session);
   int _uploadRevision = -1;
@@ -174,7 +179,7 @@ class FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin, 
     super.initState();
     uploads.addListener(_published);
     scroll.addListener(() {
-      if (scroll.position.pixels > scroll.position.maxScrollExtent - 500) load();
+      if (error == null && scroll.position.pixels > scroll.position.maxScrollExtent - 500) load();
     });
     load(refresh: true);
   }
@@ -194,9 +199,19 @@ class FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin, 
 
 
   Iterable<Map<String, dynamic>> get _localPosts => uploads.confirmedPosts.where((p) =>
-      widget.path == '/posts' && widget.query['scope'] != 'following' &&
+      widget.path == '/posts' &&
+      (widget.query['scope'] != 'following' || (p['author'] as Map?)?['public_id'] == widget.session.user?['public_id']) &&
       (widget.query['kind'] == null || widget.query['kind'] == p['kind']) &&
-      (widget.query['username'] == null || widget.query['username'] == (p['author'] as Map?)?['username']));
+      (widget.query['hashtag'] == null || (p['hashtags'] is List && (p['hashtags'] as List).contains(widget.query['hashtag']!.replaceFirst(RegExp(r'^#+'), '').toLowerCase()))) &&
+      (widget.query['username'] == null || _receiptMatchesProfile(p)));
+  bool _receiptMatchesProfile(Map<String, dynamic> post) {
+    final author = post['author'] as Map?;
+    final user = widget.session.user;
+    if (user != null && widget.query['username'] == user['username']) {
+      return user['public_id'] != null && author?['public_id'] == user['public_id'];
+    }
+    return widget.query['username'] == author?['username'];
+  }
   void _published() {
     if (!mounted || !sessionActive || _uploadRevision == uploads.revision) return;
     _uploadRevision = uploads.revision;
@@ -216,6 +231,7 @@ class FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin, 
       return;
     }
     if (done && !refresh) return;
+    _retryRefresh = refresh;
     final firstLoad = _firstLoad;
     _firstLoad = false;
     setState(() {
@@ -226,14 +242,29 @@ class FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin, 
       final q = {...widget.query, if (!refresh && cursor != null) 'cursor': cursor!};
       final forYou = firstLoad && widget.path == '/posts' && widget.query.length == 1 && widget.query['kind'] == 'post' && cursor == null;
       final bundled = forYou ? await widget.session.takeHome('feed') : null;
+      // A fallback GET starts after queued refreshes that arrived while the
+      // Home bundle was pending, so it can satisfy those requests itself.
+      // Refreshes arriving after this point still queue a follow-up.
+      if (forYou && bundled is! Map) _refreshQueued = false;
+      // The bundle may finish after this view retires. Do not start a fallback
+      // with a replacement login or from a disposed feed.
+      if (!mounted || !sessionActive) return;
       final j = (bundled is Map ? bundled.cast<String, dynamic>() : null) ?? await widget.session.call('GET', widget.path, query: q) as Map<String, dynamic>;
-      final items = (j['data'] as List).cast<Map<String, dynamic>>();
+      // Validate the full response before replacing a usable loaded page.
+      final items = (j['data'] as List).cast<Map<String, dynamic>>().toList();
+      final nextCursor = j['next_cursor'] as String?;
+      if (items.any((post) => post['author'] is! Map ||
+          ((post['author'] as Map)['avatar_url'] != null && (post['author'] as Map)['avatar_url'] is! String) ||
+          post['media'] is! List ||
+          (post['media'] as List).any((media) => media is! Map<String, dynamic> || media['url'] is! String))) {
+        throw const FormatException('Invalid feed item structure');
+      }
       if (!mounted || !sessionActive) return;
       setState(() {
         if (refresh) { posts.clear(); posts.addAll(_localPosts); }
         final ids = posts.map((p) => p['public_id']).toSet();
         posts.addAll(items.where((p) => ids.add(p['public_id'])));
-        cursor = j['next_cursor'] as String?;
+        cursor = nextCursor;
         done = cursor == null;
       });
       if (refresh) {
@@ -260,10 +291,32 @@ class FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin, 
   }
 
   final pager = PageController();
+  bool _openingPost = false;
+  Future<void> _openPost(Map<String, dynamic> post) async {
+    if (!mounted || !sessionActive || _openingPost || ModalRoute.of(context)?.isCurrent != true || !posts.any((current) => identical(current, post))) return;
+    _openingPost = true;
+    try {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => PostPage(
+        session: widget.session,
+        postId: post['public_id'].toString(),
+        onVisibilityChanged: () {
+          if (mounted && sessionActive) setState(() => posts.removeWhere((current) => current['public_id'] == post['public_id']));
+        },
+      )));
+    } finally {
+      _openingPost = false;
+    }
+  }
 
   Widget _pager() {
     return Column(children: [
       if (widget.header != null) widget.header!,
+      if (error != null) Material(color:Theme.of(context).colorScheme.surfaceContainerHigh,
+        child:Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:8),child:SizedBox(width:double.infinity,child:Wrap(spacing:12,runSpacing:4,alignment:WrapAlignment.spaceBetween,crossAxisAlignment:WrapCrossAlignment.center,children:[
+          Text(t_(_retryRefresh ? 'Could not refresh.' : 'Could not load more.')),
+          TextButton(onPressed:loading?null:()=>load(refresh:_retryRefresh),child:Text(t_('Try again'))),
+        ])))),
+      if (loading) const LinearProgressIndicator(),
       Expanded(
         child: RefreshIndicator(
           onRefresh: () => load(refresh: true),
@@ -315,7 +368,7 @@ class FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin, 
           final isVideo = media.any((m) => m['type'] == 'video');
           final caption = (p['body'] ?? '').toString();
           return Semantics(button: true, label: caption.isNotEmpty ? caption : t_(isVideo ? 'Video' : 'Post'), child: InkWell(
-            onTap: (){if(mounted && sessionActive)Navigator.of(context).push(MaterialPageRoute(builder: (_) => PostPage(session: widget.session, postId: p['public_id'].toString())));},
+            onTap: () => _openPost(p),
             child: Stack(fit: StackFit.expand, children: [
               ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerHigh, child: url == null
                 ? Center(child: Padding(padding: const EdgeInsets.all(10), child: media.any((m) => m['type'] == 'video')
@@ -326,7 +379,7 @@ class FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin, 
             ]),
           ));
         }, childCount: posts.length), gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 2, crossAxisSpacing: 2, childAspectRatio: 0.75)),
-        SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.only(bottom: 104, top: 12), child: loading ? const LinearProgressIndicator() : error != null ? TextButton(onPressed: load, child: Text(error!)) : const SizedBox.shrink())),
+        SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.only(bottom: 104, top: 12), child: loading ? const LinearProgressIndicator() : error != null ? TextButton(onPressed: () => load(refresh: _retryRefresh), child: Text(error!)) : const SizedBox.shrink())),
       ]),
     );
     if (widget.immersive && posts.isNotEmpty) return _pager();
@@ -353,7 +406,7 @@ class FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin, 
           }
           if (k == posts.length) {
             if (error != null) {
-              return Padding(padding: const EdgeInsets.all(16), child: Center(child: TextButton(onPressed: load, child: Text('$error  ${t_('Tap to retry')}'))));
+              return Padding(padding: const EdgeInsets.all(16), child: Center(child: TextButton(onPressed: () => load(refresh: _retryRefresh), child: Text('$error  ${t_('Tap to retry')}'))));
             }
             return loading ? const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())) : const SizedBox(height: 8);
           }
@@ -432,6 +485,13 @@ class _PostCardState extends State<PostCard> with SessionBoundState<PostCard> {
   @override void sessionRetired(){_closeDelete();}
   @override void dispose(){_closeDelete();super.dispose();}
   late int comments = (widget.post['comments_count'] as num?)?.toInt() ?? 0;
+  @override
+  void didUpdateWidget(PostCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (sessionActive && !identical(oldWidget.post, widget.post)) {
+      comments = (widget.post['comments_count'] as num?)?.toInt() ?? 0;
+    }
+  }
 
   String get id => widget.post['public_id'] as String;
   Map<String, dynamic> get author => (widget.post['author'] as Map).cast<String, dynamic>();
@@ -448,7 +508,10 @@ class _PostCardState extends State<PostCard> with SessionBoundState<PostCard> {
       final ok=await Navigator.of(context,rootNavigator:true).push<bool>(route);
       if(ok!=true || !mounted || !sessionActive)return;
       await widget.session.call('DELETE','/posts/$id');
-      if(mounted && sessionActive)widget.onRemoved();
+      if (mounted && sessionActive) {
+        UploadCenter.of(widget.session).forgetConfirmedPost(id);
+        widget.onRemoved();
+      }
     }catch(e){if(mounted && sessionActive)showError(context,e);}
     finally{if(identical(_deleteDialog,route))_deleteDialog=null;_deleting=false;}
   }
@@ -460,15 +523,16 @@ class _PostCardState extends State<PostCard> with SessionBoundState<PostCard> {
   Future<void> _toggleSave() async {
     if(!mounted || !sessionActive || _saving)return;
     _saving=true;
+    final sourcePost = widget.post;
     final was = widget.post['saved'] == true;
     setState(() => widget.post['saved'] = !was);
     try {
       await widget.session.call(was ? 'DELETE' : 'POST', '/posts/$id/save');
       if (mounted && sessionActive) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(was ? t_('Removed from saved') : t_('Saved'))));
-    } on ApiError catch (e) {
+    } catch (e) {
       if (!mounted || !sessionActive) return;
-      setState(() => widget.post['saved'] = was);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t_(e.message))));
+      if (identical(sourcePost, widget.post)) setState(() => widget.post['saved'] = was);
+      showError(context, e);
     }finally{_saving=false;}
   }
 
@@ -487,19 +551,29 @@ class _PostCardState extends State<PostCard> with SessionBoundState<PostCard> {
     }
   }
 
+  bool _openingComments = false;
+  int _commentRead = 0;
   void _comments() async {
-    if(!mounted || !sessionActive)return;
-    final added = await showReviewedGlassSheet<int>(
+    if (!mounted || !sessionActive || _openingComments || ModalRoute.of(context)?.isCurrent != true) return;
+    _openingComments = true;
+    final commentRead = ++_commentRead;
+    int? resultDelta;
+    try {
+    resultDelta = await showReviewedGlassSheet<int>(
       context: context,
       isScrollControlled: true,
       isDismissible: false,
       enableDrag: false,
       builder: (_) => CommentsSheet(session: widget.session, postId: id, postAuthorId: author['public_id'].toString()),
     );
+    } finally { _openingComments = false; }
+    final added = resultDelta;
     if (!mounted || !sessionActive) return;
     if (added != null && added != 0) setState(() => comments = (comments + added).clamp(0, 1 << 31));
     try {
+      final sourcePost = widget.post;
       final result = await widget.session.call('GET', '/posts/$id') as Map;
+      if (!mounted || !sessionActive || !identical(sourcePost, widget.post) || commentRead != _commentRead) return;
       final count = (result['post'] as Map)['comments_count'] as int;
       if (mounted && sessionActive) setState(() => comments = count);
     } catch (_) { /* Keep the last known count until the next feed refresh. */ }
@@ -672,7 +746,7 @@ class _PostCardState extends State<PostCard> with SessionBoundState<PostCard> {
                         : [saveItem(), shareItem(), PopupMenuItem(value: 'report', child: Text(t_('Report'))), PopupMenuItem(value: 'block', child: Text(t_('Block')))],
                   )),
                 ]),
-                if (body.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(body, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 15, height: 1.3, shadows: shadow))),
+                if (body.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: FullCaption(session: widget.session, text: body, author: (p['author'] as Map)['username'].toString(), style: const TextStyle(color: Colors.white, fontSize: 15, height: 1.3, shadows: shadow))),
               ]),
             ),
           ]),
@@ -741,9 +815,19 @@ class _CommentsSheetState extends State<CommentsSheet> with SessionBoundState<Co
     try {
       final j = await widget.session.call('GET', '/posts/${widget.postId}/comments', query: {if (!refresh && nextCursor != null) 'cursor': nextCursor!}) as Map<String, dynamic>;
       if (!mounted || !sessionActive) return;
-      canComment = j['can_comment'] != false;
-      final incoming = (j['data'] as List).cast<Map<String, dynamic>>().where((c) => !removed.contains(c['public_id']) && !removed.contains(c['parent_id'])).toList();
+      if(j['can_comment'] != null && j['can_comment'] is! bool) { throw const FormatException('Invalid comment permission'); }
+      final nextCanComment = j['can_comment'] != false;
+      final parsed = (j['data'] as List).cast<Map<String, dynamic>>().toList();
+      if(parsed.any((c) => c['public_id'] is! String || (c['public_id'] as String).trim().isEmpty ||
+          c['body'] is! String || (c['parent_id'] != null && c['parent_id'] is! String) ||
+          c['author'] is! Map || (c['author'] as Map)['public_id'] is! String ||
+          (c['author'] as Map)['username'] is! String ||
+          ((c['author'] as Map)['avatar_url'] != null && (c['author'] as Map)['avatar_url'] is! String))) {
+        throw const FormatException('Invalid comment row');
+      }
+      final incoming = parsed.where((c) => !removed.contains(c['public_id']) && !removed.contains(c['parent_id'])).toList();
       final cursor = j['next_cursor'] as String?;
+      canComment = nextCanComment;
       if (refresh) items.removeWhere((c) => !local.contains(c['public_id']));
       final known = items.map((c) => c['public_id']).toSet();
       final fresh = incoming.where((c) => known.add(c['public_id'])).toList();
@@ -765,6 +849,16 @@ class _CommentsSheetState extends State<CommentsSheet> with SessionBoundState<Co
       if (!mounted || !sessionActive) return;
       final c = (j['comment'] as Map).cast<String, dynamic>();
       if (c['public_id'] is! String || (c['public_id'] as String).isEmpty || c['body'] is! String || c['author'] is! Map) throw const FormatException('Incomplete comment response');
+      final receiptAuthor = c['author'] as Map;
+      if(receiptAuthor['username'] is! String || (receiptAuthor['username'] as String).trim().isEmpty ||
+          (receiptAuthor['avatar_url'] != null && receiptAuthor['avatar_url'] is! String)) {
+        throw const FormatException('Invalid confirmed comment author');
+      }
+      if(c['body'] != tx) { throw const FormatException('Comment confirmation has different text'); }
+      if ((c['author'] as Map)['public_id'] != widget.session.user?['public_id']) throw const FormatException('Comment confirmation belongs to another author');
+      if (c['parent_id'] != parent?['public_id']) {
+        throw const FormatException('Comment confirmation belongs to another thread');
+      }
       if (!items.any((item) => item['public_id'] == c['public_id'])) items.add(c);
       local.add(c['public_id'].toString());
       input.clear(); delta++; replyTo = null;
@@ -910,6 +1004,7 @@ class ComposePage extends StatefulWidget {
 class _ComposePageState extends State<ComposePage> {
   final text = TextEditingController();
   List<XFile> images = [];
+  int _mediaSelectionRevision = 0;
   XFile? video;
   bool busy = false;
   bool handedOff = false;
@@ -924,7 +1019,7 @@ class _ComposePageState extends State<ComposePage> {
   late final int _draftGeneration;
   bool get _draftAccountChanged => _draftOwner != null && (widget.session.user?['public_id'] != _draftOwner || widget.session.generation!=_draftGeneration);
   void _draftSessionChanged() { if (mounted) setState(() {}); }
-  String get _fingerprint => jsonEncode([text.text, pollOptions?.map((c) => c.text).toList(),images.map((f)=>f.path+f.name).toList(),video?.path,video?.name]);
+  String get _fingerprint => jsonEncode([_mediaSelectionRevision,text.text, pollOptions?.map((c) => c.text).toList(),images.map((f)=>f.path+f.name).toList(),video?.path,video?.name]);
   bool get _unsaved => _savedFingerprint != _fingerprint && (images.isNotEmpty || video != null || text.text.trim().isNotEmpty || pollOptions != null);
   Future<void> _saveDraft() async {
     if (_savingDraft || busy || handedOff) return;
@@ -1001,18 +1096,27 @@ class _ComposePageState extends State<ComposePage> {
     if (widget.startWithVideo && _mediaDraft==null) WidgetsBinding.instance.addPostFrameCallback((_) => _pickVideo());
   }
 
+  bool _choosingMedia = false;
+  Future<List<CreatorMedia>?> _chooseMedia(CreatorKind kind) async {
+    if (!mounted || _choosingMedia || busy || _savingDraft || handedOff || _draftAccountChanged || ModalRoute.of(context)?.isCurrent != true) return null;
+    _choosingMedia = true;
+    try { return await chooseCreatorMedia(context,kind); }
+    finally { _choosingMedia = false; }
+  }
+
   Future<void> _pick() async {
-    final chosen = await chooseCreatorMedia(context, CreatorKind.post);
+    final chosen = await _chooseMedia(CreatorKind.post);
     final fs = chosen?.map((m) => m.file).toList() ?? <XFile>[];
     if (fs.isEmpty || !mounted || _savingDraft || _draftAccountChanged) return;
     setState(() {
+      ++_mediaSelectionRevision;
       images = fs.take(4).toList();
       video = null;
     });
   }
 
   Future<void> _pickVideo() async {
-    final chosen = await chooseCreatorMedia(context, CreatorKind.reel);
+    final chosen = await _chooseMedia(CreatorKind.reel);
     final f = chosen == null || chosen.isEmpty ? null : chosen.first.file;
     if (f == null || !mounted || _savingDraft || _draftAccountChanged) return;
     if (await f.length() > 25 * 1024 * 1024) {
@@ -1021,6 +1125,7 @@ class _ComposePageState extends State<ComposePage> {
     }
     if (!mounted || _savingDraft || _draftAccountChanged) return;
     setState(() {
+      ++_mediaSelectionRevision;
       video = f;
       images = [];
     });
@@ -1124,7 +1229,10 @@ class _ComposePageState extends State<ComposePage> {
           child: Center(child: GlassAction(compact: true, busy: busy, onPressed: busy || _savingDraft || handedOff || _mediaDraft?.attempted==true || uploadError?.terminal == true || (text.text.trim().isEmpty && images.isEmpty && video == null) ? null : _post, label: t_('Post'))),
         ),
       ]),
-      body: Column(children: [
+      body: LayoutBuilder(builder: (context,bounds) {
+        final short = bounds.maxHeight < 300;
+        Widget layout(Widget child) => short ? child : Expanded(child:child);
+        final content = Column(mainAxisSize:short?MainAxisSize.min:MainAxisSize.max,children: [
         if (uploadError != null) UploadNotice(
           message: uploadError!.message,
           openOriginal: uploadError!.resourceId == null ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PostPage(session: widget.session, postId: uploadError!.resourceId!))),
@@ -1133,7 +1241,8 @@ class _ComposePageState extends State<ComposePage> {
           } : null,
           retry: !busy && !uploadError!.terminal ? _post : null,
         ),
-        Expanded(child: ListView(
+        layout(ListView(
+        shrinkWrap:short,physics:short?const NeverScrollableScrollPhysics():null,
         padding: const EdgeInsets.all(16),
         children: [
         if(_mediaDraft?.attempted==true) UploadNotice(
@@ -1174,13 +1283,7 @@ class _ComposePageState extends State<ComposePage> {
               height: 140,
               child: ListView(scrollDirection: Axis.horizontal, children: [
                 for (final f in images)
-                  FutureBuilder(
-                    future: f.readAsBytes(),
-                    builder: (c, s) => Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ClipRRect(borderRadius: BorderRadius.circular(10), child: s.hasData ? Image.memory(s.data!, height: 140, width: 140, fit: BoxFit.cover) : const SizedBox(height: 140, width: 140)),
-                    ),
-                  ),
+                  _ComposePhotoPreview(key: ObjectKey(f), file: f),
               ]),
             ),
         ],
@@ -1199,9 +1302,36 @@ class _ComposePageState extends State<ComposePage> {
             ]),
           ),
         ),
-      ]),
+      ]);
+        return short ? SingleChildScrollView(child:content) : content;
+      }),
     ));
   }
+}
+
+// A preview read belongs to the selected file, not every editor rebuild.
+// Upload preparation still reads its own authoritative snapshot.
+class _ComposePhotoPreview extends StatefulWidget {
+  const _ComposePhotoPreview({super.key, required this.file});
+  final XFile file;
+  @override State<_ComposePhotoPreview> createState() => _ComposePhotoPreviewState();
+}
+class _ComposePhotoPreviewState extends State<_ComposePhotoPreview> {
+  late Future<Uint8List> bytes = widget.file.readAsBytes();
+  @override void didUpdateWidget(covariant _ComposePhotoPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.file,widget.file)) bytes = widget.file.readAsBytes();
+  }
+  @override Widget build(BuildContext context) => FutureBuilder<Uint8List>(
+    future: bytes,
+    builder: (c,s) {
+      final unavailable = SizedBox(height:140,width:140,child:Center(child:Text(t_('Photo preview unavailable'),textAlign:TextAlign.center)));
+      return Padding(
+        padding: const EdgeInsets.only(right:8),
+        child: ClipRRect(borderRadius:BorderRadius.circular(10),child:s.hasError ? unavailable : s.hasData ? Image.memory(s.data!,height:140,width:140,fit:BoxFit.cover,errorBuilder:(_,_,_)=>unavailable) : const SizedBox(height:140,width:140)),
+      );
+    },
+  );
 }
 
 /// Streams a video from the media endpoint. Tap to play or pause.
@@ -1213,43 +1343,94 @@ class VideoTile extends StatefulWidget {
 }
 
 class _VideoTileState extends State<VideoTile> with MediaVisibility<VideoTile> {
-  late final VideoPlayerController c = VideoPlayerController.networkUrl(Uri.parse(widget.url));
-  bool ready = false;
-  bool failed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    c.initialize().then((_) {
-      if (mounted) setState(() => ready = true);
+  VideoPlayerController? c;
+  bool ready = false, failed = false;
+  int _epoch = 0;
+  Timer? _deadline;
+  Future<void>? _playbackWork;
+  @override void initState() { super.initState(); _loadVideo(); }
+  void _changed() {
+    if (!mounted || c == null) return;
+    if (c!.value.hasError) { _deadline?.cancel(); ready = false; failed = true; }
+    setState(() {});
+  }
+  void _retirePlayer() {
+    ++_epoch;
+    _deadline?.cancel();
+    final old = c; c = null;
+    final pending = _playbackWork; _playbackWork = null;
+    old?.removeListener(_changed);
+    if (old != null) unawaited(_disposePlayer(old, pending));
+  }
+  Future<void> _disposePlayer(VideoPlayerController old, Future<void>? pending) async {
+    // A delayed play future can create its polling timer after dispose. Pause
+    // immediately, then dispose only after that old operation has settled.
+    if (pending != null) {
+      try { await old.pause().timeout(const Duration(seconds: 5)); } catch (_) {}
+      try { await pending; } catch (_) {}
+    }
+    try { await old.dispose(); } catch (_) {}
+  }
+  void _loadVideo() {
+    _retirePlayer();
+    final epoch = _epoch;
+    ready = false; failed = false;
+    final ctl = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+    c = ctl; ctl.addListener(_changed);
+    _deadline = Timer(const Duration(seconds: 20), () {
+      if (!mounted || epoch != _epoch || ready) return;
+      _retirePlayer();
+      setState(() { ready = false; failed = true; });
+    });
+    ctl.initialize().then((_) {
+      if (!mounted || epoch != _epoch) return;
+      _deadline?.cancel();
+      setState(() { ready = !ctl.value.hasError; failed = ctl.value.hasError; });
     }).catchError((_) {
-      if (mounted) setState(() => failed = true);
+      if (!mounted || epoch != _epoch) return;
+      _deadline?.cancel();
+      setState(() { ready = false; failed = true; });
     });
-    c.addListener(() {
-      if (mounted) setState(() {});
-    });
   }
-
-  @override
-  void mediaVisibilityChanged(bool visible) {
-    if (!visible && ready) c.pause();
+  @override void didUpdateWidget(VideoTile old) {
+    super.didUpdateWidget(old);
+    if (old.url != widget.url) _loadVideo();
   }
-
-  @override
-  void dispose() {
-    c.dispose();
-    super.dispose();
+  Future<void> _playback({required bool play}) async {
+    final ctl = c, epoch = _epoch;
+    if (!mounted || !ready || failed || ctl == null) return;
+    try {
+      final work = play ? ctl.play() : ctl.pause();
+      final pending = Future.wait<void>([
+        ?_playbackWork, work,
+      ]).then<void>((_) {}, onError: (Object _, StackTrace _) {});
+      _playbackWork = pending;
+      unawaited(pending.then((_) {
+        if (identical(_playbackWork, pending)) _playbackWork = null;
+      }));
+      await work.timeout(const Duration(seconds: 5));
+    } catch (_) {
+      if (!mounted || epoch != _epoch || !identical(c, ctl)) return;
+      _retirePlayer();
+      setState(() { ready = false; failed = true; });
+    }
   }
-
-  @override
-  Widget build(BuildContext context) {
-    if (failed) return SizedBox(height: 80, child: Center(child: Text(t_('Video could not load'))));
-    if (!ready) return const SizedBox(height: 200, child: Center(child: CircularProgressIndicator()));
+  @override void mediaVisibilityChanged(bool visible) {
+    if (!visible && ready) unawaited(_playback(play: false));
+  }
+  @override void dispose() { _retirePlayer(); super.dispose(); }
+  @override Widget build(BuildContext context) {
+    if (failed) return Padding(padding: const EdgeInsets.all(16), child: Column(mainAxisSize: MainAxisSize.min, children: [
+      Text(t_('Video could not load'), textAlign: TextAlign.center),
+      TextButton(onPressed: () { if (mediaVisible) setState(_loadVideo); }, child: Text(t_('Try again'))),
+    ]));
+    final ctl = c;
+    if (!ready || ctl == null) return const SizedBox(height: 200, child: Center(child: CircularProgressIndicator()));
     return GestureDetector(
-      onTap: () { if (mediaVisible) c.value.isPlaying ? c.pause() : c.play(); },
+      onTap: () { if (mediaVisible) { unawaited(_playback(play: !ctl.value.isPlaying)); } },
       child: Stack(alignment: Alignment.center, children: [
-        AspectRatio(aspectRatio: c.value.aspectRatio, child: VideoPlayer(c)),
-        if (!c.value.isPlaying) const PhIcon('play-circle-fill', size: 64, color: Colors.white70),
+        AspectRatio(aspectRatio: ctl.value.aspectRatio, child: VideoPlayer(ctl)),
+        if (!ctl.value.isPlaying) const PhIcon('play-circle-fill', size: 64, color: Colors.white70),
       ]),
     );
   }
@@ -1272,24 +1453,33 @@ class _CreateSheetState extends State<CreateSheet> {
     Widget option(String id, String icon, String title, String sub) {
       final on = picked == id;
       return Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Material(
-          color: on ? scheme.surfaceContainerHighest : Colors.transparent,
-          borderRadius: BorderRadius.circular(18),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: () => setState(() => picked = id),
-            child: Padding(
-              padding: const EdgeInsets.all(10),
-              child: Row(children: [
-                Container(width: 48, height: 48, decoration: BoxDecoration(color: scheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(14)), child: Center(child: PhIcon(icon, size: 24))),
-                const SizedBox(width: 14),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                  Text(sub, style: TextStyle(color: scheme.onSurfaceVariant)),
-                ])),
-                PhIcon(on ? 'check-circle-fill' : 'circle', color: on ? scheme.primary : scheme.outline),
-              ]),
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Semantics(
+          button: true,
+          selected: on,
+          child: Material(
+            color: on ? scheme.primary.withValues(alpha: .06) : scheme.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: on ? scheme.primary : scheme.outlineVariant, width: on ? 1.5 : 1),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => setState(() => picked = id),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                child: Row(children: [
+                  ExcludeSemantics(child: PhIcon(icon, size: 28, color: on ? scheme.primary : scheme.onSurface)),
+                  const SizedBox(width: 18),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 3),
+                    Text(sub, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                  ])),
+                  const SizedBox(width: 12),
+                  ExcludeSemantics(child: PhIcon(on ? 'check-circle-fill' : 'circle', size: 22, color: on ? scheme.primary : scheme.outline)),
+                ]),
+              ),
             ),
           ),
         ),
@@ -1300,7 +1490,14 @@ class _CreateSheetState extends State<CreateSheet> {
       child: SingleChildScrollView(child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Padding(padding: const EdgeInsets.fromLTRB(4, 4, 0, 12), child: Text(t_('Create'), style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(0, 4, 0, 22),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Sanjaal', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: -.4)),
+              const SizedBox(height: 10),
+              Text(t_('Create'), style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -.6)),
+            ]),
+          ),
           option('post', 'image', t_('Post'), t_('Photos or a text update')),
           option('reel', 'video-camera', t_('Reel'), t_('Short video')),
           option('story', 'camera', t_('Story'), t_('Disappears after 24 hours')),

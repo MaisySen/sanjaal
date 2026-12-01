@@ -79,6 +79,10 @@ class _MemberControlsPageState extends State<MemberControlsPage> {
     setState(() { saving = true; error = null; saved = false; });
     try {
       final value = parse(await widget.session.call('PATCH','/auth/me/controls',body:body));
+      if(value['comments_from'] != body['comments_from'] || value['share_to_chat'] != body['share_to_chat'] ||
+          value['revision'] != (body['revision'] as int) + 1) {
+        throw const FormatException('Controls receipt does not confirm requested change');
+      }
       if (!mounted || !active || owner != widget.session.user?['public_id']) return;
       setState(() { current = value; audience = value['comments_from']; sharing = value['share_to_chat']; saved = true; });
     } catch (e) {

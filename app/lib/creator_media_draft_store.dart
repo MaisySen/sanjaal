@@ -24,9 +24,10 @@ class CreatorMediaDraft {
     String? stamp,
     this.story = false,
     this.audience,
+    this.pendingDelete = false,
   }) : stamp = stamp ?? revision;
   final String id, revision, text, stamp;
-  final bool video, attempted, story;
+  final bool video, attempted, story, pendingDelete;
   final String? audience;
   final List<String> names;
   final List<int> sizes;
@@ -189,8 +190,108 @@ class CreatorMediaDraftStore {
     return list;
   }
 
-  Future<List<CreatorMediaDraft>> read(String owner) =>
-      _serial(() => _read(owner));
+  // Reads never purge or adopt discovered files. Pending deletion receipts keep
+  // cleanup retryable even after the ordinary index commit completed.
+  Future<List<CreatorMediaDraft>> read(String owner) => _serial(() async {
+    final live = await _read(owner);
+    final pending = await _pending(owner);
+    for (final draft in live) {
+      final record = pending[draft.id];
+      if (record != null && !_sameDraft(record.draft, draft)) {
+        throw StateError('Delete record does not match this saved revision.');
+      }
+    }
+    return [
+      for (final draft in live)
+        _withPending(draft, pending.containsKey(draft.id)),
+      for (final entry in pending.entries)
+        if (!live.any((d) => d.id == entry.key))
+          _withPending(entry.value.draft, true),
+    ];
+  });
+
+  static CreatorMediaDraft _withPending(CreatorMediaDraft d, bool pending) =>
+      CreatorMediaDraft(
+        d.id,
+        d.revision,
+        d.text,
+        d.video,
+        d.attempted,
+        d.names,
+        d.sizes,
+        stamp: d.stamp,
+        story: d.story,
+        audience: d.audience,
+        pendingDelete: pending,
+      );
+
+  Future<Map<String, _PendingMediaDelete>> _pending(String owner) async {
+    final raw = await _storage.read(key: 'media_delete_v1_${_owner(owner)}');
+    if (raw == null) return {};
+    if (raw.length > 120000)
+      throw const FormatException('Invalid delete record');
+    final value = jsonDecode(raw);
+    if (value is! Map ||
+        value['version'] != 1 ||
+        value['items'] is! List ||
+        (value['items'] as List).length > 8) {
+      throw const FormatException('Invalid delete record');
+    }
+    final result = <String, _PendingMediaDelete>{};
+    for (final item in value['items'] as List) {
+      if (item is! Map ||
+          item['owner'] != _owner(owner) ||
+          !nonceValid(item['recovery']) ||
+          item['ready'] is! bool) {
+        throw const FormatException('Invalid owner-bound delete record');
+      }
+      final draft = CreatorMediaDraft.decode(item['draft']);
+      if (item['recovery'] == draft.revision || result.containsKey(draft.id)) {
+        throw const FormatException('Invalid delete revision');
+      }
+      result[draft.id] = _PendingMediaDelete(
+        draft,
+        item['recovery'],
+        item['ready'],
+      );
+    }
+    return result;
+  }
+
+  Future<void> _commitPending(
+    String owner,
+    Map<String, _PendingMediaDelete> items,
+  ) async {
+    final key = 'media_delete_v1_${_owner(owner)}';
+    final raw = jsonEncode({
+      'version': 1,
+      'items': [
+        for (final p in items.values)
+          {
+            'owner': _owner(owner),
+            'draft': p.draft.toJson(),
+            'recovery': p.recovery,
+            'ready': p.ready,
+          },
+      ],
+    });
+    await _storage.write(key: key, value: raw);
+    if (await _storage.read(key: key) != raw) {
+      throw StateError('Delete recovery record could not be verified');
+    }
+  }
+
+  static bool _sameDraft(CreatorMediaDraft a, CreatorMediaDraft b) =>
+      jsonEncode(a.toJson()) == jsonEncode(b.toJson());
+
+  Future<void> _notDeleting(String owner, String? id) async {
+    if (id != null && (await _pending(owner)).containsKey(id)) {
+      throw StateError(
+        'This draft has a pending deletion. Retry Delete first.',
+      );
+    }
+  }
+
   Future<void> _commit(String owner, List<CreatorMediaDraft> drafts) async {
     final raw = jsonEncode({
       'version': 1,
@@ -225,11 +326,15 @@ class CreatorMediaDraftStore {
   Future<void> _cleanupOwner(String owner, List<CreatorMediaDraft> live) async {
     final dir = await _directory(owner);
     if (!await dir.exists()) return;
+    final pending = await _pending(owner);
     final revisions = {for (final d in live) d.id: d.revision};
     await for (final item in dir.list(followLinks: false)) {
       final id = item.uri.pathSegments.where((s) => s.isNotEmpty).last;
       if (item is! Directory || !nonceValid(id))
         throw StateError('Unsafe media storage');
+      // Never collect any revision of a pending-delete draft on a later save.
+      // Its record, rather than directory discovery, authorizes explicit retry.
+      if (pending.containsKey(id)) continue;
       final keep = revisions[id];
       if (keep == null) {
         await item.delete(recursive: true);
@@ -324,7 +429,14 @@ class CreatorMediaDraftStore {
         files.isEmpty ||
         files.length > (video || story ? 1 : 4))
       throw ArgumentError('Choose up to four photos or one video');
+    await _notDeleting(owner, id);
     final list = await _read(owner);
+    final pendingCount = (await _pending(owner)).keys
+        .where((id) => !list.any((d) => d.id == id))
+        .length;
+    if (id == null && list.length + pendingCount >= 8) {
+      throw StateError('Retry pending deletions before saving another draft.');
+    }
     final found = list.where((d) => d.id == id).toList();
     if (id != null &&
         (found.length != 1 ||
@@ -400,27 +512,42 @@ class CreatorMediaDraftStore {
     // Never delete revision files if the index commit could not be verified.
     return draft;
   });
-  Future<List<XFile>> open(
+  Future<List<XFile>> open(String owner, CreatorMediaDraft draft) =>
+      _serial(() async {
+        final live = await _read(owner);
+        final pending = (await _pending(owner))[draft.id];
+        final current = live.where((d) => d.id == draft.id).toList();
+        if (current.isNotEmpty && !_sameDraft(current.single, draft) ||
+            current.isEmpty &&
+                (pending == null || !_sameDraft(pending.draft, draft))) {
+          throw StateError('This media draft changed. Reopen the saved copy.');
+        }
+        if (pending != null && !_sameDraft(pending.draft, draft)) {
+          throw StateError('This media draft changed. Reopen the saved copy.');
+        }
+        if (pending?.ready == true) {
+          return _openRevision(owner, draft, pending!.recovery);
+        }
+        return _openRevision(owner, draft, draft.revision);
+      });
+
+  Future<List<XFile>> _openRevision(
     String owner,
     CreatorMediaDraft draft,
-  ) => _serial(() async {
-    final current = (await _read(owner))
-        .where((d) => d.id == draft.id)
-        .toList();
-    if (current.length != 1 ||
-        jsonEncode(current.single.toJson()) != jsonEncode(draft.toJson()))
-      throw StateError('This media draft changed. Reopen the saved copy.');
+    String revision,
+  ) async {
     final key = await (await _key(owner)).extractBytes();
-    final dir = await _directory(owner, id: draft.id, revision: draft.revision);
+    final dir = await _directory(owner, id: draft.id, revision: revision);
     final result = <XFile>[];
     for (var i = 0; i < draft.names.length; i++) {
       final file = File('${dir.path}/$i.bin');
       if (await FileSystemEntity.type(file.path, followLinks: false) !=
               FileSystemEntityType.file ||
-          await file.length() != draft.sizes[i] + 28)
+          await file.length() != draft.sizes[i] + 28) {
         throw StateError(
           'Saved media is missing or changed. Nothing was posted.',
         );
+      }
       final data = await _decrypt(
         await file.readAsBytes(),
         key,
@@ -436,12 +563,14 @@ class CreatorMediaDraftStore {
       );
     }
     return List.unmodifiable(result);
-  });
+  }
+
   Future<CreatorMediaDraft> attempted(
     String owner,
     CreatorMediaDraft draft, {
     required bool value,
   }) => _serial(() async {
+    await _notDeleting(owner, draft.id);
     final list = await _read(owner);
     final current = list.where((d) => d.id == draft.id).toList();
     if (current.length != 1 ||
@@ -466,17 +595,86 @@ class CreatorMediaDraftStore {
     ]);
     return next;
   });
-  Future<void> remove(String owner, CreatorMediaDraft draft) =>
-      _serial(() async {
-        final list = await _read(owner);
-        final current = list.where((d) => d.id == draft.id).toList();
-        if (current.isEmpty) return;
-        if (jsonEncode(current.single.toJson()) != jsonEncode(draft.toJson()))
-          throw StateError('This media draft changed. Reopen before deleting.');
+  Future<void> remove(String owner, CreatorMediaDraft draft) => _serial(
+    () async {
+      final list = await _read(owner);
+      final records = await _pending(owner);
+      var pending = records[draft.id];
+      final current = list.where((d) => d.id == draft.id).toList();
+      if (current.isEmpty && pending == null) return;
+      if (current.isNotEmpty && !_sameDraft(current.single, draft) ||
+          pending != null && !_sameDraft(pending.draft, draft)) {
+        throw StateError('This media draft changed. Reopen before deleting.');
+      }
+      if (pending == null) {
+        // Record the exact owner/revision before creating recovery files. No
+        // original bytes are removed until the copy is complete and verified.
+        pending = _PendingMediaDelete(draft, _nonce(), false);
+        records[draft.id] = pending;
+        await _commitPending(owner, records);
+      }
+      final original = await _directory(
+        owner,
+        id: draft.id,
+        revision: draft.revision,
+      );
+      final recovery = await _directory(
+        owner,
+        id: draft.id,
+        revision: pending.recovery,
+      );
+      if (!pending.ready) {
+        await _openRevision(owner, draft, draft.revision);
+        // Reserve enough headroom for the encrypted copy; never evict media.
+        final size = draft.sizes.fold<int>(0, (a, b) => a + b + 28);
+        if (await _usage() + size > deviceLimit) {
+          throw StateError(
+            'Not enough local space to prepare recoverable deletion.',
+          );
+        }
+        await recovery.create(recursive: true);
+        for (var i = 0; i < draft.names.length; i++) {
+          final target = File('${recovery.path}/$i.bin');
+          final type = await FileSystemEntity.type(
+            target.path,
+            followLinks: false,
+          );
+          if (type != FileSystemEntityType.notFound &&
+              type != FileSystemEntityType.file) {
+            throw StateError('Unsafe delete recovery storage');
+          }
+          await target.writeAsBytes(
+            await File('${original.path}/$i.bin').readAsBytes(),
+            flush: true,
+          );
+        }
+        await _openRevision(owner, draft, pending.recovery);
+        pending = _PendingMediaDelete(draft, pending.recovery, true);
+        records[draft.id] = pending;
+        await _commitPending(owner, records);
+      }
+      // Before logical commit, the verified recovery copy remains readable even
+      // if the original revision is partially removed. No rollback is claimed.
+      if (current.isNotEmpty) {
+        await _openRevision(owner, draft, pending.recovery);
+        if (await original.exists()) await original.delete(recursive: true);
         await _commit(owner, list.where((d) => d.id != draft.id).toList());
-        final dir = await _directory(owner, id: draft.id);
-        if (await dir.exists()) await dir.delete(recursive: true);
-      });
+      }
+      // Logical deletion committed. Keep a visible owner-bound cleanup receipt
+      // until the final encrypted copy and any old revisions are removed.
+      final dir = await _directory(owner, id: draft.id);
+      if (await dir.exists()) await dir.delete(recursive: true);
+      records.remove(draft.id);
+      await _commitPending(owner, records);
+    },
+  );
+}
+
+class _PendingMediaDelete {
+  const _PendingMediaDelete(this.draft, this.recovery, this.ready);
+  final CreatorMediaDraft draft;
+  final String recovery;
+  final bool ready;
 }
 
 class ListEqualityBytes {

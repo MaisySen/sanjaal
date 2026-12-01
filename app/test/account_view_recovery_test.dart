@@ -29,6 +29,7 @@ Future<void> flush(WidgetTester t) async {
 
 void main() {
   setUpAll(() async {
+    Directory('/downloads/sanjaal-discovery-review').createSync(recursive: true);
     for (final f in [
       (
         'Roboto',

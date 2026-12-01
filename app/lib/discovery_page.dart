@@ -85,7 +85,7 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
   }
 
   void _nearEnd() {
-    if (scroll.hasClients && scroll.position.extentAfter < 400) {
+    if (widget.pager.error == null && scroll.hasClients && scroll.position.extentAfter < 400) {
       widget.pager.load();
     }
   }

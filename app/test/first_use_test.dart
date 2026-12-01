@@ -153,7 +153,7 @@ void main() {
     }));
   });
 
-  testWidgets('publishing revision refreshes own profile posts and counts', (tester) async {
+  testWidgets('publishing revision retains own profile posts and refreshes counts', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final session = Session();
     var posts = 0;
@@ -169,7 +169,7 @@ void main() {
       expect(posts, 1);
       expect(profiles, 1);
       await show(1);
-      expect(posts, 2);
+      expect(posts, 1, reason: 'confirmed uploads merge into retained posts without a repeat list fetch');
       expect(profiles, 2);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());

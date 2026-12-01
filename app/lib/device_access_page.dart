@@ -44,9 +44,9 @@ class DeviceAccessGateway {
   const DeviceAccessGateway();
   static const channel = MethodChannel('au.fintex.sanjaal/device-access');
   Future<DeviceAccessSnapshot> read() async =>
-      DeviceAccessSnapshot(await channel.invokeMethod('status'));
+      DeviceAccessSnapshot(await channel.invokeMethod('status').timeout(const Duration(seconds: 10)));
   Future<bool> openSettings() async =>
-      await channel.invokeMethod<bool>('settings') == true;
+      await channel.invokeMethod<bool>('settings').timeout(const Duration(seconds: 10)) == true;
 }
 
 class DeviceAccessPage extends StatefulWidget {

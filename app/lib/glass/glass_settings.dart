@@ -51,8 +51,9 @@ class GlassSettings extends ChangeNotifier {
     final previous = _writes;
     Future<void> write() async {
       if (previous != null) await previous;
+      SharedPreferences? p;
       try {
-        final p = await SharedPreferences.getInstance();
+        p = await SharedPreferences.getInstance();
         final tintSaved = await p.setDouble(
           'glass_transparency',
           nextTransparency,
@@ -62,7 +63,10 @@ class GlassSettings extends ChangeNotifier {
           throw StateError('Glass preferences were not saved');
         }
       } catch (_) {
+        // Respect actual partial writes, never cached values from failed writes.
+        // This stays inside the serialized write, before the next snapshot.
         if (revision == _saveRevision) saveFailed = true;
+        await p?.reload();
         rethrow;
       } finally {
         _pendingWrites--;

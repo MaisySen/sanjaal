@@ -61,6 +61,18 @@ void main(){
     for(final p in [('Roboto','${Platform.environment['FLUTTER_ROOT']??''}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf'),('MaterialIcons','${Platform.environment['FLUTTER_ROOT']??''}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf'),('NotoDev','assets/fonts/NotoSansDevanagari.ttf')]){final f=File(p.$2);if(f.existsSync()){final l=FontLoader(p.$1)..addFont(Future.value(ByteData.sublistView(f.readAsBytesSync())));await l.load();}}
   });
 
+ for(final bad in [<String,dynamic>{'balance':12.5},<String,dynamic>{'balance':-1},<String,dynamic>{'entries':[true]},<String,dynamic>{'entries':[{'kind':'transfer_in','amount':'broken','created_at':'2026-11-17T00:00:00Z'}]},<String,dynamic>{'cashout':{'available':true,'min':'broken'}}]) {
+ testWidgets('malformed wallet refresh is atomic and keeps last balance $bad',(t) async {
+  var reads=0;
+  await fixture(t,(s)=>WalletPage(session:s,transferStore:const FixtureTransferStore()),() async {
+   expect(find.text('1200'),findsOneWidget);
+   await t.widget<RefreshIndicator>(find.byType(RefreshIndicator)).onRefresh();await flush(t);
+   expect(t.takeException(),isNull);expect(find.text('1200'),findsOneWidget);
+   expect(find.text('Showing the last loaded balance. Refresh before making changes.'),findsOneWidget);
+   expect(t.widget<OutlinedButton>(find.widgetWithText(OutlinedButton,'Send')).onPressed,isNull);
+  },respond:(r)async=>r.url.path.endsWith('/withdrawals')?json({'data':[]}):json(++reads==1?wallet():{...wallet(balance:99),...bad}));
+ });
+ }
  testWidgets('malformed first load has retry and never invents zero balance',(t)async{
   var reads=0;await fixture(t,(s)=>WalletPage(session:s, transferStore: const FixtureTransferStore()),()async{expect(find.text('Wallet could not be loaded.'),findsOneWidget);expect(find.text('0'),findsNothing);await t.tap(find.text('Try again'));await flush(t);expect(find.text('1200'),findsOneWidget);expect(t.takeException(),isNull);},respond:(r)async=>r.url.path.endsWith('/withdrawals')?json({'data':[]}):++reads==1?http.Response('malformed',200):json(wallet()));
  });

@@ -1,3 +1,5 @@
+import 'full_caption.dart';
+import 'dart:async';
 import 'upload_center.dart';
 import 'ph.dart';
 import 'media_visibility.dart';
@@ -87,6 +89,7 @@ class _ReelsPageState extends State<ReelsPage> with SessionBoundState<ReelsPage>
   String? cursor;
   bool loading = false;
   bool _refreshQueued = false;
+  bool _retryRefresh = true;
   bool done = false;
   String? error;
   bool muted = false;
@@ -110,9 +113,13 @@ class _ReelsPageState extends State<ReelsPage> with SessionBoundState<ReelsPage>
     WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted && sessionActive && pager.hasClients) pager.jumpToPage(index); });
   }
 
+  Set<Object?> _revisionReelIds = {};
+  Set<Object?> get _confirmedReelIds => uploads.confirmedPosts
+      .where((p) => p['kind'] == 'reel').map((p) => p['public_id']).toSet();
   @override
   void initState() {
     super.initState();
+    _revisionReelIds = _confirmedReelIds;
     uploads.addListener(_published);
     _load(refresh: true);
   }
@@ -120,7 +127,15 @@ class _ReelsPageState extends State<ReelsPage> with SessionBoundState<ReelsPage>
   @override
   void didUpdateWidget(ReelsPage old) {
     super.didUpdateWidget(old);
-    if (sessionActive && old.contentRevision != widget.contentRevision) _load(refresh: true);
+    if (sessionActive && old.contentRevision != widget.contentRevision) {
+      final confirmed = _confirmedReelIds;
+      final insertedLocally = confirmed.difference(_revisionReelIds).isNotEmpty;
+      _revisionReelIds = confirmed;
+      // The upload listener already inserted this receipt and retained the
+      // viewed reel. Do not immediately undo that with a network reset to zero.
+      // Revisions without a new local receipt still need their normal refresh.
+      if (!insertedLocally) _load(refresh: true);
+    }
   }
 
   @override
@@ -135,13 +150,20 @@ class _ReelsPageState extends State<ReelsPage> with SessionBoundState<ReelsPage>
     if(!mounted || !sessionActive)return;
     if (loading) { if (refresh) _refreshQueued = true; return; }
     if (done && !refresh) return;
+    _retryRefresh = refresh;
     setState(() {
       loading = true;
       error = null;
     });
     try {
       final j = await widget.session.call('GET', '/posts', query: {'kind': 'reel', if (!refresh && cursor != null) 'cursor': cursor!}) as Map<String, dynamic>;
-      final items = (j['data'] as List).cast<Map<String, dynamic>>();
+      // Parse before retiring loaded reels or disposing their warm players.
+      final items = (j['data'] as List).cast<Map<String, dynamic>>().toList();
+      final nextCursor = j['next_cursor'] as String?;
+      if (items.any((reel) => reel['author'] is! Map || reel['media'] is! List ||
+          (reel['media'] as List).any((media) => media is! Map<String, dynamic> || media['url'] is! String))) {
+        throw const FormatException('Invalid reel item structure');
+      }
       if (!mounted || !sessionActive) return;
       setState(() {
         if (refresh) { reels.clear(); reels.addAll(uploads.confirmedPosts.where((p) => p['kind'] == 'reel')); index = 0; }
@@ -149,7 +171,7 @@ class _ReelsPageState extends State<ReelsPage> with SessionBoundState<ReelsPage>
         reels.addAll(items.where((p) => ids.add(p['public_id'])));
         if (refresh) players.discardFailed();
         players.warm(reels, index);
-        cursor = j['next_cursor'] as String?;
+        cursor = nextCursor;
         done = cursor == null;
       });
       if (refresh) WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted && sessionActive && pager.hasClients) pager.jumpToPage(0); });
@@ -194,7 +216,7 @@ class _ReelsPageState extends State<ReelsPage> with SessionBoundState<ReelsPage>
           itemCount: reels.length,
           onPageChanged: (i) {
             setState(() { index = i; players.warm(reels, index); });
-            if (i >= reels.length - 2) _load();
+            if (error == null && i >= reels.length - 2) _load();
           },
           itemBuilder: (context, i) => ReelItem(
             key: ValueKey(reels[i]['public_id']),
@@ -217,6 +239,17 @@ class _ReelsPageState extends State<ReelsPage> with SessionBoundState<ReelsPage>
             begin: Alignment.topCenter, end: Alignment.bottomCenter,
             colors: [Color(0xB3000000), Color(0x00000000)],
           ))))),
+        if (error != null) Positioned(
+          top: MediaQuery.paddingOf(context).top + 64,
+          left: 12, right: 12,
+          child: Material(color: Colors.black87, borderRadius: BorderRadius.circular(8),
+            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(children: [
+                Expanded(child: Semantics(liveRegion: true, child: Text(t_(_retryRefresh ? 'Could not refresh.' : 'Could not load more.'), style: const TextStyle(color: Colors.white)))),
+                TextButton(onPressed: loading ? null : () => _load(refresh: _retryRefresh), child: Text(t_('Try again'), style: const TextStyle(color: Colors.white))),
+              ])),
+          ),
+        ),
         SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(12),
@@ -252,6 +285,7 @@ class _ReelItemState extends State<ReelItem> with SessionBoundState<ReelItem>, M
   @override Session get viewSession=>widget.session;
   @override void sessionRetired(){
     ++_playerEpoch;
+    _initializationDeadline?.cancel();
     c?.removeListener(_playerChanged);
     if(widget.playback==null){c?.dispose();}else if(!widget.playback!.disposed){c?.pause();}
     c=null;ready=false;
@@ -259,10 +293,14 @@ class _ReelItemState extends State<ReelItem> with SessionBoundState<ReelItem>, M
   VideoPlayerController? c;
   bool ready = false;
   bool failed = false;
+  bool _lastPlaying = false;
+  bool _manualPause = false;
+  int _volumeRequest=0;
   late int comments = (widget.reel['comments_count'] as num?)?.toInt() ?? 0;
   late bool following = (widget.reel['author'] as Map)['following'] == true;
   bool followBusy = false;
   int _playerEpoch = 0;
+  Timer? _initializationDeadline;
 
   Map<String, dynamic> get author => (widget.reel['author'] as Map).cast<String, dynamic>();
   String get id => widget.reel['public_id'] as String;
@@ -274,8 +312,16 @@ class _ReelItemState extends State<ReelItem> with SessionBoundState<ReelItem>, M
   }
 
   void _playerChanged() {
-    if (!mounted || !sessionActive || c?.value.hasError != true || failed) return;
-    setState(() { failed = true; ready = false; });
+    if (!mounted || !sessionActive || c == null || failed) return;
+    final value=c!.value;
+    if(value.hasError){
+      _initializationDeadline?.cancel();
+      setState(() { failed = true; ready = false; });
+    } else if(value.isPlaying!=_lastPlaying){
+      // Playback controls are outside VideoPlayer's own listening subtree.
+      // Rebuild on play/pause transitions, not every position update.
+      setState(()=>_lastPlaying=value.isPlaying);
+    }
   }
 
   void _retry() {
@@ -290,8 +336,10 @@ class _ReelItemState extends State<ReelItem> with SessionBoundState<ReelItem>, M
 
   void _attach() {
     if(!sessionActive)return;
+    _initializationDeadline?.cancel();
     final epoch = ++_playerEpoch;
-    ready = false; failed = false;
+    ready = false; failed = false; _lastPlaying = false;
+    if (widget.playback?.failed == true) { failed = true; return; }
     final media = (widget.reel['media'] as List).cast<Map<String, dynamic>>();
     final v = media.where((m) => m['type'] != 'image').toList();
     if (v.isEmpty) {
@@ -301,23 +349,61 @@ class _ReelItemState extends State<ReelItem> with SessionBoundState<ReelItem>, M
     final ctl = widget.playback?.controller ?? VideoPlayerController.networkUrl(Uri.parse(v.first['url'] as String));
     c = ctl;
     ctl.addListener(_playerChanged);
+    // A held native/network initialization must leave a usable retry path.
+    // Retire this attachment so a late completion cannot start hidden audio.
+    _initializationDeadline = Timer(const Duration(seconds: 20), () {
+      if (!mounted || !sessionActive || epoch != _playerEpoch || ready) return;
+      ++_playerEpoch;
+      widget.playback?.failed = true;
+      setState(() { failed = true; ready = false; });
+    });
     if (widget.playback == null) ctl.setLooping(true);
-    (widget.playback?.initialized ?? ctl.initialize()).then((_) {
+    (widget.playback?.initialized ?? ctl.initialize()).then((_) async {
       if (!mounted || !sessionActive || epoch != _playerEpoch || widget.playback?.disposed == true) return;
       if (ctl.value.hasError) { _playerChanged(); return; }
-      ctl.setVolume(widget.muted ? 0 : 1);
+      // A muted reel must not play at the native default volume while its
+      // initial volume command is still pending or has failed.
+      while (true) {
+        final muted=widget.muted;
+        await ctl.setVolume(muted ? 0 : 1);
+        if (!mounted || !sessionActive || epoch != _playerEpoch || widget.playback?.disposed == true) return;
+        if(muted==widget.muted)break;
+      }
+      _initializationDeadline?.cancel();
       setState(() => ready = true);
-      if (widget.playing && mediaVisible) ctl.play();
+      if (widget.playing && mediaVisible && !_manualPause) ctl.play();
     }).catchError((_) {
-      if (mounted && sessionActive && epoch == _playerEpoch) setState(() => failed = true);
+      if (mounted && sessionActive && epoch == _playerEpoch) {
+        _initializationDeadline?.cancel();
+        widget.playback?.failed = true;
+        setState(() => failed = true);
+      }
     });
+  }
+
+  Future<void> _changeVolume(VideoPlayerController ctl) async {
+    final epoch=_playerEpoch,request=++_volumeRequest;
+    try {
+      await ctl.setVolume(widget.muted ? 0 : 1).timeout(const Duration(seconds:5));
+    } catch (_) {
+      if(!mounted || !sessionActive || epoch!=_playerEpoch || request!=_volumeRequest || !identical(c,ctl))return;
+      widget.playback?.failed=true;
+      _initializationDeadline?.cancel();
+      setState((){failed=true;ready=false;});
+      // Do not leave audible playback behind an unconfirmed mute control.
+      try{await ctl.pause();}catch(_){}
+    }
   }
 
   @override
   void didUpdateWidget(ReelItem old) {
     super.didUpdateWidget(old);
     if(!sessionActive)return;
-    if(old.reel['public_id']!=id){comments=(widget.reel['comments_count'] as num?)?.toInt()??0;following=author['following']==true;followBusy=false;}
+    if (!identical(old.reel, widget.reel)) {
+      comments = (widget.reel['comments_count'] as num?)?.toInt() ?? 0;
+      if (!followBusy) following = author['following'] == true;
+      if (old.reel['public_id'] != id) { _manualPause=false; following = author['following'] == true; followBusy = false; }
+    }
     if (!identical(old.playback, widget.playback)) {
       c?.removeListener(_playerChanged);
       if (old.playback == null) { c?.dispose(); } else if (!old.playback!.disposed) { c?.pause(); }
@@ -325,9 +411,9 @@ class _ReelItemState extends State<ReelItem> with SessionBoundState<ReelItem>, M
     }
     final ctl = c;
     if (ctl == null || !ready || widget.playback?.disposed == true) return;
-    if (widget.muted != old.muted) ctl.setVolume(widget.muted ? 0 : 1);
+    if (widget.muted != old.muted) unawaited(_changeVolume(ctl));
     if (widget.playing != old.playing) {
-      widget.playing && mediaVisible ? ctl.play() : ctl.pause();
+      widget.playing && mediaVisible && !_manualPause ? ctl.play() : ctl.pause();
     }
   }
 
@@ -335,31 +421,42 @@ class _ReelItemState extends State<ReelItem> with SessionBoundState<ReelItem>, M
   void mediaVisibilityChanged(bool visible) {
     final ctl = c;
     if (!sessionActive || ctl == null || !ready || widget.playback?.disposed==true) return;
-    visible && widget.playing ? ctl.play() : ctl.pause();
+    visible && widget.playing && !_manualPause ? ctl.play() : ctl.pause();
   }
 
   @override
   void dispose() {
     _playerEpoch++;
+    _initializationDeadline?.cancel();
     c?.removeListener(_playerChanged);
     if (widget.playback == null) { c?.dispose(); } else if (!widget.playback!.disposed) { c?.pause(); }
     super.dispose();
   }
 
+  bool _openingComments = false;
+  int _commentRead = 0;
   void _comments() async {
-    if(!mounted || !sessionActive)return;
+    if (!mounted || !sessionActive || _openingComments || ModalRoute.of(context)?.isCurrent != true) return;
+    _openingComments = true;
+    final commentRead = ++_commentRead;
     final target=id;
-    final added = await showModalBottomSheet<int>(
+    int? resultDelta;
+    try {
+    resultDelta = await showModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
       isDismissible: false,
       enableDrag: false,
       builder: (_) => CommentsSheet(session: widget.session, postId: id, postAuthorId: author['public_id'].toString()),
     );
+    } finally { _openingComments = false; }
+    final added = resultDelta;
     if (!mounted || !sessionActive || id!=target) return;
     if (added != null && added != 0) setState(() => comments = (comments + added).clamp(0, 1 << 31));
     try {
+      final sourceReel = widget.reel;
       final result = await widget.session.call('GET', '/posts/$id') as Map;
+      if (!mounted || !sessionActive || !identical(sourceReel, widget.reel) || commentRead != _commentRead) return;
       final count = (result['post'] as Map)['comments_count'] as int;
       if (mounted && sessionActive && id==target) setState(() => comments = count);
     } catch (_) { /* Keep the last known count until the next feed refresh. */ }
@@ -368,6 +465,7 @@ class _ReelItemState extends State<ReelItem> with SessionBoundState<ReelItem>, M
   Future<void> _follow() async {
     if (!mounted || !sessionActive || followBusy) return;
     final target=id;
+    final sourceReel = widget.reel;
     final was = following;
     setState(() {
       followBusy = true;
@@ -377,7 +475,7 @@ class _ReelItemState extends State<ReelItem> with SessionBoundState<ReelItem>, M
       await widget.session.call(was ? 'DELETE' : 'POST', '/users/${author['username']}/follow');
     } catch (e) {
       if (mounted && sessionActive && id==target) {
-        setState(() => following = was);
+        setState(() => following = identical(sourceReel, widget.reel) ? was : author['following'] == true);
         showError(context, e);
       }
     } finally {
@@ -417,7 +515,7 @@ class _ReelItemState extends State<ReelItem> with SessionBoundState<ReelItem>, M
         const Center(child: CircularProgressIndicator())
       else
         GestureDetector(
-          onTap: () { if (sessionActive && mediaVisible && widget.playing) ctl.value.isPlaying ? ctl.pause() : ctl.play(); },
+          onTap: () { if (sessionActive && mediaVisible && widget.playing) { _manualPause=ctl.value.isPlaying; _manualPause ? ctl.pause() : ctl.play(); } },
           child: ColoredBox(
             color: Colors.black,
             child: ClipRect(child: SizedBox.expand(child: FittedBox(
@@ -451,7 +549,7 @@ class _ReelItemState extends State<ReelItem> with SessionBoundState<ReelItem>, M
           ),
           if (!_mine && MediaQuery.textScalerOf(context).scale(14) > 20)
             Padding(padding: const EdgeInsets.only(top: 4), child: _followControl()),
-          if (body.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(body, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white))),
+          if (body.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: FullCaption(session: widget.session, text: body, author: author['username'].toString(), style: const TextStyle(color: Colors.white))),
         ]),
       ),
       Positioned(

@@ -23,7 +23,8 @@ class Recorder extends RecordPlatform {
  @override Future<void> dispose(String id)async{calls.add('dispose');}
  @override dynamic noSuchMethod(Invocation i)=>super.noSuchMethod(i);
 }
-class Output {int canceled=0;final errors=<String>[];final sent=<List<int>>[];final delivered=Completer<void>();Widget bar()=>VoiceRecorderBar(onCancel:()=>canceled++,onError:errors.add,onDone:(bytes){sent.add(bytes);if(!delivered.isCompleted)delivered.complete();});}
+Duration fixtureClock()=>Duration(microseconds:TestWidgetsFlutterBinding.instance.clock.now().microsecondsSinceEpoch);
+class Output {int canceled=0;final errors=<String>[];final sent=<List<int>>[];final delivered=Completer<void>();Widget bar()=>VoiceRecorderBar(recordingClock:fixtureClock,onCancel:()=>canceled++,onError:errors.add,onDone:(bytes){sent.add(bytes);if(!delivered.isCompleted)delivered.complete();});}
 Future<void> flush(WidgetTester t)async{for(var i=0;i<5;i++){await t.pump();await t.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:10)));}await t.pump();await t.pump(const Duration(milliseconds:400));}
 Widget app(Widget child,{GlobalKey<NavigatorState>? nav})=>MaterialApp(navigatorKey:nav,navigatorObservers:[mediaRoutes],home:Scaffold(body:child));
 Future<void> waitFor(WidgetTester t,bool Function() done)async{for(var i=0;i<500&&!done();i++){await t.pump();await t.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:10)));}expect(done(),isTrue,reason:'real file I/O and fake-zone continuations must both settle');await t.pump();}
@@ -62,7 +63,7 @@ void main(){
   final o=Output();rec.stopping=Completer<void>();await t.pumpWidget(app(o.bar()));await flush(t);await t.pump(const Duration(seconds:1));await t.tap(find.byTooltip('Send voice message'));await flush(t);await t.tap(find.byTooltip('Discard'));await t.tap(find.byTooltip('Send voice message'));await flush(t);expect(rec.calls.where((c)=>c=='stop').length,1);rec.stopping!.complete();await waitFor(t,()=>o.delivered.isCompleted);await flush(t);expect(o.sent,[[1,2,3,4]]);expect(o.canceled,0);expect(File(rec.path!).existsSync(),isFalse);await close(t);
  });
  testWidgets('delivery callback observes completed private-file cleanup',(t)async{
-  final delivered=Completer<void>();var count=0;await t.pumpWidget(app(VoiceRecorderBar(onCancel:(){},onError:(_){},onDone:(bytes){expect(directory.listSync(),isEmpty);expect(bytes,[1,2,3,4]);count++;delivered.complete();})));await flush(t);await t.pump(const Duration(seconds:1));await t.tap(find.byTooltip('Send voice message'));await waitFor(t,()=>delivered.isCompleted);expect(count,1);await close(t);
+  final delivered=Completer<void>();var count=0;await t.pumpWidget(app(VoiceRecorderBar(recordingClock:fixtureClock,onCancel:(){},onError:(_){},onDone:(bytes){expect(directory.listSync(),isEmpty);expect(bytes,[1,2,3,4]);count++;delivered.complete();})));await flush(t);await t.pump(const Duration(seconds:1));await t.tap(find.byTooltip('Send voice message'));await waitFor(t,()=>delivered.isCompleted);expect(count,1);await close(t);
  });
  for(final stage in ['permission','start','stop','short']){
  testWidgets('$stage failure cancels without upload and cleans private files',(t)async{
@@ -74,6 +75,30 @@ void main(){
  testWidgets('a recorder first built in an inactive app never asks for permission',(t)async{
   t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);final o=Output();await t.pumpWidget(app(o.bar()));await flush(t);expect(rec.calls,isNot(contains('permission')));expect(rec.calls,isNot(contains('start')));expect(o.canceled,1);await close(t);t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
  });
+ for(final seconds in [1,120]) {
+ testWidgets('recording uses actual active time after delayed timer delivery $seconds',(t)async{
+  var now=Duration.zero;final o=Output();
+  await t.pumpWidget(app(VoiceRecorderBar(recordingClock:()=>now,onCancel:()=>o.canceled++,onError:o.errors.add,onDone:(bytes){o.sent.add(bytes);if(!o.delivered.isCompleted)o.delivered.complete();})));
+  await flush(t);now=Duration(seconds:seconds);
+  if(seconds==120){await t.pump(const Duration(milliseconds:250));}
+  else{await t.tap(find.byTooltip('Send voice message'));}
+  await waitFor(t,()=>o.delivered.isCompleted);
+  expect(o.sent,[[1,2,3,4]]);expect(o.errors,isEmpty);expect(rec.calls.where((c)=>c=='stop').length,1);
+  expect(directory.listSync(),isEmpty);await close(t);
+ });
+ }
+ for(final brightness in [Brightness.light,Brightness.dark]) {
+ testWidgets('delayed timer shows real duration without counting callbacks ${brightness.name}',(t)async{
+  t.view.physicalSize=const Size(320,640);t.view.devicePixelRatio=1;addTearDown(t.view.reset);
+  var now=Duration.zero;final o=Output();
+  await t.pumpWidget(RepaintBoundary(key:const ValueKey('clock-proof'),child:MaterialApp(debugShowCheckedModeBanner:false,theme:buildTheme(brightness,fontFamily:'Roboto'),builder:(c,w)=>MediaQuery(data:MediaQuery.of(c).copyWith(textScaler:const TextScaler.linear(1.8)),child:w!),home:Scaffold(body:Center(child:VoiceRecorderBar(recordingClock:()=>now,onCancel:()=>o.canceled++,onError:o.errors.add,onDone:(bytes){o.sent.add(bytes);o.delivered.complete();}))))));
+  await flush(t);now=const Duration(seconds:65);await t.pump(const Duration(milliseconds:250));
+  expect(find.text('1:05'),findsOneWidget);expect(o.sent,isEmpty);
+  now=const Duration(seconds:63);await t.pump(const Duration(milliseconds:250));expect(find.text('1:05'),findsOneWidget);
+  await t.runAsync(()async{final image=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('clock-proof'))).toImage(pixelRatio:2);final bytes=await image.toByteData(format:ui.ImageByteFormat.png);File('test/renders/voice_clock_${brightness.name}.png').writeAsBytesSync(bytes!.buffer.asUint8List());image.dispose();});
+  await t.tap(find.byTooltip('Send voice message'));await waitFor(t,()=>o.delivered.isCompleted);expect(o.sent.length,1);expect(o.errors,isEmpty);expect(directory.listSync(),isEmpty);await close(t);
+ });
+ }
  testWidgets('duration limit stops and delivers one copy with no remaining temp file',(t)async{
   final o=Output();await t.pumpWidget(app(o.bar()));await flush(t);await t.pump(const Duration(seconds:120));await waitFor(t,()=>o.delivered.isCompleted);await flush(t);expect(rec.calls.where((c)=>c=='stop').length,1);expect(o.sent.length,1);expect(directory.listSync(),isEmpty);await close(t);
  });

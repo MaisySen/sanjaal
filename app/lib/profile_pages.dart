@@ -168,6 +168,7 @@ class _UserProfilePageState extends State<UserProfilePage> with SessionBoundStat
 
   Future<void> _follow() async {
     if (!mounted || !sessionActive || !_profileVerified || busy || loading || u == null) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
     final me = u!;
     final was = me['following'] == true;
     setState(() => busy = true);
@@ -336,22 +337,26 @@ class _MePageState extends State<MePage> with SessionBoundState<MePage> {
     loading = false;
     read++;
   }
+  // Only the username keys the profile read and the post grid query. Name, bio
+  // and avatar are shown from session.user and never come from the grid items.
+  Object? get _profileIdentity => widget.session.user?['username'];
   bool _opening = false;
   Future<void> _open(Widget page, {bool refreshProfile = false}) async {
-    if (!mounted || !sessionActive || _opening) return;
+    if (!mounted || !sessionActive || _opening || ModalRoute.of(context)?.isCurrent != true) return;
+    final before = _profileIdentity;
     _opening = true;
     try {
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
     } finally {
       _opening = false;
     }
-    if (mounted && sessionActive && refreshProfile) {
+    if (mounted && sessionActive && refreshProfile && before != _profileIdentity) {
       setState(() => _refresh++);
       await _load();
     }
   }
   Future<void> _compose() async {
-    if (!mounted || !sessionActive || _opening || widget.onCompose == null) return;
+    if (!mounted || !sessionActive || _opening || widget.onCompose == null || ModalRoute.of(context)?.isCurrent != true) return;
     _opening = true;
     try { await widget.onCompose!(); } finally { _opening = false; }
   }
@@ -382,7 +387,8 @@ class _MePageState extends State<MePage> with SessionBoundState<MePage> {
   void didUpdateWidget(covariant MePage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.contentRevision != widget.contentRevision) {
-      _refresh++;
+      // Confirmed uploads are merged by each retained FeedList. Re-keying the
+      // whole profile here loses its selected section/position and refetches it.
       _load();
     }
   }

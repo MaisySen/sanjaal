@@ -22,11 +22,13 @@ class _NotificationsPageState extends State<NotificationsPage> with SessionBound
     items = null;
     error = null;
     loading = false;
+    _refreshQueued = false;
   }
   List<Map<String, dynamic>>? items;
   String? error;
   bool loading = false;
   bool _opening = false;
+  bool _refreshQueued = false;
 
   Future<void> _open(Map<String, dynamic> item) async {
     if (!mounted || !sessionActive || _opening ||
@@ -51,7 +53,8 @@ class _NotificationsPageState extends State<NotificationsPage> with SessionBound
   }
 
   Future<void> _load() async {
-    if (loading || !sessionActive) return;
+    if (!mounted || !sessionActive) return;
+    if (loading) { _refreshQueued = true; return; }
     setState(() { loading = true; error = null; });
     try {
       final j = await widget.session.call('GET', '/notifications') as Map<String, dynamic>;
@@ -61,18 +64,28 @@ class _NotificationsPageState extends State<NotificationsPage> with SessionBound
     } catch (e) {
       if (mounted && sessionActive) setState(() => error = e is ApiError ? t_(e.message) : t_('Notifications could not be loaded.'));
     } finally {
-      if (mounted && sessionActive) setState(() => loading = false);
+      if (mounted && sessionActive) {
+        setState(() => loading = false);
+        if (_refreshQueued) {
+          _refreshQueued = false;
+          await _load();
+        }
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     if (!sessionActive) return retiredSessionView();
+    Widget refreshError() => Material(color: Theme.of(context).colorScheme.surfaceContainerHigh, child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal:16,vertical:8),
+      child: Row(children:[Expanded(child:Text(t_('Could not refresh.'),style:TextStyle(color:Theme.of(context).colorScheme.onSurface))),TextButton(onPressed:loading?null:_load,child:Text(t_('Try again'),style:TextStyle(color:Theme.of(context).colorScheme.onSurface)))]),
+    ));
     Widget body;
     if (items == null && error == null) {
       body = const Center(child: CircularProgressIndicator());
     } else if (items == null) {
-      body = EmptyState(icon: widget.session.offline ? Ph.cloud_off : Ph.error_outline, title: error!, action: OutlinedButton(onPressed: _load, child: Text(t_('Try again'))));
+      body = SafeArea(top:false,child:LayoutBuilder(builder:(_,bounds)=>SingleChildScrollView(child:ConstrainedBox(constraints:BoxConstraints(minHeight:bounds.maxHeight),child:EmptyState(icon: widget.session.offline ? Ph.cloud_off : Ph.error_outline, title: error!, action: OutlinedButton(onPressed: _load, child: Text(t_('Try again'))))))));
     } else {
       body = RefreshIndicator(
         onRefresh: _load,
@@ -81,10 +94,11 @@ class _NotificationsPageState extends State<NotificationsPage> with SessionBound
           slivers: [SliverFillRemaining(hasScrollBody: false, child: EmptyState(icon: Ph.notifications_none, title: t_('Nothing yet'), hint: t_('Likes, comments and new followers show up here.')))],
         ) : ListView.separated(
           physics: const AlwaysScrollableScrollPhysics(),
-          itemCount: items!.length,
+          itemCount: items!.length + (error == null ? 0 : 1),
           separatorBuilder: (_, _) => const Divider(height: 1),
           itemBuilder: (context, i) {
-            final n = items![i];
+            if(error != null && i == 0) return refreshError();
+            final n = items![i - (error == null ? 0 : 1)];
             final type = n['type'];
             final who = '@${n['actor']}';
             final (icon, color, text) = switch (type) {
@@ -102,17 +116,8 @@ class _NotificationsPageState extends State<NotificationsPage> with SessionBound
         ),
       );
     }
-    if (items != null && error != null) {
-      body = Column(children: [
-        Material(color: Theme.of(context).colorScheme.surfaceContainerHigh, child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(children: [
-            Expanded(child: Text(t_('Could not refresh.'), style: TextStyle(color: Theme.of(context).colorScheme.onSurface))),
-            TextButton(onPressed: loading ? null : _load, child: Text(t_('Try again'), style: TextStyle(color: Theme.of(context).colorScheme.onSurface))),
-          ]),
-        )),
-        Expanded(child: body),
-      ]);
+    if (items != null && items!.isEmpty && error != null) {
+      body = RefreshIndicator(onRefresh:_load,child:ListView(physics:const AlwaysScrollableScrollPhysics(),children:[refreshError(),EmptyState(icon:Ph.notifications_none,title:t_('Nothing yet'),hint:t_('Likes, comments and new followers show up here.'))]));
     }
     return Scaffold(appBar: ReviewedAppBar(toolbarHeight: MediaQuery.textScalerOf(context).scale(40).clamp(56,96), title: Text(t_('Notifications'),maxLines:2,style:const TextStyle(fontSize:18)), actions:[IconButton(tooltip:t_('Refresh'),onPressed:loading?null:_load,icon:const PhIcon('arrow-clockwise'))]), body: body);
   }

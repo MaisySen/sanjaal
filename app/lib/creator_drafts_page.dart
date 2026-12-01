@@ -25,6 +25,7 @@ class _CreatorDraftsPageState extends State<CreatorDraftsPage> with SessionBound
   List<CreatorMediaDraft> mediaDrafts=[];
   final mediaStore=const CreatorMediaDraftStore();
   bool busy = false;
+  bool confirmingDelete = false;
   bool get active => sessionActive;
   @override
   void initState() {
@@ -77,11 +78,14 @@ class _CreatorDraftsPageState extends State<CreatorDraftsPage> with SessionBound
     }
   }
 
-  Future<void> _delete(CreatorDraft draft) async {
-    if (!mounted || busy || !active) return;
+  Future<bool> _confirmDelete() async {
+    if (!mounted || !active || busy || confirmingDelete || ModalRoute.of(context)?.isCurrent != true) return false;
+    confirmingDelete = true;
+    try {
     final yes = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
+        scrollable: true,
         title: Text(t_('Delete this local draft?')),
         content: Text(t_(
           'This removes only the saved copy on this device, not any published post.',
@@ -98,6 +102,15 @@ class _CreatorDraftsPageState extends State<CreatorDraftsPage> with SessionBound
         ],
       ),
     );
+      return yes == true;
+    } finally {
+      confirmingDelete = false;
+    }
+  }
+
+  Future<void> _delete(CreatorDraft draft) async {
+    if (!mounted || busy || !active) return;
+    final yes = await _confirmDelete();
     if (yes != true || !mounted || !active) return;
     setState(() => busy = true);
     try {
@@ -128,7 +141,7 @@ class _CreatorDraftsPageState extends State<CreatorDraftsPage> with SessionBound
   }
   Future<void> _deleteMedia(CreatorMediaDraft draft)async{
     if(!mounted || busy || !active)return;
-    final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(t_('Delete this local draft?')),content:Text(t_('This removes only the saved copy on this device, not any published post.')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:Text(t_('Keep'))),TextButton(onPressed:()=>Navigator.pop(c,true),child:Text(t_('Delete')))]));
+    final yes=await _confirmDelete();
     if(yes!=true || !mounted || !active)return;
     setState(()=>busy=true);
     try{await mediaStore.remove(owner!,draft);if(mounted && active)await _load();}
@@ -191,7 +204,7 @@ class _CreatorDraftsPageState extends State<CreatorDraftsPage> with SessionBound
             ),
         if(active) for(final draft in mediaDrafts) ListTile(
           title:Text(draft.text.isEmpty?t_(draft.story?'Story draft':draft.video?'Video draft':'Photo draft'):draft.text,maxLines:2,overflow:TextOverflow.ellipsis),
-          subtitle:Text(t_(draft.attempted?'Check earlier upload before posting again':draft.story?'Story draft':draft.video?'Video draft':'Photo draft')),
+          subtitle:Text(t_(draft.pendingDelete?'Deletion pending. Retry Delete to finish cleanup.':draft.attempted?'Check earlier upload before posting again':draft.story?'Story draft':draft.video?'Video draft':'Photo draft')),
           onTap:busy?null:()=>_openMedia(draft),
           trailing:IconButton(tooltip:t_('Delete draft'),onPressed:busy?null:()=>_deleteMedia(draft),icon:const PhIcon('trash')),
         ),

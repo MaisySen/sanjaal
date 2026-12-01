@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'active_call_host.dart';
 import 'profile_setup_page.dart';
 import 'glass/glass_sheet.dart';
@@ -59,17 +60,24 @@ ThemeData buildTheme(Brightness b, {String? fontFamily, List<String>? fontFamily
     outlineVariant: light ? const Color(0xFFDDDFE2) : const Color(0xFF3A372F),
   );
   const cardR = BorderRadius.all(Radius.circular(20));
-  const buttonR = BorderRadius.all(Radius.circular(8));
+  const buttonR = BorderRadius.all(Radius.circular(12));
   const inputR = BorderRadius.all(Radius.circular(12));
   const shape = RoundedRectangleBorder(borderRadius: buttonR);
-  final labelStyle = TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFamilyFallback, fontWeight: FontWeight.w600, fontSize: 14, letterSpacing: 0.1);
+  final labelStyle = TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFamilyFallback, fontWeight: FontWeight.w600, fontSize: 14, letterSpacing: -0.15);
   final base = ThemeData(brightness: b, fontFamily: fontFamily, useMaterial3: true).textTheme.apply(fontFamilyFallback: fontFamilyFallback);
+  // Material's default tracking (+0.25 to +0.5 on body text) reads loose and
+  // Android-like; iOS system type is tightened instead.
   final text = base.copyWith(
-    titleLarge: base.titleLarge?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.3),
-    titleMedium: base.titleMedium?.copyWith(fontWeight: FontWeight.w600, letterSpacing: -0.1),
-    bodyLarge: base.bodyLarge?.copyWith(fontSize: 15.5, height: 1.4),
-    bodyMedium: base.bodyMedium?.copyWith(fontSize: 14, height: 1.35),
-    labelSmall: base.labelSmall?.copyWith(letterSpacing: 0.4, fontWeight: FontWeight.w600),
+    headlineMedium: base.headlineMedium?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.6),
+    headlineSmall: base.headlineSmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.5),
+    titleLarge: base.titleLarge?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.4),
+    titleMedium: base.titleMedium?.copyWith(fontWeight: FontWeight.w600, letterSpacing: -0.3),
+    titleSmall: base.titleSmall?.copyWith(fontWeight: FontWeight.w600, letterSpacing: -0.2),
+    bodyLarge: base.bodyLarge?.copyWith(fontSize: 15.5, height: 1.38, letterSpacing: -0.2),
+    bodyMedium: base.bodyMedium?.copyWith(fontSize: 14, height: 1.34, letterSpacing: -0.15),
+    bodySmall: base.bodySmall?.copyWith(letterSpacing: -0.05),
+    labelLarge: base.labelLarge?.copyWith(letterSpacing: -0.15),
+    labelSmall: base.labelSmall?.copyWith(letterSpacing: 0.1, fontWeight: FontWeight.w600),
   );
   return ThemeData(
     fontFamily: fontFamily,
@@ -77,9 +85,19 @@ ThemeData buildTheme(Brightness b, {String? fontFamily, List<String>? fontFamily
     textTheme: text,
     useMaterial3: true,
     scaffoldBackgroundColor: scheme.surface,
-    splashFactory: InkRipple.splashFactory,
+    // No Android water ripple; pressed state is a quiet tint, as on iOS.
+    splashFactory: NoSplash.splashFactory,
+    highlightColor: scheme.onSurface.withValues(alpha: .06),
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {
+      TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.fuchsia: CupertinoPageTransitionsBuilder(),
+    }),
     appBarTheme: AppBarTheme(
-      centerTitle: false,
+      centerTitle: true,
       elevation: 0,
       scrolledUnderElevation: 0,
       backgroundColor: scheme.surface,
@@ -127,7 +145,8 @@ ThemeData buildTheme(Brightness b, {String? fontFamily, List<String>? fontFamily
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(shape: shape, minimumSize: const Size(64, 48), textStyle: labelStyle)),
-    outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(shape: shape, minimumSize: const Size(64, 48), side: BorderSide(color: scheme.outlineVariant), textStyle: labelStyle)),
+    // Secondary buttons are quiet tonal fills (no outline, neutral text), as in the Instagram references.
+    outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(shape: shape, minimumSize: const Size(64, 44), side: BorderSide.none, backgroundColor: scheme.surfaceContainer, foregroundColor: scheme.onSurface, textStyle: labelStyle)),
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(shape: shape, foregroundColor: scheme.onSurfaceVariant, textStyle: labelStyle)),
     iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: scheme.onSurface)),
     inputDecorationTheme: InputDecorationTheme(
@@ -147,9 +166,18 @@ ThemeData buildTheme(Brightness b, {String? fontFamily, List<String>? fontFamily
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     ),
     dialogTheme: DialogThemeData(backgroundColor: scheme.surface, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
-    dividerTheme: DividerThemeData(color: scheme.outlineVariant, space: 1, thickness: 1),
+    dividerTheme: DividerThemeData(color: scheme.outlineVariant.withValues(alpha: .7), space: 1, thickness: .5),
     listTileTheme: const ListTileThemeData(contentPadding: EdgeInsets.symmetric(horizontal: 16)),
   );
+}
+
+/// One scroll feel everywhere: iOS-style bounce, no Android stretch/glow.
+class _BounceScrollBehavior extends MaterialScrollBehavior {
+  const _BounceScrollBehavior();
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) => const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
+  @override
+  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) => child;
 }
 
 class SanjaalApp extends StatefulWidget {
@@ -164,6 +192,7 @@ class _SanjaalAppState extends State<SanjaalApp> {
   final session = Session();
   final _navigatorKey = GlobalKey<NavigatorState>();
   bool _createAccount = false;
+  bool _finishingOnboarding = false;
   bool _preferencesLoading = true;
   bool _preferencesFailed = false;
   bool _preferencesReading = false;
@@ -195,6 +224,24 @@ class _SanjaalAppState extends State<SanjaalApp> {
     }
   }
 
+  Future<void> _finishOnboarding(bool create) async {
+    if (_finishingOnboarding) return;
+    _finishingOnboarding = true;
+    try {
+      // Pick the destination before notifying, but keep welcome visible until
+      // persistence succeeds. A rejection must not silently advance the root.
+      _createAccount = create;
+      await prefs.finishOnboarding();
+    } catch (_) {
+      if (mounted) {
+        final context = _navigatorKey.currentContext;
+        if (context != null && context.mounted) showInfo(context, t_('Could not save your welcome choice. Try again.'));
+      }
+    } finally {
+      _finishingOnboarding = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -206,6 +253,7 @@ class _SanjaalAppState extends State<SanjaalApp> {
         builder: (context, child) => ActiveCallHost(session: session,
             navigatorKey: _navigatorKey, child: child ?? const SizedBox.shrink()),
         debugShowCheckedModeBanner: false,
+        scrollBehavior: const _BounceScrollBehavior(),
         theme: buildTheme(Brightness.light, fontFamily: widget.fontFamily),
         darkTheme: buildTheme(Brightness.dark, fontFamily: widget.fontFamily),
         themeMode: prefs.mode,
@@ -235,8 +283,7 @@ class _SanjaalAppState extends State<SanjaalApp> {
                 return prefs.seenOnboarding
                     ? AuthPage(session: session, initialRegister: _createAccount)
                     : OnboardingPage(onContinue: (create) {
-                        setState(() => _createAccount = create);
-                        prefs.finishOnboarding();
+                        _finishOnboarding(create);
                       });
               }
               if (session.profileSetupPending) {
@@ -288,6 +335,18 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int tab = 0;
   int unread = 0;
+  bool _openingSearch = false;
+  Object? _searchOwner;
+  late final int _searchGeneration;
+  Future<void> _openSearch() async {
+    if (!mounted || _openingSearch || widget.session.user?['public_id'] != _searchOwner || widget.session.generation != _searchGeneration || ModalRoute.of(context)?.isCurrent != true) return;
+    _openingSearch = true;
+    try {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => discoveryEntry(widget.session)));
+    } finally {
+      _openingSearch = false;
+    }
+  }
   bool _navCompact = false;
   Timer? _navIdle;
   void _touchNav() {
@@ -309,6 +368,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    _searchOwner = widget.session.user?['public_id'];
+    _searchGeneration = widget.session.generation;
     WidgetsBinding.instance.addObserver(this);
     _foreground = WidgetsBinding.instance.lifecycleState == null || WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     widget.session.prefetchHome();
@@ -456,7 +517,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       bottomNavigationBar: GlassNavBar(
         immersive: tab == 1,
         index: tab,
-        onSearch: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => discoveryEntry(s))),
+        onSearch: _openSearch,
         compact: _navCompact,
         onTouch: _touchNav,
         onSelected: _showTab,

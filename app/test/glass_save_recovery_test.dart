@@ -18,11 +18,11 @@ void main() {
     for (final f in [
       (
         'Roboto',
-        '/tmp/sj-flutter-sdk/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf',
+        '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf',
       ),
       (
         'MaterialIcons',
-        '/tmp/sj-flutter-sdk/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+        '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
       ),
       ('NotoDev', 'assets/fonts/NotoSansDevanagari.ttf'),
     ]) {

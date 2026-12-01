@@ -144,6 +144,9 @@ class _ReportsPageState extends State<ReportsPage>
     if (!mounted ||
         !sessionActive ||
         opening ||
+        loading ||
+        !widget.session.reportHistoryEnabled ||
+        !(rows?.any((row) => identical(row, receipt)) ?? false) ||
         ModalRoute.of(context)?.isCurrent == false) {
       return;
     }

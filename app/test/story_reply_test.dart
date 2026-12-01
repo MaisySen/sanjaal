@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -81,16 +82,21 @@ Future<void> mount(
   await t.pumpAndSettle();
 }
 
+late Uint8List replyPhoto;
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
   });
   setUpAll(() async {
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder).drawColor(const Color(0xFF39586B), BlendMode.src);
+    final image = await recorder.endRecording().toImage(32, 32);
+    replyPhoto = (await image.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
     for (final pair in [
       (
         'Roboto',
-        '/tmp/sj-flutter-sdk/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf',
+        '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf',
       ),
       ('NotoDev', 'assets/fonts/NotoSansDevanagari.ttf'),
     ]) {
@@ -211,7 +217,7 @@ void main() {
       t.view.devicePixelRatio = 1; addTearDown(t.view.reset);
       await viewer.fixture((s) async {
         s.storyRepliesEnabled = enabled;
-        final photo = File('/downloads/sanjaal-highfidelity/cat.jpg').readAsBytesSync();
+        final photo = replyPhoto;
         s.photo = Future.value(photo);
         final item = viewer.group();
         item['author'] = {

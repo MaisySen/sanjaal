@@ -976,7 +976,7 @@ void main() {
     }));
   });
 
-  testWidgets('gift sheet: unaffordable gift sends nothing and explains', (tester) async {
+  testWidgets('gift sheet: unaffordable gift remains unavailable without spending', (tester) async {
     var posts = 0;
     await http.runWithClient(() async {
       SharedPreferences.setMockInitialValues({'refresh_token': 'r'});
@@ -993,7 +993,7 @@ void main() {
       }
       await tester.tap(find.text('Rocket'));
       await tester.pump();
-      expect(find.textContaining('Not enough coins. You need 365 more'), findsOneWidget);
+      expect(find.textContaining('Gift sending is unavailable.'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 3));
     }, () => MockClient((r) async {
@@ -1003,7 +1003,7 @@ void main() {
     expect(posts, 0);
   });
 
-  testWidgets('gift sheet: affordable gift posts exactly one gift', (tester) async {
+  testWidgets('gift sheet: affordable gift also remains unavailable without spending', (tester) async {
     final posts = <String>[];
     await http.runWithClient(() async {
       SharedPreferences.setMockInitialValues({'refresh_token': 'r'});
@@ -1019,6 +1019,8 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       await tester.tap(find.text('Rose'));
+      await tester.pumpAndSettle();
+      expect(posts,isEmpty);
       for (var i = 0; i < 4; i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
         await tester.pump(const Duration(milliseconds: 100));
@@ -1029,7 +1031,7 @@ void main() {
       if (r.method == 'POST' && r.url.path.endsWith('/gifts')) posts.add(r.url.path);
       return _reply(r);
     }));
-    expect(posts.length, 1);
+    expect(posts,isEmpty);
   });
 
   testWidgets('blocked people: Unblock sends one DELETE for that person', (tester) async {

@@ -69,6 +69,18 @@ void main(){
  pending.complete(json(value(revision:5,scope:'following')));await flush(t);expect(find.text('Settings saved.'),findsOneWidget);expect(saveButton(t).onPressed,isNull);
  });
  });
+ for(final mismatch in ['scope','sharing','revision'])testWidgets('mismatched controls receipt never claims saved $mismatch',(t)async{
+  var writes=0,reads=0;
+  await fixture(t,(r)async{
+   if(r.method=='PATCH'){writes++;return json(value(revision:mismatch=='revision'?4:5,scope:mismatch=='scope'?'everyone':'nobody',share:mismatch!='sharing'));}
+   reads++;return json(reads==1?value(revision:4):value(revision:5,scope:'nobody'));
+  },(s)async{
+   await t.tap(find.text('Nobody else'));await flush(t);await t.tap(find.text('Save'));await flush(t);
+   expect(find.text('Settings saved.'),findsNothing);expect(saveButton(t).onPressed,isNull);expect(t.widget<SwitchListTile>(find.byType(SwitchListTile)).onChanged,isNull);
+   expect(find.text('Settings result is unconfirmed. Reload to check before changing them again.'),findsOneWidget);
+   await t.tap(find.text('Reload current settings'));await flush(t);expect(reads,2);expect(writes,1);expect(saveButton(t).onPressed,isNull);expect(t.widget<SwitchListTile>(find.byType(SwitchListTile)).onChanged,isNotNull);expect(t.takeException(),isNull);
+  });
+ });
  for(final code in [409,503,0])testWidgets('uncertain or stale save $code needs explicit readback and never replays',(t)async{
  var reads=0,writes=0;await fixture(t,(r)async{
  if(r.method=='PATCH'){writes++;if(code==0)throw const SocketException('fixture lost response');return json({'message':'Fixture result unconfirmed'},code);}

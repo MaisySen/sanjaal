@@ -13,17 +13,15 @@ class LanguageSettingsPage extends StatefulWidget {
 
 class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
   bool saving = false;
-  bool failed = false;
   Future<void> choose(String language) async {
     if (saving) return;
     setState(() {
       saving = true;
-      failed = false;
     });
     try {
       await prefs.setLang(language);
     } catch (_) {
-      if (mounted) setState(() => failed = true);
+      // Store-owned failure status remains visible after reopening.
     } finally {
       if (mounted) setState(() => saving = false);
     }
@@ -37,7 +35,7 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
       body: ListView(
         children: [
           if (saving) const LinearProgressIndicator(),
-          if (failed)
+          if (prefs.languageSaveFailed)
             Padding(
               padding: const EdgeInsets.all(20),
               child: Semantics(

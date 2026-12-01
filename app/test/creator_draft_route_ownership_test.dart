@@ -19,6 +19,15 @@ class Routes extends NavigatorObserver {
 void main() {
   const store = CreatorDraftStore();
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+  testWidgets('repeated draft delete callback opens only one confirmation and Keep preserves it',(t)async{
+    await store.save('a',text:'Keep this idea');
+    final session=Session()..user={'public_id':'a'};final routes=Routes();
+    await t.pumpWidget(MaterialApp(navigatorObservers:[routes],home:CreatorDraftsPage(session:session)));await t.pumpAndSettle();
+    final remove=t.widget<IconButton>(find.byWidgetPredicate((w)=>w is IconButton && w.tooltip=='Delete draft')).onPressed!;
+    remove();remove();await t.pumpAndSettle();expect(routes.pushes,2);
+    await t.tap(find.text('Keep'));await t.pumpAndSettle();expect(find.byType(AlertDialog),findsNothing);expect((await store.read('a')).single.text,'Keep this idea');
+    remove();await t.pumpAndSettle();expect(find.byType(AlertDialog),findsOneWidget);await t.tap(find.text('Keep'));await t.pumpAndSettle();expect(t.takeException(),isNull);
+  });
   testWidgets('saved text draft opens once and reopens after Back', (t) async {
     await store.save('a', text: 'Local idea');
     final s = Session()..user = {'public_id': 'a'};

@@ -257,6 +257,10 @@ void main() {
           await h.flush(t);
           action(t, 'Edit profile')();
           await t.pumpAndSettle();
+          // A confirmed username edit needs reconciliation (name/bio/avatar do
+          // not key the profile read or grid); cancelling unchanged does not.
+          s.user = {...s.user!, 'username': 'fixture2'};
+          s.notifyListeners();
           await t.pageBack();
           await h.flush(t);
           expect(reads, 2);

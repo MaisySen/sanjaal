@@ -131,10 +131,22 @@ class _DiscoveryRouteState extends State<DiscoveryRoute>
     });
   }
 
+  bool _opening = false;
   Future<void> _open(WidgetBuilder builder) async {
+    if (!mounted || _opening || !_visible || !mediaVisible ||
+        ModalRoute.of(context)?.isCurrent == false) {
+      return;
+    }
+    pager.checkOwner();
+    if (pager.retired) return;
+    _opening = true;
     _visibility(false);
-    await Navigator.of(context).push(MaterialPageRoute(builder: builder));
-    if (mounted && mediaVisible) _visibility(true);
+    try {
+      await Navigator.of(context).push(MaterialPageRoute(builder: builder));
+    } finally {
+      _opening = false;
+      if (mounted && mediaVisible) _visibility(true);
+    }
   }
 
   late final pager = DiscoveryPaging<DiscoveryTile>.forSession(
@@ -174,7 +186,7 @@ class _DiscoveryRouteState extends State<DiscoveryRoute>
     },
     onOpen: (tile) {
       pager.checkOwner();
-      if (!pager.retired) {
+      if (!pager.retired && pager.items.any((current) => identical(current, tile))) {
         _open(
           (_) => PostPage(
             session: widget.session,

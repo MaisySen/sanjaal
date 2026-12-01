@@ -1,5 +1,6 @@
 // Controlled clock and fake camera only. No phone permission, capture or upload proof.
 import 'dart:io';
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -108,7 +109,60 @@ Future<void> capture(WidgetTester t, String name) async {
   });
 }
 
+class HeldZoomCamera extends h.FakeCamera {
+ final pending=Completer<double>();
+ @override Future<double> zoom(double value)async{calls.add('zoom:$value');return pending.future;}
+}
+class HeldFlashCamera extends h.FakeCamera {
+ final pending=Completer<void>();
+ @override Future<void> flash(bool value)async{calls.add('flash:$value');await pending.future;}
+}
 void main() {
+  testWidgets('hung camera initialization offers safe exit without reopening native capture',(t)async{
+    final held=Completer<void>();final old=h.FakeCamera()..initPending=held;var made=0;
+    await h.start(t,CapturePage(deviceFactory:(_,_) {made++;return old;}));
+    await t.pump(const Duration(seconds:16));await h.flush(t);
+    expect(find.textContaining('Camera cleanup could not be confirmed.'),findsOneWidget);
+    expect(find.text('Try again'),findsNothing);expect(find.bySemanticsLabel('Take a photo'),findsNothing);expect(made,1);
+    held.complete();await h.flush(t);expect(find.textContaining('Camera cleanup could not be confirmed.'),findsOneWidget);expect(made,1);
+    await h.shot(t,'init_timeout');
+    await t.tap(find.text('Close camera'));await h.flush(t);await t.pumpAndSettle();expect(find.byType(CapturePage),findsNothing);
+    await t.pumpWidget(const SizedBox());await h.flush(t);expect(t.takeException(),isNull);
+  });
+
+  for(final flash in [true,false]) {
+  testWidgets('hung camera setting restores safe exit flash=$flash',(t)async{
+    final old=flash?HeldFlashCamera():HeldZoomCamera();var made=0;
+    await h.start(t,CapturePage(deviceFactory:(_,_) {made++;return old;}));
+    if(flash){await t.tap(find.byTooltip('Flash off'));}else{await t.tap(find.text('1x'));}await h.flush(t);
+    await t.pump(const Duration(seconds:9));await h.flush(t);
+    expect(find.textContaining('Camera cleanup could not be confirmed.'),findsOneWidget);
+    expect(find.bySemanticsLabel('Take a photo'),findsNothing);expect(made,1);
+    await h.shot(t,'setting_timeout_$flash');
+    if(old is HeldFlashCamera){old.pending.complete();}else{(old as HeldZoomCamera).pending.complete(2);}await h.flush(t);
+    expect(find.textContaining('Camera cleanup could not be confirmed.'),findsOneWidget);expect(made,1);
+    await t.tap(find.text('Close camera'));await h.flush(t);await t.pumpAndSettle();expect(find.byType(CapturePage),findsNothing);
+    await t.pumpWidget(const SizedBox());await h.flush(t);expect(t.takeException(),isNull);
+  });}
+
+  testWidgets('old zoom acknowledgement cannot change replacement camera zoom',(t)async{
+    final old=HeldZoomCamera(),replacement=h.FakeCamera();var made=0;
+    await h.start(t,CapturePage(deviceFactory:(_,_)=>made++==0?old:replacement));
+    await t.tap(find.text('1x'));await h.flush(t);expect(old.calls,contains('zoom:2.0'));
+    h.background(t);await h.flush(t);h.foreground(t);await h.flush(t);expect(made,2);
+    old.pending.complete(2);await h.flush(t);expect(find.text('1x'),findsOneWidget);expect(find.text('2x'),findsNothing);
+    await t.pumpWidget(const SizedBox());await h.flush(t);expect(t.takeException(),isNull);
+  });
+  testWidgets('old flash acknowledgement cannot mark replacement camera flash on',(t)async{
+    final old=HeldFlashCamera(),replacement=h.FakeCamera();var made=0;
+    await h.start(t,CapturePage(deviceFactory:(_,_)=>made++==0?old:replacement));
+    await t.tap(find.byTooltip('Flash off'));await h.flush(t);expect(old.calls,contains('flash:true'));
+    h.background(t);await h.flush(t);h.foreground(t);await h.flush(t);expect(made,2);
+    old.pending.complete();await h.flush(t);
+    expect(find.byTooltip('Flash off'),findsOneWidget);expect(find.byTooltip('Flash on'),findsNothing);expect(replacement.calls, isNot(contains('flash:true')));
+    await h.shot(t,'flash-retired-setting');
+    await t.pumpWidget(const SizedBox());await h.flush(t);expect(t.takeException(),isNull);
+  });
   setUpAll(() async {
     for (final p in [
       (

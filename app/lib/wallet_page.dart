@@ -155,10 +155,21 @@ class _WalletPageState extends State<WalletPage> with WidgetsBindingObserver, Se
     setState(() => refreshing = true);
     try {
       final j = await widget.session.call('GET', '/wallet') as Map<String, dynamic>;
-      final nextBalance = (j['balance'] as num).toInt();
-      final nextEntries = (j['entries'] as List).cast<Map<String, dynamic>>();
+      if(j['balance'] is! int || j['balance'] < 0)throw const FormatException('Invalid wallet balance');
+      final nextBalance = j['balance'] as int;
+      // Materialize and validate before publishing a balance/history snapshot.
+      final nextEntries = (j['entries'] as List).cast<Map<String, dynamic>>().toList();
+      if(nextEntries.any((entry)=>entry['amount'] is! int || entry['kind'] is! String ||
+          (entry['created_at'] != null && entry['created_at'] is! String) ||
+          (entry['note'] != null && entry['note'] is! String) ||
+          (entry['counterparty'] != null && entry['counterparty'] is! String))) {
+        throw const FormatException('Invalid wallet activity');
+      }
       final nextTopup = (j['topup'] as Map).cast<String, dynamic>();
       final nextCashout = ((j['cashout'] as Map?) ?? const {}).cast<String, dynamic>();
+      if(nextCashout['min'] != null && (nextCashout['min'] is! int || nextCashout['min'] < 0)) {
+        throw const FormatException('Invalid cash-out minimum');
+      }
       if (!mounted || !sessionActive || generation != loadGeneration) return;
       setState(() {
         balance = nextBalance;

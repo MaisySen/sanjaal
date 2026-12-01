@@ -303,6 +303,20 @@ void main() {
       );
     },
   );
+  for(final mismatch in ['close','hide','revision']) {
+    testWidgets('mismatched audience save receipt stays unconfirmed $mismatch',(t)async{
+      var writes=0;
+      await fixture(t,(r)async{
+        if(r.method=='PUT'){writes++;return json({'member':person(revision:mismatch=='revision'?4:5,close:mismatch!='close',hide:mismatch=='hide')});}
+        return r.url.path.endsWith('/friend')?json({'member':person(revision:4)}):json({'data':[],'next_cursor':null});
+      },(s)async{
+        await open(t);await t.tap(find.text('Close friend'));await flush(t);await t.tap(find.text('Save'));await flush(t);
+        expect(writes,1);expect(find.text('Story audience saved.'),findsNothing);
+        expect(save(t).onPressed,isNull);expect(t.widgetList<SwitchListTile>(find.byType(SwitchListTile)).every((w)=>w.onChanged==null),isTrue);
+        expect(find.text('Save result is unconfirmed. Reload before making another change.'),findsOneWidget);expect(t.takeException(),isNull);
+      });
+    });
+  }
   for (final code in [409, 503, 0])
     testWidgets('uncertain result $code locks and reloads without replay', (
       t,
@@ -689,8 +703,34 @@ void main() {
               expect(text.overflow, TextOverflow.ellipsis);
               expect(
                 find.byType(IconButton).hitTestable(),
-                findsNWidgets(owner ? 3 : 1),
+                findsNWidgets(owner ? 4 : 2),
               );
+              final controls = [
+                if (owner) t_('Story viewers'),
+                if (owner) t_('Delete story'),
+                t_('Pause story'), t_('Close'),
+              ];
+              final identity = t.getRect(find.text('a_very_long_synthetic_username'));
+              final time = find.text('17/11/2026');
+              expect(time, findsOneWidget);
+              final timeBounds = t.getRect(time);
+              expect(timeBounds.top, greaterThanOrEqualTo(identity.bottom));
+              for(final label in controls) {
+                expect(timeBounds.overlaps(t.getRect(find.byTooltip(label))), isFalse);
+              }
+              Rect? prior;
+              for (final label in controls) {
+                final control = find.byTooltip(label);
+                expect(control.hitTestable(), findsOneWidget);
+                final bounds = t.getRect(control);
+                if(owner) { expect(bounds.top, greaterThanOrEqualTo(identity.bottom)); }
+                else { expect(bounds.left, greaterThanOrEqualTo(identity.right)); }
+                expect(bounds.right, lessThanOrEqualTo(320));
+                expect(bounds.top, greaterThanOrEqualTo(0));
+                expect(bounds.bottom, lessThanOrEqualTo(640));
+                if (prior != null) { expect(bounds.left, greaterThanOrEqualTo(prior.right)); }
+                prior = bounds;
+              }
               expect(find.byTooltip(t_('Close')).hitTestable(), findsOneWidget);
               if (owner) {
                 expect(

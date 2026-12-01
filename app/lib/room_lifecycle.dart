@@ -44,3 +44,20 @@ Future<void> stopRoomAfterJoinFailure({
   try { await stopMicrophone(); } catch (_) {}
   try { await disconnect(); } catch (_) {}
 }
+
+/// Closing local capture and confirming host-end are separate acknowledgments.
+/// An exception or malformed receipt must not be presented as a confirmed end.
+Future<void> confirmRoomEnd({
+  required Future<void> Function() stopMicrophone,
+  required bool Function() isActive,
+  required Future<dynamic> Function() endRoom,
+}) async {
+  Object? stopError;
+  try { await stopMicrophone(); } catch (e) { stopError = e; }
+  if (!isActive()) throw StateError('Room owner changed');
+  final receipt = await endRoom();
+  if (stopError != null) throw StateError('Local microphone stop is unconfirmed');
+  if (receipt is! Map || receipt['ended'] != true) {
+    throw const FormatException('Room end is unconfirmed');
+  }
+}

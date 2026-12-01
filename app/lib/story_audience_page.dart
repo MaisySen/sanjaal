@@ -33,6 +33,8 @@ class _StoryAudiencePageState extends State<StoryAudiencePage>
   String? cursor;
   String? error;
   bool loading = false;
+  bool _retryMore = false;
+  bool _openingPerson = false;
   @override
   void initState() {
     super.initState();
@@ -46,17 +48,19 @@ class _StoryAudiencePageState extends State<StoryAudiencePage>
   }
 
   Future<void> load({bool more = false}) async {
-    if (!active || loading) return;
+    if (!active || loading || (more && cursor == null)) return;
     final owner = widget.session.user?['public_id'];
+    final requestedCursor = more ? cursor : null;
     setState(() {
       loading = true;
       error = null;
+      _retryMore = more;
     });
     try {
       final result = await widget.session.call(
         'GET',
         '/auth/me/story-audience',
-        query: more && cursor != null ? {'cursor': cursor!} : null,
+        query: requestedCursor == null ? null : {'cursor': requestedCursor},
       ) as Map;
       final values = (result['data'] as List)
           .map((e) => (e as Map).cast<String, dynamic>())
@@ -93,16 +97,20 @@ class _StoryAudiencePageState extends State<StoryAudiencePage>
     }
   }
 
-  Future<void> edit(String name) async {
+  Future<void> edit(String name, {Map<String,dynamic>? source}) async {
     name = name.trim().replaceFirst(RegExp(r'^@'), '');
-    if (!active || name.isEmpty || loading) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) =>
-            _StoryPersonPage(session: widget.session, username: name),
-      ),
-    );
-    if (mounted) load();
+    if (!mounted || !active || name.isEmpty || loading || _openingPerson ||
+        ModalRoute.of(context)?.isCurrent != true ||
+        (source != null && !members.any((m)=>identical(m,source)))) { return; }
+    _openingPerson = true;
+    try {
+      await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => _StoryPersonPage(session: widget.session, username: name)),
+      );
+      if (mounted && active) await load();
+    } finally {
+      _openingPerson = false;
+    }
   }
 
   @override
@@ -143,7 +151,7 @@ class _StoryAudiencePageState extends State<StoryAudiencePage>
         if (error != null) ...[
           Text(error!),
           TextButton(
-            onPressed: !active || loading ? null : load,
+            onPressed: !active || loading ? null : () => load(more: _retryMore),
             child: Text(t_('Try again')),
           ),
         ],
@@ -168,7 +176,7 @@ class _StoryAudiencePageState extends State<StoryAudiencePage>
             trailing: const PhIcon('caret-right', size: 18),
             onTap: loading
                 ? null
-                : () => edit((member['user'] as Map)['username'] as String),
+                : () => edit((member['user'] as Map)['username'] as String, source: member),
           ),
         if (cursor != null)
           TextButton(
@@ -284,6 +292,10 @@ class _StoryPersonPageState extends State<_StoryPersonPage>
     });
     try {
       final m = parse(await widget.session.call('PUT', path, body: body));
+      if(m['close_friend'] != body['close_friend'] || m['hide_story'] != body['hide_story'] ||
+          m['revision'] != (body['revision'] as int) + 1) {
+        throw const FormatException('Audience receipt does not confirm requested change');
+      }
       if (!mounted || !active || owner != widget.session.user?['public_id']) {
         return;
       }

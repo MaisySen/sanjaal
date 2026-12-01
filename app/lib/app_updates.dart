@@ -81,9 +81,10 @@ class AppUpdateController extends ChangeNotifier {
     }
     final bytes = event['bytesDownloaded'];
     final total = event['totalBytes'];
-    if (bytes is num && total is num && total > 0) {
-      progress = (bytes / total).clamp(0.0, 1.0);
-    }
+    // Invalid native totals are unknown progress, never a clamped 100%.
+    // Reset on every event so a stale percentage cannot survive bad data.
+    progress = bytes is num && total is num && bytes.isFinite && total.isFinite &&
+        total > 0 && bytes >= 0 && bytes <= total ? bytes / total : null;
     if (status == 11) {
       _set(UpdatePhase.ready);
     } else if (status == 1 || status == 2) {
@@ -185,12 +186,12 @@ class AppUpdateController extends ChangeNotifier {
 
   Future<void> install() async {
     if (_disposed || phase != UpdatePhase.ready) return;
-    _request++;
+    final token = ++_request;
     _set(UpdatePhase.installing);
     try {
       await gateway.complete().timeout(const Duration(seconds: 20));
     } catch (_) {
-      if (!_disposed) _set(UpdatePhase.failed);
+      if (!_disposed && token == _request) _set(UpdatePhase.failed);
     }
     // A successful call starts Play's restart. It is not proof of installation.
   }

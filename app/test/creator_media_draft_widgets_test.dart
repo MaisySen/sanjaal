@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:sanjaal/api.dart';
+import 'package:sanjaal/capture_page.dart';
+import 'package:sanjaal/media_library_page.dart';
 import 'package:sanjaal/creator_media_draft_store.dart';
 import 'package:sanjaal/feed_page.dart';
 import 'package:sanjaal/creator_drafts_page.dart';
@@ -17,6 +19,15 @@ import 'package:sanjaal/stories_page.dart';
 import 'package:sanjaal/ui.dart' show prefs,t_;
 import 'package:sanjaal/main.dart' show buildTheme;
 
+class PickerRoutes extends NavigatorObserver {
+ int pushes=0;
+ @override void didPush(Route<dynamic> route,Route<dynamic>? previousRoute){pushes++;super.didPush(route,previousRoute);}
+}
+class CountedPreviewFile extends XFile {
+ CountedPreviewFile(this.bytes):super('counted-preview.png');
+ final Uint8List bytes;int reads=0;
+ @override Future<Uint8List> readAsBytes()async{reads++;return bytes;}
+}
 class CapturedMediaSession extends Session {
  List<UploadFile>? sent;
  bool guarded=false;
@@ -57,6 +68,109 @@ void main(){
   print('MEDIA_UI seed opening');
   return (draft,await store.open('a',draft));
  }
+ testWidgets('saved draft delete explanation and Keep remain reachable in short large text dialog',(t)async{
+  await t.runAsync(()=>seed());t.view.physicalSize=const Size(320,240);t.view.devicePixelRatio=1;addTearDown(t.view.reset);
+  for(final f in [('Roboto','${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf'),('MaterialIcons','${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf')]){await (FontLoader(f.$1)..addFont(Future.value(ByteData.sublistView(File(f.$2).readAsBytesSync())))).load();}
+  final session=Session()..user={'public_id':'a'};
+  await t.pumpWidget(RepaintBoundary(key:const ValueKey('draft-delete-short'),child:MaterialApp(debugShowCheckedModeBanner:false,theme:buildTheme(Brightness.light,fontFamily:'Roboto'),builder:(c,w)=>MediaQuery(data:MediaQuery.of(c).copyWith(textScaler:const TextScaler.linear(1.8)),child:w!),home:CreatorDraftsPage(session:session))));await t.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:60)));await t.pumpAndSettle();
+  await t.drag(find.byType(ListView),const Offset(0,-300));await t.pumpAndSettle();await t.tap(find.byTooltip('Delete draft'));await t.pumpAndSettle();expect(t.takeException(),isNull);
+  await t.ensureVisible(find.text('Keep'));await t.pumpAndSettle();expect(find.text('Keep').hitTestable(),findsOneWidget);
+  await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('draft-delete-short'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('/downloads/sanjaal-draft-delete-short.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});
+  await t.drag(find.descendant(of:find.byType(AlertDialog),matching:find.byType(SingleChildScrollView)).first,const Offset(0,-130));await t.pumpAndSettle();
+  await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('draft-delete-short'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('/downloads/sanjaal-draft-delete-short-middle.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});
+  await t.drag(find.descendant(of:find.byType(AlertDialog),matching:find.byType(SingleChildScrollView)).first,const Offset(0,-500));await t.pumpAndSettle();
+  await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('draft-delete-short'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('/downloads/sanjaal-draft-delete-short-explanation.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});
+  await t.tap(find.text('Keep'));await t.pumpAndSettle();expect((await t.runAsync(()=>const CreatorMediaDraftStore().read('a')))!.length,1);expect(t.takeException(),isNull);await t.pumpWidget(const SizedBox());
+ });
+ testWidgets('compose media controls stay reachable in short keyboard viewport large text',(t)async{
+  t.view.physicalSize=const Size(320,320);t.view.devicePixelRatio=1;addTearDown(t.view.reset);
+  for(final f in [('Roboto','${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf'),('MaterialIcons','${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf')]){await (FontLoader(f.$1)..addFont(Future.value(ByteData.sublistView(File(f.$2).readAsBytesSync())))).load();}
+  final session=Session()..user={'public_id':'a'};final draft=CreatorMediaDraft('fixture','revision','Selected photo',false,false,['selected.png'],[3]);
+  await t.pumpWidget(RepaintBoundary(key:const ValueKey('compose-short-shot'),child:MaterialApp(debugShowCheckedModeBanner:false,theme:buildTheme(Brightness.light,fontFamily:'Roboto'),builder:(c,w)=>MediaQuery(data:MediaQuery.of(c).copyWith(textScaler:const TextScaler.linear(1.8),viewInsets:const EdgeInsets.only(bottom:160)),child:w!),home:ComposePage(session:session,initialMediaDraft:draft,savedMediaFiles:[XFile.fromData(File('test/fixtures/ridge.png').readAsBytesSync(),path:'selected.png')]))));
+  await t.pumpAndSettle();expect(t.takeException(),isNull);
+  Future<void> capture(String name)async{await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('compose-short-shot'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('/downloads/sanjaal-compose-short-$name.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});}
+  await capture('top');
+  await t.ensureVisible(find.byType(TextField).first);await t.pumpAndSettle();await capture('input');
+  await t.ensureVisible(find.text('Remove media'));await t.pumpAndSettle();expect(find.text('Remove media').hitTestable(),findsOneWidget);
+  await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('compose-short-shot'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('/downloads/sanjaal-compose-short.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});
+  await t.tap(find.text('Remove media'));await t.pumpAndSettle();expect(t.takeException(),isNull);await t.pumpWidget(const SizedBox());
+ });
+ testWidgets('story audience and share controls stay reachable in short keyboard viewport large text',(t)async{
+  t.view.physicalSize=const Size(320,320);t.view.devicePixelRatio=1;addTearDown(t.view.reset);
+  for(final f in [('Roboto','${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf'),('MaterialIcons','${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf')]){await (FontLoader(f.$1)..addFont(Future.value(ByteData.sublistView(File(f.$2).readAsBytesSync())))).load();}
+  final session=Session()..user={'public_id':'a'};session.protectedStoriesEnabled=true;
+  await t.pumpWidget(RepaintBoundary(key:const ValueKey('compose-short-shot'),child:MaterialApp(debugShowCheckedModeBanner:false,theme:buildTheme(Brightness.light,fontFamily:'Roboto'),builder:(c,w)=>MediaQuery(data:MediaQuery.of(c).copyWith(textScaler:const TextScaler.linear(1.8),viewInsets:const EdgeInsets.only(bottom:160)),child:w!),home:StoryComposePage(session:session,isVideo:false,file:XFile.fromData(File('test/fixtures/ridge.png').readAsBytesSync(),path:'selected.png')))));
+  await t.pumpAndSettle();expect(t.takeException(),isNull);
+  Future<void> capture(String name)async{await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('compose-short-shot'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('/downloads/sanjaal-story-short-$name.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});}
+  await capture('top');
+  await t.ensureVisible(find.byType(TextField).first);await t.pumpAndSettle();await capture('input');
+  await t.ensureVisible(find.text('Followers'));await t.pumpAndSettle();expect(find.text('Followers').hitTestable(),findsOneWidget);await capture('audience');
+  await t.ensureVisible(find.text('Share story'));await t.pumpAndSettle();expect(find.text('Share story').hitTestable(),findsOneWidget);
+  await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('compose-short-shot'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('/downloads/sanjaal-story-short.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});
+  expect(find.text('Followers'),findsOneWidget);expect(t.takeException(),isNull);await t.pumpWidget(const SizedBox());
+ });
+ testWidgets('overlapping compose media callbacks open one picker and recover after Back',(t)async{
+  final data=(await t.runAsync(()=>seed()))!;final session=Session()..user={'public_id':'a'};final routes=PickerRoutes();
+  await t.pumpWidget(MaterialApp(navigatorObservers:[routes],home:ComposePage(session:session,initialMediaDraft:data.$1,savedMediaFiles:data.$2)));await t.pumpAndSettle();
+  final photos=t.widget<TextButton>(find.widgetWithText(TextButton,'Change photos')).onPressed!;final reel=t.widget<TextButton>(find.widgetWithText(TextButton,'Reel')).onPressed!;photos();reel();await t.pump();await t.pump(const Duration(milliseconds:400));
+  expect(routes.pushes,2);expect(find.byType(MediaLibraryPage),findsOneWidget);
+  t.state<NavigatorState>(find.byType(Navigator).first).pop();await t.pumpAndSettle();
+  await t.tap(find.text('Reel'));await t.pump();await t.pump(const Duration(milliseconds:400));expect(routes.pushes,3);
+  t.state<NavigatorState>(find.byType(Navigator).first).pop();await t.pumpAndSettle();await t.pumpWidget(const SizedBox());expect(t.takeException(),isNull);
+ });
+ testWidgets('replacement photo with identical picker path must be saved before restored draft Post',(t)async{
+  final data=(await t.runAsync(()=>seed()))!;final original=await data.$2.single.readAsBytes();
+  final first=XFile.fromData(original,path:'selected-photo.png',name:'selected-photo.png');
+  final session=CapturedMediaSession()..user={'public_id':'a'};
+  await t.pumpWidget(MaterialApp(home:ComposePage(session:session,initialMediaDraft:data.$1,savedMediaFiles:[first])));await t.pumpAndSettle();
+  await t.tap(find.text('Change photos'));await t.pump();await t.pump(const Duration(milliseconds:400));expect(find.byType(MediaLibraryPage),findsOneWidget);
+  final replacement=XFile.fromData(Uint8List.fromList([1,2,3]),path:'selected-photo.png',name:'selected-photo.png');
+  t.state<NavigatorState>(find.byType(Navigator).first).pop([CreatorMedia(replacement,isVideo:false)]);await t.pumpAndSettle();
+  await t.tap(find.widgetWithText(FilledButton,'Post'));await t.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:60)));await t.pumpAndSettle();
+  expect(session.sent,isNull);expect(find.textContaining('Save media changes before posting'),findsOneWidget);
+  expect((await t.runAsync(()=>const CreatorMediaDraftStore().read('a')))!.single.attempted,isFalse);
+  await t.pumpWidget(const SizedBox());await t.pumpAndSettle();expect(t.takeException(),isNull);
+ });
+ testWidgets('editing post text does not reread unchanged selected photo preview',(t)async{
+  final session=CapturedMediaSession()..user={'public_id':'a'};final file=CountedPreviewFile(File('test/fixtures/ridge.png').readAsBytesSync());
+  final draft=CreatorMediaDraft('fixture','revision','Selected photo',false,false,['selected.png'],[file.bytes.length]);
+  await t.pumpWidget(MaterialApp(home:ComposePage(session:session,initialMediaDraft:draft,savedMediaFiles:[file])));await t.pumpAndSettle();expect(file.reads,1);
+  for(final text in ['First edit','Second edit','Third edit']){await t.enterText(find.byType(TextField).first,text);await t.pumpAndSettle();}
+  expect(file.reads,1);expect(session.sent,isNull);await t.pumpWidget(const SizedBox());await t.pumpAndSettle();expect(t.takeException(),isNull);
+ });
+ testWidgets('repeated media delete opens one confirmation and Keep preserves encrypted copy',(t)async{
+  await t.runAsync(()=>seed());final session=Session()..user={'public_id':'a'};
+  await t.pumpWidget(MaterialApp(home:CreatorDraftsPage(session:session)));await t.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:60)));await t.pumpAndSettle();
+  final remove=t.widget<IconButton>(find.byWidgetPredicate((w)=>w is IconButton && w.tooltip=='Delete draft')).onPressed!;remove();remove();await t.pumpAndSettle();
+  await t.tap(find.text('Keep'));await t.pumpAndSettle();expect(find.byType(AlertDialog),findsNothing);
+  final saved=await t.runAsync(()=>const CreatorMediaDraftStore().read('a'));expect(saved!.length,1);
+  final files=await t.runAsync(()=>const CreatorMediaDraftStore().open('a',saved.single));expect(files!.length,1);expect(t.takeException(),isNull);
+  await t.pumpWidget(const SizedBox());await t.pumpAndSettle();
+ });
+ testWidgets('unreadable compose photo preview remains removable without posting',(t)async{
+  t.view.physicalSize=const Size(320,640);t.view.devicePixelRatio=1;addTearDown(t.view.reset);
+  for(final f in [('Roboto','${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf'),('MaterialIcons','${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf')]){await (FontLoader(f.$1)..addFont(Future.value(ByteData.sublistView(File(f.$2).readAsBytesSync())))).load();}
+  final session=CapturedMediaSession()..user={'public_id':'a'};
+  final draft=CreatorMediaDraft('fixture','revision','Selected photo',false,false,['selected.png'],[3]);
+  await t.pumpWidget(RepaintBoundary(key:const ValueKey('photo-preview-shot'),child:MaterialApp(debugShowCheckedModeBanner:false,theme:buildTheme(Brightness.light,fontFamily:'Roboto'),home:ComposePage(session:session,initialMediaDraft:draft,savedMediaFiles:[XFile.fromData(Uint8List.fromList([1,2,3]),path:'selected.png')]))));
+  await t.pumpAndSettle();expect(t.takeException(),isNull);
+  expect(find.text('Photo preview unavailable'),findsOneWidget);expect(find.text('Remove media').hitTestable(),findsOneWidget);
+  await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('photo-preview-shot'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('/downloads/sanjaal-compose-photo-preview.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});
+  await t.tap(find.text('Remove media'));await t.pumpAndSettle();expect(find.text('Photo preview unavailable'),findsNothing);expect(session.sent,isNull);
+  await t.pumpWidget(const SizedBox());await t.pumpAndSettle();expect(t.takeException(),isNull);
+ });
+ testWidgets('missing compose photo file shows recovery instead of an empty preview',(t)async{
+  t.view.physicalSize=const Size(320,640);t.view.devicePixelRatio=1;addTearDown(t.view.reset);
+  for(final f in [('Roboto','${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf'),('MaterialIcons','${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf')]){await (FontLoader(f.$1)..addFont(Future.value(ByteData.sublistView(File(f.$2).readAsBytesSync())))).load();}
+  final session=CapturedMediaSession()..user={'public_id':'a'};
+  final draft=CreatorMediaDraft('fixture','revision','Selected photo',false,false,['selected.png'],[3]);
+  await t.pumpWidget(RepaintBoundary(key:const ValueKey('photo-preview-shot'),child:MaterialApp(debugShowCheckedModeBanner:false,theme:buildTheme(Brightness.light,fontFamily:'Roboto'),home:ComposePage(session:session,initialMediaDraft:draft,savedMediaFiles:[XFile('${root.path}/missing-photo.png')]))));
+  await t.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:40)));await t.pumpAndSettle();expect(t.takeException(),isNull);
+  expect(find.text('Photo preview unavailable'),findsOneWidget);expect(find.text('Remove media').hitTestable(),findsOneWidget);
+  await t.runAsync(()async{final im=await t.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('photo-preview-shot'))).toImage(pixelRatio:2);final data=await im.toByteData(format:ui.ImageByteFormat.png);File('/downloads/sanjaal-compose-photo-missing.png').writeAsBytesSync(data!.buffer.asUint8List());im.dispose();});
+  await t.tap(find.text('Remove media'));await t.pumpAndSettle();expect(find.text('Photo preview unavailable'),findsNothing);expect(session.sent,isNull);
+  await t.pumpWidget(const SizedBox());await t.pumpAndSettle();expect(t.takeException(),isNull);
+ });
  testWidgets('unreadable text index leaves encrypted media accessible and unchanged',(t)async{
   final data=(await t.runAsync(()=>seed()))!;
   final key='creator_text_drafts_v1_${sha256.convert(utf8.encode('a'))}';

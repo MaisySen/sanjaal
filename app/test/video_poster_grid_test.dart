@@ -49,9 +49,9 @@ void main() {
         if(r.url.path.endsWith('/oauth/token'))return http.Response(jsonEncode({'access_token':'fixture','expires_in':3600}),200);
         if(r.url.path.endsWith('/auth/me'))return http.Response(jsonEncode({'user':{'public_id':'fixture'}}),200);
         return http.Response(jsonEncode({'data':[
-          {'public_id':'poster','kind':'reel','body':null,'media':[{'type':'video','url':'https://fixture.invalid/clip.mp4','thumbnail_url':'https://fixture.invalid/poster.jpg'}]},
-          {'public_id':'legacy','kind':'reel','body':null,'media':[{'type':'video','url':'https://fixture.invalid/legacy.mp4'}]},
-          {'public_id':'photo','kind':'post','body':'Photo','media':[{'type':'image','url':'https://fixture.invalid/photo.jpg'}]},
+          {'public_id':'poster','author':{'public_id':'writer','username':'writer'},'kind':'reel','body':null,'media':[{'type':'video','url':'https://fixture.invalid/clip.mp4','thumbnail_url':'https://fixture.invalid/poster.jpg'}]},
+          {'public_id':'legacy','author':{'public_id':'writer','username':'writer'},'kind':'reel','body':null,'media':[{'type':'video','url':'https://fixture.invalid/legacy.mp4'}]},
+          {'public_id':'photo','author':{'public_id':'writer','username':'writer'},'kind':'post','body':'Photo','media':[{'type':'image','url':'https://fixture.invalid/photo.jpg'}]},
         ],'next_cursor':null}),200);
       }));
     });

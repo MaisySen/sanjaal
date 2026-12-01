@@ -9,6 +9,9 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sanjaal/api.dart';
 import 'package:sanjaal/main.dart';
+import 'package:sanjaal/profile_pages.dart';
+import 'package:sanjaal/upload_center.dart';
+import 'package:sanjaal/feed_page.dart' show FeedList, FeedListState;
 import 'package:sanjaal/glass_nav.dart';
 import 'package:sanjaal/reels_page.dart';
 import 'package:sanjaal/stories_page.dart';
@@ -16,7 +19,7 @@ import 'package:sanjaal/feed_page.dart' show ComposePage;
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> flush(WidgetTester t) async {
-  for (var i = 0; i < 3; i++) {
+  for (var i = 0; i < 6; i++) {
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
     await t.pump(const Duration(milliseconds: 100));
   }
@@ -56,6 +59,58 @@ class _PickedFixture extends ImagePickerPlatform {
 }
 
 void main() {
+  testWidgets('confirmed reel publish revision does not refetch or replace the viewed reel', (t) async {
+    Map<String,dynamic> reel(String id)=>{'public_id':id,'kind':'reel','body':id,'media':[],'author':{'public_id':'me','username':'fixture'}};
+    await fixture(t,(s,reads) async {
+      Future<void> show(int revision) async {
+        await t.pumpWidget(MaterialApp(home:ReelsPage(session:s,active:true,contentRevision:revision)));
+        await flush(t);
+      }
+      await show(0);
+      final dynamic state=t.state(find.byType(ReelsPage));
+      state.pager.jumpToPage(2); await t.pumpAndSettle();
+      expect(state.reels[state.index]['public_id'],'existing-2');
+      final center=UploadCenter.of(s);
+      center.confirmedPosts.insert(0,reel('confirmed-new')); center.revision++; center.notifyListeners();
+      await t.pumpAndSettle();
+      expect(state.reels[state.index]['public_id'],'existing-2',reason:'upload listener itself preserves the current reel');
+      await show(1); await t.pumpAndSettle();
+      final count=reads.where((u)=>u.path.endsWith('/posts') && u.queryParameters['kind']=='reel').length;
+      final current=state.reels[state.index]['public_id'];
+      expect({'listGets':count,'current':current},{'listGets':1,'current':'existing-2'});
+      expect(t.takeException(),isNull);
+    },onRequest:(r) async => r.url.queryParameters['kind']=='reel'?json({'data':[for(var i=0;i<4;i++)reel('existing-$i')],'next_cursor':null}):null);
+  });
+  testWidgets('own profile publish revision retains visited reel list without another fetch', (t) async {
+    var profileReads=0;
+    await fixture(t, (s, reads) async {
+      Future<void> show(int revision) async {
+        await t.pumpWidget(MaterialApp(theme: buildTheme(Brightness.light), home: MePage(session:s,contentRevision:revision)));
+        await flush(t);
+      }
+      int profileLists() => reads.where((u)=>u.path.endsWith('/posts') && u.queryParameters['username']=='fixture').length;
+      await show(0);
+      await t.tap(find.descendant(of:find.byType(ProfilePosts),matching:find.bySemanticsLabel('Reels')).last);
+      await flush(t);
+      expect(profileLists(),2);
+      final profiles=t.stateList(find.byType(ProfilePosts)).toList();
+      expect((profiles.single as dynamic).tab,1);
+      expect(find.text('4'),findsWidgets);
+      final before=t.stateList<FeedListState>(find.byType(FeedList,skipOffstage:false)).toList();
+      await show(1);
+      expect(profileLists(),2,reason:'publishing must not discard and refetch already retained profile lists');
+      final after=t.stateList<FeedListState>(find.byType(FeedList,skipOffstage:false)).toList();
+      expect(after.length,before.length);
+      for(var i=0;i<before.length;i++) { expect(identical(before[i],after[i]),isTrue); }
+      expect((t.state(find.byType(ProfilePosts)) as dynamic).tab,1,reason:'Reels stays selected while counts refresh');
+      expect(profileReads,2,reason:'one initial counts fetch and exactly one publish counts refresh');
+      expect(find.text('9'),findsWidgets);
+      expect(t.takeException(),isNull);
+    },onRequest:(r) async {
+      if(r.url.path.endsWith('/users/fixture')) return json({'user':{'public_id':'me','username':'fixture','posts_count':++profileReads==1?4:9}});
+      return null;
+    });
+  });
   testWidgets('startup loads only the visible Home data and unread summary', (t) async {
     await fixture(t, (s, reads) async {
       await t.pumpWidget(MaterialApp(theme: buildTheme(Brightness.light), home: HomeShell(session: s)));

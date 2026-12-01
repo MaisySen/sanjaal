@@ -43,6 +43,7 @@ class _FollowListPageState extends State<FollowListPage>
   String? _next;
   String? _error;
   bool _busy = false;
+  bool _refreshQueued = false;
   bool _opening = false;
   bool _failedMore = false;
   int _revision = 0;
@@ -52,6 +53,7 @@ class _FollowListPageState extends State<FollowListPage>
     _next = null;
     _error = null;
     _busy = false;
+    _refreshQueued = false;
     _opening = false;
     _revision++;
   }
@@ -65,9 +67,12 @@ class _FollowListPageState extends State<FollowListPage>
   Future<void> _load({bool more = false}) async {
     if (!mounted ||
         !sessionActive ||
-        _busy ||
         !widget.session.followListsEnabled ||
         (more && _next == null)) {
+      return;
+    }
+    if (_busy) {
+      if (!more) _refreshQueued = true;
       return;
     }
     final revision = ++_revision;
@@ -145,6 +150,10 @@ class _FollowListPageState extends State<FollowListPage>
     } finally {
       if (mounted && sessionActive && revision == _revision) {
         setState(() => _busy = false);
+        if (_refreshQueued) {
+          _refreshQueued = false;
+          await _load();
+        }
       }
     }
   }

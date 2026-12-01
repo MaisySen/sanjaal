@@ -393,7 +393,10 @@ void main() {
         await Link(revision.path).create(outside.path);
         await expectLater(store.open('a', d), throwsStateError);
         expect(await protected.readAsString(), 'keep');
-        await store.remove('a', d);
+        // Recovery preparation refuses the unsafe revision rather than
+        // bypassing it. The protected target and indexed draft remain intact.
+        await expectLater(store.remove('a', d), throwsStateError);
+        expect((await store.read('a')).single.pendingDelete, isTrue);
         expect(await protected.readAsString(), 'keep');
       } finally {
         await outside.delete(recursive: true);

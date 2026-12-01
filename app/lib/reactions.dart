@@ -32,6 +32,7 @@ class _ReactionButtonState extends State<ReactionButton> with SessionBoundState<
   @override Session get viewSession=>widget.session;
   late final String _openingPost=widget.post['public_id'] as String;
   Route<dynamic>? _picker;
+  bool _picking = false;
   void _closePicker(){final route=_picker;_picker=null;Future.microtask((){if(route!=null && route.isActive)route.navigator?.removeRoute(route);});}
   @override void sessionRetired(){_closePicker();}
   @override void dispose(){_closePicker();super.dispose();}
@@ -40,12 +41,22 @@ class _ReactionButtonState extends State<ReactionButton> with SessionBoundState<
   late int count = (widget.post['likes_count'] as num?)?.toInt() ?? 0;
   bool busy = false;
 
+  @override
+  void didUpdateWidget(ReactionButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (sessionActive && !busy && !identical(oldWidget.post, widget.post)) {
+      mine = widget.post['my_reaction'] as String? ?? (widget.post['liked'] == true ? 'like' : null);
+      count = (widget.post['likes_count'] as num?)?.toInt() ?? 0;
+    }
+  }
+
   String get id => widget.post['public_id'] as String;
 
   Future<void> _set(String? type) async {
     if (!mounted || !sessionActive || busy) return;
     busy = true;
     HapticFeedback.lightImpact();
+    final sourcePost = widget.post;
     final oldMine = mine;
     final oldCount = count;
     setState(() {
@@ -56,17 +67,25 @@ class _ReactionButtonState extends State<ReactionButton> with SessionBoundState<
     try {
       final j = await widget.session.call(type == null ? 'DELETE' : 'POST', '/posts/$id/reaction',
           body: type == null ? null : {'type': type}) as Map<String, dynamic>;
+      final confirmedMine = j['my_reaction'];
+      final confirmedCount = j['likes_count'];
+      if (!j.containsKey('my_reaction') ||
+          (confirmedMine != null && !reactionKinds.contains(confirmedMine)) ||
+          confirmedCount is! int || confirmedCount < 0) {
+        throw ApiError('Could not confirm this reaction. Refresh to check.', 502);
+      }
       if (mounted && sessionActive) {
         setState(() {
-          mine = j['my_reaction'] as String?;
-          count = (j['likes_count'] as num?)?.toInt() ?? count;
+          mine = confirmedMine as String?;
+          count = confirmedCount;
         });
       }
     } catch (e) {
       if (mounted && sessionActive) {
         setState(() {
-          mine = oldMine;
-          count = oldCount;
+          final replaced = !identical(sourcePost, widget.post);
+          mine = replaced ? widget.post['my_reaction'] as String? ?? (widget.post['liked'] == true ? 'like' : null) : oldMine;
+          count = replaced ? (widget.post['likes_count'] as num?)?.toInt() ?? 0 : oldCount;
         });
         showError(context, e);
       }
@@ -76,7 +95,9 @@ class _ReactionButtonState extends State<ReactionButton> with SessionBoundState<
   }
 
   Future<void> _pick() async {
-    if(!mounted || !sessionActive || busy)return;
+    if(!mounted || !sessionActive || busy || _picking || ModalRoute.of(context)?.isCurrent != true)return;
+    _picking = true;
+    try {
     HapticFeedback.mediumImpact();
     final chosen = await showReviewedGlassSheet<String>(
       context: context,
@@ -85,8 +106,10 @@ class _ReactionButtonState extends State<ReactionButton> with SessionBoundState<
         return SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
+          child: SingleChildScrollView(child: Wrap(
+            alignment: WrapAlignment.spaceAround,
+            spacing: 4,
+            runSpacing: 8,
             children: [
               for (final k in reactionKinds)
                 InkWell(
@@ -98,12 +121,13 @@ class _ReactionButtonState extends State<ReactionButton> with SessionBoundState<
                   ),
                 ),
             ],
-          ),
+          )),
         ),
       );},
     );
     _picker=null;
     if (chosen != null && mounted && sessionActive) _set(chosen);
+    } finally { _picking = false; }
   }
 
   @override

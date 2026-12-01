@@ -45,6 +45,14 @@ Future<void> shot(WidgetTester t, String name) async {
     File('test/renders/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
   });
 }
+class RecoveringStoryFile extends XFile {
+  RecoveringStoryFile():super('/fixture.png');
+  int reads=0;
+  @override Future<Uint8List> readAsBytes() async {
+    if(++reads==1)throw const FileSystemException('Transient fixture read');
+    return photo;
+  }
+}
 void main() {
   setUpAll(() async {
     final f = File('${Platform.environment['FLUTTER_ROOT'] ?? ''}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf');
@@ -57,6 +65,49 @@ void main() {
     canvas.drawRect(const Rect.fromLTWH(0,0,400,600),Paint()..shader=ui.Gradient.linear(Offset.zero,const Offset(0,600), const [Color(0xFF16254F),Color(0xFFD9708A),Color(0xFFF2B77A)],const [0,0.6,1]));
     canvas.drawPath(Path()..moveTo(0,500)..lineTo(120,240)..lineTo(220,380)..lineTo(310,200)..lineTo(400,500)..lineTo(400,600)..lineTo(0,600)..close(),Paint()..color=const Color(0xFF1B1F2A));
     final image=await rec.endRecording().toImage(400,600); photo=(await image.toByteData(format:ui.ImageByteFormat.png))!.buffer.asUint8List();
+  });
+  testWidgets('unreadable selected story can retry its preview without losing caption or sharing', (t) async {
+    final file=RecoveringStoryFile();var writes=0;
+    await fixture(t,(s)=>StoryComposePage(session:s,file:file,isVideo:false),() async {
+      expect(find.text('File could not be read'),findsOneWidget);
+      await t.enterText(find.byType(TextField),'Retain this caption');
+      await t.ensureVisible(find.text('Retry preview'));
+      await t.tap(find.text('Retry preview'));await flush(t);
+      expect(file.reads,2);expect(find.text('File could not be read'),findsNothing);
+      expect(find.byType(Image),findsOneWidget);expect(find.text('Retain this caption'),findsOneWidget);
+      expect(writes,0);expect(t.takeException(),isNull);
+    },respond:(_) async {writes++;return json({});});
+  });
+  for(final language in ['en','ne']) {
+    testWidgets('story preview read recovery readable $language small large text', (t) async {
+      t.view.physicalSize=const Size(320,640);t.view.devicePixelRatio=1;addTearDown(t.view.reset);
+      await fixture(t,(s)=>StoryComposePage(session:s,file:RecoveringStoryFile(),isVideo:false),() async {
+        final retry=find.text(t_('Retry preview'));
+        await Scrollable.ensureVisible(t.element(find.text(t_('File could not be read'))),alignment:0.25);await t.pumpAndSettle();
+        expect(retry.hitTestable(),findsOneWidget);expect(t.takeException(),isNull);
+        await shot(t,'story_preview_recovery_$language');
+        final audienceNotice=find.text(t_('Hidden people and blocked people cannot view it. People can save what they see.'));
+        await Scrollable.ensureVisible(t.element(audienceNotice),alignment:1);await t.pumpAndSettle();
+        final follower=find.text(t_('Followers'));
+        expect(t.getBottomRight(audienceNotice).dy,lessThanOrEqualTo(t.getTopLeft(follower).dy));
+        expect(t.getTopLeft(audienceNotice).dy,greaterThanOrEqualTo(56));
+        expect(t.takeException(),isNull);
+        await shot(t,'story_preview_recovery_${language}_audience');
+      },language:language,scale:1.8,brightness:language=='en'?Brightness.light:Brightness.dark);
+    });
+  }
+  testWidgets('Share on unreadable story keeps preview recovery available without sending', (t) async {
+    final file=RecoveringStoryFile();var writes=0;
+    await fixture(t,(s)=>StoryComposePage(session:s,file:file,isVideo:false),() async {
+      await t.enterText(find.byType(TextField),'Keep after preflight');
+      await t.tap(find.text('Share story'));await flush(t);
+      expect(writes,0);
+      final retry=find.text('Retry preview');await t.ensureVisible(retry);
+      await t.tap(retry);await flush(t);
+      expect(file.reads,2);expect(find.text('File could not be read'),findsNothing);
+      expect(find.text('Keep after preflight'),findsOneWidget);expect(writes,0);
+      expect(t.takeException(),isNull);
+    },respond:(_) async {writes++;return json({});});
   });
   testWidgets('empty post can leave without a discard prompt', (t) async {
     await fixture(t,(s)=>ComposePage(session:s),() async {

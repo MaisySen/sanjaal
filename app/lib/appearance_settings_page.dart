@@ -13,17 +13,15 @@ class AppearanceSettingsPage extends StatefulWidget {
 
 class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
   bool saving = false;
-  bool failed = false;
   Future<void> choose(ThemeMode mode) async {
     if (saving) return;
     setState(() {
       saving = true;
-      failed = false;
     });
     try {
       await prefs.setMode(mode);
     } catch (_) {
-      if (mounted) setState(() => failed = true);
+      // Store-owned failure status remains visible after reopening.
     } finally {
       if (mounted) setState(() => saving = false);
     }
@@ -44,7 +42,7 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
       body: ListView(
         children: [
           if (saving) const LinearProgressIndicator(),
-          if (failed)
+          if (prefs.modeSaveFailed)
             Padding(
               padding: const EdgeInsets.all(20),
               child: Semantics(

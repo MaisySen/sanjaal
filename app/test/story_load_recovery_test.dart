@@ -8,7 +8,7 @@ import 'profile_journey_test.dart' as review;
 
 void main() {
   setUpAll(() async {
-    for (final entry in [('Roboto', '/tmp/sj-flutter-sdk/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf'), ('NotoDev', 'assets/fonts/NotoSansDevanagari.ttf')]) {
+    for (final entry in [('Roboto', '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf'), ('NotoDev', 'assets/fonts/NotoSansDevanagari.ttf')]) {
       final bytes = File(entry.$2).readAsBytesSync();
       final loader = FontLoader(entry.$1)..addFont(Future.value(ByteData.sublistView(bytes)));
       await loader.load();

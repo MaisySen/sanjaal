@@ -4,11 +4,6 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
-import 'package:flutter_webrtc/src/native/media_stream_track_impl.dart'
-    as platform;
-import 'package:flutter_webrtc/src/native/media_stream_impl.dart' as platform;
-import 'package:flutter_webrtc/src/native/rtc_peerconnection_impl.dart'
-    as platform;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 import 'package:livekit_client/livekit_client.dart' as lk;
@@ -382,8 +377,26 @@ void main() {
       failing = null;
       messenger.setMockMethodCallHandler(channel, (call) async {
         operations.add(call.method);
-        if (call.method == failing)
+        if (call.method == failing) {
           throw PlatformException(code: 'synthetic-native-failure');
+        }
+        if (call.method == 'getUserMedia') {
+          return {
+            'streamId': 'synthetic-stream',
+            'audioTracks': [
+              {
+                'id': 'synthetic-track',
+                'label': 'fixture',
+                'kind': 'audio',
+                'enabled': true,
+              },
+            ],
+            'videoTracks': [],
+          };
+        }
+        if (call.method == 'createPeerConnection') {
+          return {'peerConnectionId': 'synthetic-peer'};
+        }
         return null;
       });
       messenger.setMockMethodCallHandler(
@@ -398,21 +411,12 @@ void main() {
     tearDown(() {
       messenger.setMockMethodCallHandler(channel, null);
     });
-    lk.LocalAudioTrack actualTrack() => lk.LocalAudioTrack(
-      lk.TrackSource.microphone,
-      platform.MediaStreamNative('synthetic-stream', 'local'),
-      platform.MediaStreamTrackNative(
-        'synthetic-track',
-        'fixture',
-        'audio',
-        true,
-        'local',
-      ),
-      const lk.AudioCaptureOptions(),
-    );
+    Future<lk.LocalAudioTrack> actualTrack() => lk.LocalAudioTrack.create();
     test('negative control: SDK dispose resolves despite real plugin track-stop error', () async {
       failing = 'trackDispose';
-      final track = actualTrack();
+      final track = await actualTrack();
+      expect(operations, contains('getUserMedia'));
+      expect(track.mediaStreamTrack.id, 'synthetic-track');
       expect(await track.dispose(), isTrue);
       expect(operations, contains('trackDispose'));
     });
@@ -423,7 +427,7 @@ void main() {
           failing = method;
           final room = _Room([]);
           (room.localParticipant! as _Participant).audio.add(
-            _Publication(actualTrack()),
+            _Publication(await actualTrack()),
           );
           final connection = NativeCallConnection(room: room);
           await expectLater(
@@ -438,7 +442,8 @@ void main() {
     test('adapter propagates actual plugin peer-close error', () async {
       failing = 'peerConnectionClose';
       final room = _Room([]);
-      final peer = platform.RTCPeerConnectionNative('synthetic-peer', {});
+      final peer = await rtc.createPeerConnection({});
+      expect(operations, contains('createPeerConnection'));
       room.engine.publisher = _Transport(peer);
       final connection = NativeCallConnection(room: room);
       await expectLater(
@@ -460,11 +465,12 @@ void main() {
       () async {
         final room = _Room([]);
         (room.localParticipant! as _Participant).audio.add(
-          _Publication(actualTrack()),
+          _Publication(await actualTrack()),
         );
         final connection = NativeCallConnection(room: room);
         await connection.stopCapture();
         await connection.stopCapture();
+        expect(operations.where((e) => e == 'getUserMedia').length, 1);
         expect(operations.where((e) => e == 'trackDispose').length, 1);
         expect(operations.where((e) => e == 'streamDispose').length, 1);
       },

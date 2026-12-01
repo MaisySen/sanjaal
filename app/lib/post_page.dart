@@ -63,8 +63,9 @@ class _PostPageState extends State<PostPage> with SessionBoundState<PostPage> {
       final next = (j['post'] as Map).cast<String, dynamic>();
       if (next['public_id'] != _openingPost ||
           next['author'] is! Map ||
+          ((next['author'] as Map)['avatar_url'] != null && (next['author'] as Map)['avatar_url'] is! String) ||
           next['media'] is! List ||
-          (next['media'] as List).any((m) => m is! Map<String, dynamic>) ||
+          (next['media'] as List).any((m) => m is! Map<String, dynamic> || m['url'] is! String) ||
           (next['hashtags'] != null && next['hashtags'] is! List) ||
           (next['comments_count'] != null && next['comments_count'] is! num) ||
           (next['likes_count'] != null && next['likes_count'] is! num) ||
@@ -87,19 +88,26 @@ class _PostPageState extends State<PostPage> with SessionBoundState<PostPage> {
     }
   }
 
+  Widget _notice(Widget child) => SafeArea(
+    top: false,
+    child: LayoutBuilder(builder: (_, bounds) => SingleChildScrollView(
+      child: ConstrainedBox(constraints: BoxConstraints(minHeight: bounds.maxHeight), child: child),
+    )),
+  );
+
   @override
   Widget build(BuildContext context) => !sessionActive
       ? retiredSessionView()
       : Scaffold(
           appBar: ReviewedAppBar(title: Text(t_('Post'))),
           body: unavailable
-              ? EmptyState(
+              ? _notice(EmptyState(
                   icon: Ph.info_outline,
                   title: t_('Post unavailable'),
                   hint: t_('This post was removed or is no longer available to you.'),
-                )
+                ))
               : error != null
-              ? EmptyState(
+              ? _notice(EmptyState(
                   icon: widget.session.offline
                       ? Ph.cloud_off
                       : Ph.error_outline,
@@ -108,7 +116,7 @@ class _PostPageState extends State<PostPage> with SessionBoundState<PostPage> {
                     onPressed: _load,
                     child: Text(t_('Try again')),
                   ),
-                )
+                ))
               : post == null
               ? const Center(child: CircularProgressIndicator())
               : SafeArea(

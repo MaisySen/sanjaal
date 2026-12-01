@@ -23,6 +23,7 @@ class _CallsPageState extends State<CallsPage> with SessionBoundState<CallsPage>
   List<Map<String, dynamic>> calls = [];
   bool loading = true;
   bool reading = false;
+  bool _refreshQueued = false;
   bool opening = false;
   String? error;
 
@@ -33,7 +34,8 @@ class _CallsPageState extends State<CallsPage> with SessionBoundState<CallsPage>
   }
 
   Future<void> _load() async {
-    if(!sessionActive || reading || !mounted) return;
+    if(!sessionActive || !mounted) return;
+    if(reading) { _refreshQueued = true; return; }
     setState(()=>reading=true);
     try {
       final j = await widget.session.call('GET', '/calls') as Map<String, dynamic>;
@@ -43,7 +45,15 @@ class _CallsPageState extends State<CallsPage> with SessionBoundState<CallsPage>
     } catch (e) {
       if (mounted && sessionActive) setState(() => error=e is ApiError?t_(e.message):t_('Calls could not be loaded.'));
     } finally {
-      if(mounted && sessionActive) setState((){loading=false;reading=false;});
+      if(mounted && sessionActive) {
+        setState((){loading=false;reading=false;});
+        if (_refreshQueued) {
+          _refreshQueued = false;
+          // A failed read keeps its visible error and Try again action instead of
+          // being silently replaced by an unrequested retry.
+          if (error == null) await _load();
+        }
+      }
     }
   }
 
@@ -60,7 +70,7 @@ class _CallsPageState extends State<CallsPage> with SessionBoundState<CallsPage>
     if (mounted && sessionActive) _load();
   }
 
-  @override void sessionRetired(){calls=[];error=null;}
+  @override void sessionRetired(){calls=[];error=null;_refreshQueued=false;}
   String _length(int s) => s <= 0 ? '' : (s >= 60 ? '${s ~/ 60}m ${s % 60}s' : '${s}s');
 
   @override

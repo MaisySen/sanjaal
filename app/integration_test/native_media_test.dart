@@ -212,9 +212,22 @@ void main() {
       // This is local file validity, never an upload or API publication assertion.
       expect(capture!.isVideo, false);
       capture = null;
-      await t.pump(const Duration(seconds: 1));
+      // Wait until the launcher is hit-testable again: the CapturePage pop
+      // transition can outlast a fixed pump on a janky emulator, and tapping
+      // mid-slide misses the button while the outgoing page still shows 'Video'.
+      await wait(
+        t,
+        () => find
+            .text('Open actual camera')
+            .hitTestable()
+            .evaluate()
+            .isNotEmpty,
+      );
       await t.tap(find.text('Open actual camera'));
-      await wait(t, () => find.text('Video').evaluate().isNotEmpty);
+      await wait(
+        t,
+        () => find.text('Video').hitTestable().evaluate().isNotEmpty,
+      );
       await t.tap(find.text('Video'));
       await wait(
         t,

@@ -59,7 +59,7 @@ jobs:
             name=$(echo "$spec" | cut -d: -f1); port=$(echo "$spec" | cut -d: -f2); db=$(echo "$spec" | cut -d: -f3); tfile=$(echo "$spec" | cut -d: -f4)
             dir=$(mktemp -d "/tmp/sj-${name}-pg.XXXXXXXX")
             mkdir -p "$dir/data" "$dir/socket"
-            chown -R 70:70 "$dir" && chmod 700 "$dir/data" && chmod 777 "$dir" "$dir/socket"
+            sudo chown -R 70:70 "$dir" && sudo chmod 700 "$dir/data" && sudo chmod 777 "$dir" "$dir/socket"
             docker run -d --name "sj-${name}-pg" -e POSTGRES_USER=sanjaal -e POSTGRES_PASSWORD=local-fixture-only -e POSTGRES_DB="$db" -e PGDATA="$dir/data" -v "$dir:$dir" -p "$port:5432" "$PG_IMAGE" -c unix_socket_directories="$dir/socket"
             ready=0; for i in $(seq 1 60); do docker exec "sj-${name}-pg" pg_isready -U sanjaal -d "$db" -q && ready=1 && break; sleep 1; done
             test "$ready" = 1

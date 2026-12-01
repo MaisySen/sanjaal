@@ -31,8 +31,16 @@ if ($action==='prepare') {
     [$push]=$run(['push',$fixture.'/sanjaal-fixture.png','/sdcard/Pictures/sanjaal-fixture.png']);$results['seed_push']=$push;
     [$scan]=$run(['shell','am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file:///sdcard/Pictures/sanjaal-fixture.png']);$results['seed_scan']=$scan;
 }
-[, $window]=$run(['shell','dumpsys','window']);
-$focused=preg_match('/mCurrentFocus=[^\r\n]*au\.fintex\.sanjaal\//',$window)===1;
+$focused=false;$window='';
+// Same slow-emulator patience as the native tap bridge: wait for focus up to
+// 30s, re-raising the throwaway app if the launcher is busy.
+for ($i=0;$i<150;$i++) {
+    [, $window]=$run(['shell','dumpsys','window']);
+    $focused=preg_match('/mCurrentFocus=[^\r\n]*au\.fintex\.sanjaal\//',$window)===1;
+    if ($focused) break;
+    if ($i>0 && $i%25===0) $run(['shell','am','start','-n','au.fintex.sanjaal/.MainActivity']);
+    usleep(200000);
+}
 file_put_contents($dir.'/native_media_'.$action.'_window.txt',$window);
 [$capture,$bytes]=$run(['exec-out','screencap','-p']);
 if($capture===0)file_put_contents($dir.'/native_media_'.$action.'.png',$bytes);

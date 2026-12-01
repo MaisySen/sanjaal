@@ -40,10 +40,15 @@ if ($prepare) {
     [$grant, $out, $err] = $run(['shell', 'pm', 'grant', 'au.fintex.sanjaal', 'android.permission.POST_NOTIFICATIONS']);
     $focused = false;
     $after = '';
-    for ($i = 0; $grant === 0 && $i < 20; $i++) {
+    // Slow CI emulators can leave the launcher ANR'd while the fixture app
+    // waits behind it; give focus up to 30s and re-raise the throwaway app.
+    for ($i = 0; $grant === 0 && $i < 150; $i++) {
         [, $after] = $run(['shell', 'dumpsys', 'window']);
         $focused = preg_match('/mCurrentFocus=[^\r\n]*au\.fintex\.sanjaal\//', $after) === 1;
         if ($focused) break;
+        if ($i > 0 && $i % 25 === 0) {
+            $run(['shell', 'am', 'start', '-n', 'au.fintex.sanjaal/.MainActivity']);
+        }
         usleep(200000);
     }
     file_put_contents($dir.'/native_window_after.txt', $after);

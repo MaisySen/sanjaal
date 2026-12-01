@@ -60,10 +60,13 @@ jobs:
             dir=$(mktemp -d "/tmp/sj-${name}-pg.XXXXXXXX")
             mkdir -p "$dir/socket"
             chmod 777 "$dir" "$dir/socket"
-            # Only the socket dir is bind-mounted; PGDATA stays container-local
-            # (the image entrypoint creates and chowns it itself) so no host
-            # uid dance can kill the container, and docker rm disposes the data.
-            docker run -d --name "sj-${name}-pg" -e POSTGRES_USER=sanjaal -e POSTGRES_PASSWORD=local-fixture-only -e POSTGRES_DB="$db" -e PGDATA="$dir/data" -v "$dir/socket:$dir/socket" -p "$port:5432" "$PG_IMAGE" -c unix_socket_directories="$dir/socket"
+            # PGDATA stays container-local (the entrypoint owns it). The socket
+            # dir is bind-mounted over the image's DEFAULT socket location so
+            # the entrypoint's own init psql and the final server agree on it;
+            # passing -c unix_socket_directories instead makes the entrypoint's
+            # psql miss the temp server and the container dies (round-9 logs).
+            # PGPORT is set so the socket filename and TCP port match $port.
+            docker run -d --name "sj-${name}-pg" -e POSTGRES_USER=sanjaal -e POSTGRES_PASSWORD=local-fixture-only -e POSTGRES_DB="$db" -e PGDATA="$dir/data" -e PGPORT="$port" -v "$dir/socket:/var/run/postgresql" -p "$port:$port" "$PG_IMAGE"
             ready=0; for i in $(seq 1 60); do docker exec "sj-${name}-pg" pg_isready -U sanjaal -d "$db" -q && ready=1 && break; sleep 1; done
             if [ "$ready" != 1 ]; then
               echo "disposable postgres $name failed to become ready; container logs:"

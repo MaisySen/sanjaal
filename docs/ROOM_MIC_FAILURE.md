@@ -30,7 +30,14 @@ old-source negative confirms missing disable after failed enable. Next candidate
 also bounds/scrolls the room error text and fixes Back below it. Four actual
 RoomView smallportrait/landscape light/dark1.8x tests require visible actionable
 exit, hidden media controls, final warning line readable and real route pop.
-An old-layout negative must reproduce overflow. No actual microphone state is
+An old-layout negative must reproduce overflow. The layout negative
+synthesizes the regression with .github/ci/regress_room_failure_layout.py,
+which restores the historical unbounded Center layout in the current
+lib/rooms_page.dart; it replaced the pinned b6cbf87 swap after RoomView's
+constructor changed and the focused test was parameterized ('uncertain room
+end=$endWarning ...'). The two room_microphone.dart pinned-source negatives
+(b6cbf87, afd8be6) still compile and fail as intended. Reviewed against the
+actual workflow change before updating. No actual microphone state is
 claimed from these offline contracts.
 
 6e0e76f verified79focused/1141full(one live-only skip),26restored. Both

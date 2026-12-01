@@ -67,9 +67,9 @@ jobs:
         run: |
           cp lib/rooms_page.dart /tmp/room-exit-protected.dart
           trap 'cp /tmp/room-exit-protected.dart lib/rooms_page.dart' EXIT
-          git show b6cbf8771f36dee3717916e5cc64b16ec0c07b16:app/lib/rooms_page.dart > lib/rooms_page.dart
+          python3 ../.github/ci/regress_room_failure_layout.py
           set +e
-          timeout --kill-after=10s 90 flutter test test/room_failure_layout_test.dart --plain-name 'uncertain room microphone keeps exit reachable landscape=false light' --reporter expanded > layout-negative.log 2>&1
+          timeout --kill-after=10s 90 flutter test test/room_failure_layout_test.dart --plain-name 'uncertain room end=false keeps exit reachable landscape=false light' --reporter expanded > layout-negative.log 2>&1
           result=$?
           set -e
           test "$result" -ne 0

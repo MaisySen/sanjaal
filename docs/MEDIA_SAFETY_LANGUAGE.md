@@ -18,7 +18,12 @@ checks known fixed labels and preserves an unknown service detail.
 Historical cb3093d CallView and RoomView sources must each fail the Nepali-warning
 regression; restored sources must pass before the whole suite. Actual screenshot
 inspection remains required. Coverage and glyph rendering do not replace native
-Nepali editorial review. No real call, room, hardware or network is involved.
+Nepali editorial review. The two historical language negatives now synthesize
+the regression with .github/ci/regress_safety_translation.py (drops the t_()
+wrapper on the warning in current lib/call_view.dart / lib/rooms_page.dart);
+they replaced the pinned cb3093d4 swaps after those revisions stopped
+compiling against the current tree. Reviewed against the actual workflow
+change before updating. No real call, room, hardware or network is involved.
 
 Initial candidate747e44c passed85focused/1175full(one live-only skip),17restored
 and both historical negatives. Initial16 images were inspected; Nepali call

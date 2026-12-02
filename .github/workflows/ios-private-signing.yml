@@ -1,61 +1,151 @@
-name: Sanjaal exact private build upload
+name: Sanjaal iOS TestFlight (gated)
 on:
   push:
     branches: [ios-private-signing]
 permissions:
   contents: read
-  actions: read
 concurrency:
-  group: sanjaal-private-signing
+  group: sanjaal-testflight-v4
   cancel-in-progress: false
 jobs:
-  upload:
-    if: github.repository == 'MaisySen/sanjaal' && github.ref == 'refs/heads/ios-private-signing'
+  archive:
+    if: github.repository == 'MaisySen/sanjaal' && github.ref == 'refs/heads/ios-private-signing' && contains(github.event.head_commit.message, '[ios-go:7af8bad930ae]') && contains(github.event.head_commit.message, '[owner-compliance-confirmed]') && contains(github.event.head_commit.message, '[owner-2fa-ready]')
     environment: sanjaal-private-signing
     runs-on: macos-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
+    env:
+      SOURCE_SHA: 7af8bad930ae0ce23e0949178780e80249722644
+      TEAM_ID: B85KQRQZW7
+      PROFILE_UUID: 7ffa720f-5565-4125-87d3-5881862f317f
+      PROFILE_NAME: Sanjaal-Private-AppStore-20261121
+      CERT_SHA256: 71AF69FDFE928791EF38FAA38C00FBC1807301146CFA1DA1A6C007D6BF88549F
     steps:
-      - name: Upload the exact audited IPA to Apple, no rebuild or release
+      - name: Check out exact accepted source, never branch or PR input
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 7af8bad930ae0ce23e0949178780e80249722644
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          channel: stable
+          flutter-version: '3.50.0'
+          cache: false
+      - name: Verify source and preserve unanswered export declaration
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          xcodebuild -version
+          flutter --version
+      - name: Prepare exact release build without a signing credential present
+        working-directory: app
+        run: |
+          set -euo pipefail
+          flutter pub get
+          flutter build ios --release --no-codesign --dart-define=API_BASE_URL=https://sanjaal-api.onrender.com/api/v1
+      - name: Import one approved identity into an ephemeral keychain
         env:
-          GH_ARTIFACT_TOKEN: ${{ github.token }}
-          SANJAAL_ARCHIVE_DECRYPT_KEY: ${{ secrets.SANJAAL_ARCHIVE_DECRYPT_KEY }}
+          SIGNING_P12_B64: ${{ secrets.SANJAAL_SIGNING_P12_B64 }}
+          SIGNING_PROFILE_B64: ${{ secrets.SANJAAL_SIGNING_PROFILE_B64 }}
+          SIGNING_P12_PASSWORD: ${{ secrets.SANJAAL_SIGNING_P12_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 - <<'PY'
+          import os,base64,pathlib,plistlib,hashlib,subprocess,secrets
+          r=pathlib.Path(os.environ['RUNNER_TEMP'])/'sanjaal-signing';r.mkdir(mode=0o700)
+          for env,name in [('SIGNING_P12_B64','identity.p12'),('SIGNING_PROFILE_B64','app.mobileprovision')]:
+              value=os.environ[env]
+              if not value: raise SystemExit('Required scoped signing secret is missing')
+              (r/name).write_bytes(base64.b64decode(value,validate=True))
+          profile=plistlib.loads(subprocess.check_output(['security','cms','-D','-i',str(r/'app.mobileprovision')]))
+          assert profile['UUID']==os.environ['PROFILE_UUID']
+          assert profile['TeamIdentifier']==[os.environ['TEAM_ID']]
+          assert profile['Entitlements']['application-identifier']==os.environ['TEAM_ID']+'.au.fintex.sanjaal'
+          assert profile['Entitlements']['get-task-allow'] is False
+          assert not profile.get('ProvisionedDevices') and not profile.get('ProvisionsAllDevices')
+          assert len(profile['DeveloperCertificates'])==1
+          cert=profile['DeveloperCertificates'][0]
+          assert hashlib.sha256(cert).hexdigest().upper()==os.environ['CERT_SHA256']
+          (r/'recipient.cer').write_bytes(cert)
+          subprocess.run(['openssl','x509','-inform','DER','-in',str(r/'recipient.cer'),'-out',str(r/'recipient.pem')],check=True)
+          keychain=str(r/'sanjaal.keychain-db');password=secrets.token_urlsafe(32)
+          for cmd in [
+              ['security','create-keychain','-p',password,keychain],
+              ['security','set-keychain-settings','-lut','21600',keychain],
+              ['security','unlock-keychain','-p',password,keychain],
+              ['security','import',str(r/'identity.p12'),'-P',os.environ['SIGNING_P12_PASSWORD'],'-A','-k',keychain],
+              ['security','list-keychains','-d','user','-s',keychain],
+              ['security','set-key-partition-list','-S','apple-tool:,apple:,codesign:','-k',password,keychain],
+          ]: subprocess.run(cmd,check=True,stdout=subprocess.DEVNULL)
+          dest=pathlib.Path.home()/'Library/MobileDevice/Provisioning Profiles';dest.mkdir(parents=True,exist_ok=True)
+          (dest/(profile['UUID']+'.mobileprovision')).write_bytes((r/'app.mobileprovision').read_bytes())
+          identities=subprocess.check_output(['security','find-identity','-v','-p','codesigning',keychain],text=True)
+          assert 'Apple Distribution' in identities and os.environ['TEAM_ID'] in identities
+          (r/'identity.p12').unlink()
+          options={'method':'app-store-connect','destination':'export','signingStyle':'manual','teamID':os.environ['TEAM_ID'],'signingCertificate':'Apple Distribution','provisioningProfiles':{'au.fintex.sanjaal':profile['UUID']},'uploadSymbols':False,'manageAppVersionAndBuildNumber':False,'stripSwiftSymbols':True}
+          (r/'ExportOptions.plist').write_bytes(plistlib.dumps(options))
+          project=pathlib.Path('app/ios/Runner.xcodeproj/project.pbxproj')
+          text=project.read_text()
+          import re
+          count=0
+          def signing(match):
+              global count
+              block=match.group(0)
+              if 'CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;' not in block: return block
+              assert 'PRODUCT_BUNDLE_IDENTIFIER = au.fintex.sanjaal;' in block
+              count+=1
+              settings='CODE_SIGN_STYLE = Manual;\n\t\t\t\tDEVELOPMENT_TEAM = B85KQRQZW7;\n\t\t\t\t"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution";\n\t\t\t\tPROVISIONING_PROFILE_SPECIFIER = "Sanjaal-Private-AppStore-20261121";'
+              return block.replace('CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;', 'CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;\n\t\t\t\t'+settings)
+          text=re.sub(r'\b[A-F0-9]{24} /\* (?:Release|Profile|Debug) \*/ = \{.*?\n\t\t\};',signing,text,flags=re.S)
+          assert count==3, f'Unexpected Runner configuration count: {count}'
+          project.write_text(text)
+          print('Exact Sanjaal profile and certificate verified; ephemeral identity imported; Runner-only signing settings applied locally.')
+          PY
+      - name: Apply owner export-compliance answer (standard encryption only, given by owner 2026-12-03)
+        run: |
+          set -euo pipefail
+          /usr/libexec/PlistBuddy -c 'Add :ITSAppUsesNonExemptEncryption bool false' app/ios/Runner/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :ITSAppUsesNonExemptEncryption' app/ios/Runner/Info.plist
+      - name: Archive and export locally, no upload or distribution command
+        working-directory: app
+        run: |
+          set -euo pipefail
+          xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Sanjaal.xcarchive" archive COMPILER_INDEX_STORE_ENABLE=NO > "$RUNNER_TEMP/sanjaal-archive.log" 2>&1 || { tail -100 "$RUNNER_TEMP/sanjaal-archive.log"; exit 1; }
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Sanjaal.xcarchive" -exportPath "$RUNNER_TEMP/sanjaal-export" -exportOptionsPlist "$RUNNER_TEMP/sanjaal-signing/ExportOptions.plist" > "$RUNNER_TEMP/sanjaal-export.log" 2>&1 || { tail -100 "$RUNNER_TEMP/sanjaal-export.log"; exit 1; }
+      - name: Verify signed app and upload to App Store Connect (TestFlight processing only, no review submission)
+        env:
           SANJAAL_UPLOAD_PASSWORD: ${{ secrets.SANJAAL_UPLOAD_PASSWORD }}
         run: |
           set -euo pipefail
           umask 077
-          python3 - <<'UPLOAD'
-          import pathlib,os,json,urllib.request,zipfile,subprocess,hashlib,shutil,time
-          r=pathlib.Path(os.environ['RUNNER_TEMP'])/'sanjaal-upload';r.mkdir(mode=0o700)
-          try:
-           req=urllib.request.Request('https://api.github.com/repos/MaisySen/sanjaal/actions/artifacts/14698674375/zip?fresh='+str(time.time_ns()),headers={'Authorization':'Bearer '+os.environ['GH_ARTIFACT_TOKEN'],'Accept':'application/vnd.github+json'})
-           class SignedDownloadRedirect(urllib.request.HTTPRedirectHandler):
-            def redirect_request(self,req,fp,code,msg,headers,newurl):
-             redirected=super().redirect_request(req,fp,code,msg,headers,newurl)
-             if redirected: redirected.remove_header('Authorization')
-             return redirected
-           with urllib.request.build_opener(SignedDownloadRedirect()).open(req) as response: (r/'artifact.zip').write_bytes(response.read())
-           with zipfile.ZipFile(r/'artifact.zip') as z:
-            assert z.namelist()==['sanjaal-private-archive.cms']
-            z.extractall(r)
-           (r/'decrypt.pem').write_text(os.environ['SANJAAL_ARCHIVE_DECRYPT_KEY'])
-           result=subprocess.run(['openssl','cms','-decrypt','-binary','-inform','DER','-in',str(r/'sanjaal-private-archive.cms'),'-inkey',str(r/'decrypt.pem'),'-out',str(r/'payload.zip')],capture_output=True,text=True)
-           if result.returncode: raise RuntimeError('Exact archive decryption failed')
-           (r/'decrypt.pem').unlink()
-           with zipfile.ZipFile(r/'payload.zip') as z:
-            assert set(z.namelist())=={'audit.json','sanjaal-0.5.8-2013-appstore-signed.ipa'}
-            z.extractall(r)
-           ipa=r/'sanjaal-0.5.8-2013-appstore-signed.ipa'
-           assert hashlib.sha256(ipa.read_bytes()).hexdigest()=='559f122ab90b5b1a7b48acda8b249c0898dec93a4bb3f38161fb3a1c447bd0fe'
-           print('Exact audited IPA checksum verified. Uploading only, no review submission or tester distribution.',flush=True)
-           env=os.environ.copy();env['SANJAAL_APP_UPLOAD_PASSWORD']=env.pop('SANJAAL_UPLOAD_PASSWORD')
-           command=['xcrun','altool','--upload-app','--type','ios','--file',str(ipa),'--username','agentmaisy@gmail.com','--password','@env:SANJAAL_APP_UPLOAD_PASSWORD','--output-format','json']
-           p=subprocess.run(command,env=env,capture_output=True,text=True,timeout=900)
-           safe=p.stdout+'\n'+p.stderr
-           for value in [os.environ.get('SANJAAL_UPLOAD_PASSWORD',''),os.environ.get('SANJAAL_ARCHIVE_DECRYPT_KEY','')]:
-            if value: safe=safe.replace(value,'[redacted]')
-           print(safe,flush=True)
-           if p.returncode:raise RuntimeError('Apple upload returned nonzero status '+str(p.returncode))
-           print('Apple upload command completed successfully; App Store Connect processing and compliance are still unverified.',flush=True)
-          finally:
-           shutil.rmtree(r,ignore_errors=True)
-          UPLOAD
+          python3 - <<'PY'
+          import pathlib,os,zipfile,subprocess,plistlib,hashlib,json,re
+          r=pathlib.Path(os.environ['RUNNER_TEMP']);ipas=list((r/'sanjaal-export').glob('*.ipa'));assert len(ipas)==1
+          ipa=ipas[0]
+          want=re.search(r'^version:\s*(\S+)\+(\d+)',pathlib.Path('app/pubspec.yaml').read_text(),re.M)
+          assert int(want.group(2))>2013
+          with zipfile.ZipFile(ipa) as z: z.extractall(r/'sanjaal-verify')
+          app=list((r/'sanjaal-verify/Payload').glob('*.app'))[0]
+          subprocess.run(['codesign','--verify','--deep','--strict','--verbose=2',str(app)],check=True)
+          info=plistlib.loads((app/'Info.plist').read_bytes())
+          assert info['CFBundleIdentifier']=='au.fintex.sanjaal'
+          assert info['CFBundleShortVersionString']==want.group(1) and str(info['CFBundleVersion'])==want.group(2)
+          p=plistlib.loads(subprocess.check_output(['security','cms','-D','-i',str(app/'embedded.mobileprovision')]))
+          assert p['UUID']==os.environ['PROFILE_UUID']
+          assert hashlib.sha256(p['DeveloperCertificates'][0]).hexdigest().upper()==os.environ['CERT_SHA256']
+          e=plistlib.loads(subprocess.check_output(['codesign','-d','--entitlements',':-',str(app)],stderr=subprocess.DEVNULL))
+          assert e['application-identifier']==os.environ['TEAM_ID']+'.au.fintex.sanjaal' and e.get('get-task-allow',False) is False
+          print(json.dumps({'source_sha':os.environ['SOURCE_SHA'],'ipa_sha256':hashlib.sha256(ipa.read_bytes()).hexdigest(),'version':info['CFBundleShortVersionString'],'build':info['CFBundleVersion'],'encryption_key':info.get('ITSAppUsesNonExemptEncryption','unset')},indent=2))
+          env=os.environ.copy();env['SANJAAL_APP_UPLOAD_PASSWORD']=env.pop('SANJAAL_UPLOAD_PASSWORD')
+          c=['xcrun','altool','--upload-app','--type','ios','--file',str(ipa),'--username','agentmaisy@gmail.com','--password','@env:SANJAAL_APP_UPLOAD_PASSWORD','--output-format','json']
+          x=subprocess.run(c,env=env,capture_output=True,text=True,timeout=1200)
+          print(x.stdout+'\n'+x.stderr,flush=True)
+          if x.returncode: raise SystemExit('Apple upload failed')
+          print('Uploaded. Processing and compliance still need checking in App Store Connect.')
+          PY
+      - name: Remove transient credentials and plaintext build files
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/sanjaal-signing/sanjaal.keychain-db" 2>/dev/null || true
+          rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
+          rm -rf "$RUNNER_TEMP/sanjaal-signing" "$RUNNER_TEMP/sanjaal-export" "$RUNNER_TEMP/sanjaal-verify" "$RUNNER_TEMP/Sanjaal.xcarchive" "$RUNNER_TEMP/sanjaal-private-payload.zip"

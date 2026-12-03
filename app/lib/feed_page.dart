@@ -327,7 +327,9 @@ class FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin, 
         if (hook != null) {
           hook(context, provider);
         } else {
-          precacheImage(provider, context);
+          // Best effort: a failed warm-up must never surface as an error;
+          // the tile fetches the image itself when it scrolls into view.
+          precacheImage(provider, context, onError: (_, __) {});
         }
       }
     });

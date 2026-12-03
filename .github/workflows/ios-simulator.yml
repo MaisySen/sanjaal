@@ -123,7 +123,10 @@ jobs:
           RC=$?
           kill -INT "$REC";wait "$REC"
           xcrun simctl io "$IOS_DEVICE" screenshot build/screenshots/ios-final-native.png
-          tail -80 ios-driver-output.log
+          echo "driver exit: $(cat ios-driver-exit.txt 2>/dev/null)"
+          grep -nE '\[E\]|EXCEPTION|Some tests failed|Expected|Actual|\.dart:[0-9]+|Test failed' ios-driver-output.log | head -60
+          echo '--- driver tail ---'
+          tail -300 ios-driver-output.log
           exit "$RC"
       - name: Preserve native diagnostic state even after a drive failure
         if: always()

@@ -423,7 +423,7 @@ class FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin, 
                 ? Center(child: Padding(padding: const EdgeInsets.all(10), child: media.any((m) => m['type'] == 'video')
                   ? Semantics(label: t_('Video preview unavailable'), child: const PhIcon('play-circle', size: 36))
                   : Text((p['body'] ?? '').toString(), maxLines: 5, overflow: TextOverflow.ellipsis)))
-                : Image(image: feedImageProvider?.call(url.toString()) ?? ResizeImage(NetworkImage(url.toString()), width: 400, policy: ResizeImagePolicy.fit), fit: BoxFit.cover, errorBuilder: (_,e,st) => const Center(child: PhIcon('image')))),
+                : Image(image: feedImageProvider?.call(url.toString()) ?? ResizeImage(NetworkImage(url.toString()), width: 400, policy: ResizeImagePolicy.fit), fit: BoxFit.cover, frameBuilder: mediaFadeInBuilder(const SizedBox.expand()), errorBuilder: (_,e,st) => const Center(child: PhIcon('image')))),
               if (p['kind'] == 'reel') const Positioned(top: 8, right: 8, child: DecoratedBox(decoration: BoxDecoration(color: Colors.black54, shape: BoxShape.circle), child: Padding(padding: EdgeInsets.all(4), child: PhIcon('play-circle', color: Colors.white, size: 22)))),
             ]),
           ));

@@ -14,10 +14,16 @@ class PostPage extends StatefulWidget {
     super.key,
     required this.session,
     required this.postId,
+    this.initial,
     this.onVisibilityChanged,
   });
   final Session session;
   final String postId;
+  /// The copy the person just tapped, when the caller already holds it (feed,
+  /// grid, pager). It renders instantly and is still revalidated against the
+  /// server, so visibility changes and removals win. Notification and share
+  /// entry points pass no snapshot and keep resolving from the server alone.
+  final Map<String, dynamic>? initial;
   final VoidCallback? onVisibilityChanged;
   @override
   State<PostPage> createState() => _PostPageState();
@@ -43,9 +49,26 @@ class _PostPageState extends State<PostPage> with SessionBoundState<PostPage> {
   bool unavailable = false;
   bool loading = false;
 
+  static bool validDetailShape(Map<String, dynamic> next, String openingId) =>
+      next['public_id'] == openingId &&
+      next['author'] is Map &&
+      ((next['author'] as Map)['avatar_url'] == null || (next['author'] as Map)['avatar_url'] is String) &&
+      next['media'] is List &&
+      !(next['media'] as List).any((m) => m is! Map<String, dynamic> || m['url'] is! String) &&
+      (next['hashtags'] == null || next['hashtags'] is List) &&
+      (next['comments_count'] == null || next['comments_count'] is num) &&
+      (next['likes_count'] == null || next['likes_count'] is num) &&
+      (next['my_reaction'] == null || next['my_reaction'] is String);
+
   @override
   void initState() {
     super.initState();
+    final snapshot = widget.initial;
+    // Same contract as cached comments: the snapshot covers the in-flight
+    // window only; the refresh below still decides the final state.
+    if (snapshot != null && validDetailShape(snapshot, _openingPost)) {
+      post = snapshot;
+    }
     _load();
   }
 
@@ -61,15 +84,7 @@ class _PostPageState extends State<PostPage> with SessionBoundState<PostPage> {
         '/posts/${widget.postId}',
       ) as Map<String, dynamic>;
       final next = (j['post'] as Map).cast<String, dynamic>();
-      if (next['public_id'] != _openingPost ||
-          next['author'] is! Map ||
-          ((next['author'] as Map)['avatar_url'] != null && (next['author'] as Map)['avatar_url'] is! String) ||
-          next['media'] is! List ||
-          (next['media'] as List).any((m) => m is! Map<String, dynamic> || m['url'] is! String) ||
-          (next['hashtags'] != null && next['hashtags'] is! List) ||
-          (next['comments_count'] != null && next['comments_count'] is! num) ||
-          (next['likes_count'] != null && next['likes_count'] is! num) ||
-          (next['my_reaction'] != null && next['my_reaction'] is! String)) {
+      if (!validDetailShape(next, _openingPost)) {
         throw const FormatException('Invalid post detail');
       }
       if (mounted && sessionActive) setState(() => post = next);

@@ -344,6 +344,8 @@ class FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin, 
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => PostPage(
         session: widget.session,
         postId: post['public_id'].toString(),
+        // The tapped card renders instantly; PostPage still revalidates.
+        initial: post,
         onVisibilityChanged: () {
           if (mounted && sessionActive) setState(() => posts.removeWhere((current) => current['public_id'] == post['public_id']));
         },
@@ -699,7 +701,7 @@ class _PostCardState extends State<PostCard> with SessionBoundState<PostCard> {
               child: PhotoGallery(key: ValueKey('photos-$id'), urls: images.map((m) => m['url'] as String).toList(), provider: feedImageProvider),
             )),
           ),
-          for (final v in videos) Padding(padding: const EdgeInsets.only(top: 10), child: VideoTile(url: v['url'] as String)),
+          for (final v in videos) Padding(padding: const EdgeInsets.only(top: 10), child: VideoTile(url: v['url'] as String, posterUrl: v['thumbnail_url'] as String?)),
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 2, 4, 0),
             child: Row(
@@ -1446,8 +1448,11 @@ class _ComposePhotoPreviewState extends State<_ComposePhotoPreview> {
 
 /// Streams a video from the media endpoint. Tap to play or pause.
 class VideoTile extends StatefulWidget {
-  const VideoTile({super.key, required this.url});
+  const VideoTile({super.key, required this.url, this.posterUrl});
   final String url;
+  /// Server thumbnail shown in the loading slot instead of a bare spinner,
+  /// so a scrolling feed never flashes empty grey boxes.
+  final String? posterUrl;
   @override
   State<VideoTile> createState() => _VideoTileState();
 }
@@ -1535,7 +1540,20 @@ class _VideoTileState extends State<VideoTile> with MediaVisibility<VideoTile> {
       TextButton(onPressed: () { if (mediaVisible) setState(_loadVideo); }, child: Text(t_('Try again'))),
     ]));
     final ctl = c;
-    if (!ready || ctl == null) return const SizedBox(height: 200, child: Center(child: CircularProgressIndicator()));
+    if (!ready || ctl == null) {
+      final poster = widget.posterUrl;
+      if (poster != null) {
+        return SizedBox(height: 200, child: Stack(fit: StackFit.expand, children: [
+          Image(
+            image: feedImageProvider?.call(poster) ?? ResizeImage(NetworkImage(poster), width: 720, policy: ResizeImagePolicy.fit),
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF171A20)),
+          ),
+          const Center(child: CircularProgressIndicator(color: Colors.white70, strokeWidth: 2)),
+        ]));
+      }
+      return const SizedBox(height: 200, child: Center(child: CircularProgressIndicator()));
+    }
     return GestureDetector(
       onTap: () { if (mediaVisible) { unawaited(_playback(play: !ctl.value.isPlaying)); } },
       child: Stack(alignment: Alignment.center, children: [

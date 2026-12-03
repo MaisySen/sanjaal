@@ -28,8 +28,18 @@ import 'reels_page.dart';
 import 'ui.dart';
 import 'wallet_page.dart';
 
+/// Phone photos decode to several MB each; the default 100 MB / 1000-image
+/// cache evicts photos just outside the scroll window on long feeds, which
+/// reads as repeat loading when someone scrolls back. Doubling the byte
+/// budget keeps the visible window plus its neighbours resident.
+void applyImageCacheBudget() {
+  PaintingBinding.instance.imageCache.maximumSize = 2000;
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 192 << 20;
+}
+
 void main() {
   registerPhosphorLicense();
+  applyImageCacheBudget();
   LicenseRegistry.addLicense(() async* {
     final text = await rootBundle.loadString('assets/fonts/OFL-NotoSansDevanagari.txt');
     yield LicenseEntryWithLineBreaks(['Noto Sans Devanagari'], text);

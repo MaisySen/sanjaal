@@ -97,6 +97,7 @@ class _NotificationsPageState extends State<NotificationsPage> with SessionBound
           slivers: [SliverFillRemaining(hasScrollBody: false, child: EmptyState(icon: Ph.notifications_none, title: t_('Nothing yet'), hint: t_('Likes, comments and new followers show up here.')))],
         ) : ListView.separated(
           physics: const AlwaysScrollableScrollPhysics(),
+          scrollCacheExtent: const ScrollCacheExtent.pixels(800),
           itemCount: items!.length + (error == null ? 0 : 1),
           separatorBuilder: (_, _) => const Divider(height: 1),
           itemBuilder: (context, i) {

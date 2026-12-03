@@ -318,6 +318,7 @@ class _ChatsPageState extends State<ChatsPage> {
                   )])
                 : ListView.separated(
                     physics:const AlwaysScrollableScrollPhysics(),
+                    scrollCacheExtent: const ScrollCacheExtent.pixels(800),
                     padding: const EdgeInsets.only(bottom: 100),
                     itemCount: _visible.length,
                     separatorBuilder: (_, _) => const SizedBox.shrink(),
@@ -1262,7 +1263,7 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
                         findChildIndexCallback: (key) { final i = data.indexWhere((m) => ValueKey(m['public_id']) == key); return i < 0 ? null : i; },
                       ));
                       return Stack(children: [
-                        CustomScrollView(key: const ValueKey('chat-history-scroll'), controller: scroll, center: historyCenter, slivers: [
+                        CustomScrollView(key: const ValueKey('chat-history-scroll'), controller: scroll, center: historyCenter, scrollCacheExtent: const ScrollCacheExtent.pixels(800), slivers: [
                           SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [
                             if (olderError != null) Text(olderError!),
                             if (loadingOlder) const Center(child: CircularProgressIndicator())

@@ -145,7 +145,7 @@ class _SearchPageState extends State<SearchPage> with SessionBoundState<SearchPa
               ? _notice(EmptyState(icon: Ph.search, title: t_('Find people to follow'), hint: t_('Type a name, a username or a hashtag.')))
               : users.isEmpty && tags.isEmpty
                   ? _notice(EmptyState(icon: Ph.search_off, title: t_('No matches')))
-                  : ListView(children: [
+                  : ListView(scrollCacheExtent: const ScrollCacheExtent.pixels(800), children: [
                       for (final tg in tags)
                         ListTile(
                           leading: const CircleAvatar(child: PhIcon('hash')),

@@ -144,6 +144,7 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
           child: CustomScrollView(
             controller: scroll,
             physics: const AlwaysScrollableScrollPhysics(),
+            scrollCacheExtent: const ScrollCacheExtent.pixels(800),
             slivers: [
               if (widget.allowReelsFilter)
                 SliverToBoxAdapter(

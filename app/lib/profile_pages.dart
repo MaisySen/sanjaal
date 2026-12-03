@@ -501,7 +501,7 @@ class _ProfilePostsState extends State<ProfilePosts> {
   @override
   Widget build(BuildContext context) {
     if (widget.hideContent) {
-      return ListView(children: [widget.header,
+      return ListView(scrollCacheExtent: const ScrollCacheExtent.pixels(800), children: [widget.header,
         EmptyState(icon: Ph.person_off_outlined, title: t_('This member is blocked.')),
       ]);
     }

@@ -30,6 +30,10 @@ ImageProvider Function(String url)? storyImageProvider;
 /// resolution instead of the camera's full size. The test hook wins.
 ImageProvider<Object> storyDisplayProvider(String url) => storyImageProvider?.call(url) ?? ResizeImage(NetworkImage(url), width: 1080, policy: ResizeImagePolicy.fit);
 
+/// Test hook for the viewer's next-photo warm-up; production warms through
+/// [precacheImage]. Mirrors feedPrecacheHook in feed_page.dart.
+void Function(BuildContext context, ImageProvider provider)? storyPrecacheHook;
+
 class StoriesBar extends StatefulWidget {
   const StoriesBar({super.key, required this.session, this.contentRevision = 0});
   final Session session;
@@ -155,6 +159,7 @@ class _StoriesBarState extends State<StoriesBar> with AutomaticKeepAliveClientMi
     final stories = SizedBox(
       height: 94 + MediaQuery.textScalerOf(context).scale(12) * (MediaQuery.textScalerOf(context).scale(12) > 18 ? 2.5 : 1.25),
       child: ListView.separated(
+        scrollCacheExtent: const ScrollCacheExtent.pixels(800),
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
         itemCount: tiles.length + (mine.isNotEmpty ? 1 : 0),
@@ -373,6 +378,27 @@ class _StoryViewerState extends State<StoryViewer> with MediaVisibility<StoryVie
     });
   }
 
+  /// Warm the next photo in this group while the current one is on screen so
+  /// advancing does not wait on network + decode. Videos and protected media
+  /// are skipped: videos stream and protected bytes go through the session.
+  /// Best effort only - a failed warm-up never surfaces; the next item loads
+  /// itself when it becomes current.
+  void _precacheNext() {
+    final nextIndex = index + 1;
+    if (nextIndex >= items.length) return;
+    final next = items[nextIndex];
+    if (next['type'] == 'video' || next['protected_media'] == true) return;
+    final url = next['url'];
+    if (url is! String) return;
+    final provider = storyDisplayProvider(url);
+    final hook = storyPrecacheHook;
+    if (hook != null) {
+      hook(context, provider);
+    } else {
+      precacheImage(provider, context, onError: (_, __) {});
+    }
+  }
+
   Widget _photoFrame(BuildContext context, Widget child, int? frame, bool synchronous) {
     if (frame != null && !_photoFrameReady) {
       _photoFrameReady = true;
@@ -380,6 +406,7 @@ class _StoryViewerState extends State<StoryViewer> with MediaVisibility<StoryVie
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !sessionActive || version != _startVersion || mediaError != null) return;
         _runTimer(const Duration(seconds: 6));
+        _precacheNext();
       });
     }
     return mediaFadeInBuilder(const SizedBox.expand())(context, child, frame, synchronous);

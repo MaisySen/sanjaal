@@ -1,3 +1,4 @@
+import 'fade_in_image.dart';
 import 'dart:async';
 import 'full_caption.dart';
 import 'glass/glass_sheet.dart';
@@ -39,6 +40,13 @@ import 'ui.dart';
 
 /// Test seam: lets widget tests supply a local image instead of a network fetch.
 ImageProvider Function(String url)? feedImageProvider;
+/// Test hook: observes feed image precache requests instead of touching the
+/// real image cache. Production leaves this null and uses [precacheImage].
+void Function(BuildContext context, ImageProvider provider)? feedPrecacheHook;
+
+/// Provider that matches the inline feed photo display decode (screen width),
+/// so a precached image shares its cache entry with what the tile will draw.
+ImageProvider<Object> feedInlineDisplayProvider(String url) => feedImageProvider?.call(url) ?? ResizeImage(NetworkImage(url), width: 1080, policy: ResizeImagePolicy.fit);
 
 /// Home tab: For you and Following, with search and notifications on top.
 class FeedPage extends StatefulWidget {
@@ -271,6 +279,7 @@ class FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin, 
         cursor = nextCursor;
         done = cursor == null;
       });
+      _precacheUpcoming();
       if (refresh) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted || !sessionActive) return;
@@ -292,6 +301,36 @@ class FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin, 
         }
       }
     }
+  }
+
+  /// Warm the image cache for the first few photos just past the visible
+  /// window so the next scroll does not wait on network + decode. Grid and
+  /// immersive pager layouts already build their media eagerly, so this only
+  /// runs for the vertical list. Decode size matches the inline display
+  /// provider, keeping memory bounded.
+  void _precacheUpcoming() {
+    if (widget.grid || widget.immersive || posts.isEmpty) return;
+    final urls = <String>[];
+    for (final p in posts.take(8)) {
+      final media = (p['media'] as List?) ?? const [];
+      final photo = media.where((m) => m is Map && m['type'] == 'image').firstOrNull;
+      final url = photo?['url'];
+      if (url is String) urls.add(url);
+      if (urls.length >= 3) break;
+    }
+    if (urls.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !sessionActive) return;
+      for (final url in urls) {
+        final provider = feedInlineDisplayProvider(url);
+        final hook = feedPrecacheHook;
+        if (hook != null) {
+          hook(context, provider);
+        } else {
+          precacheImage(provider, context);
+        }
+      }
+    });
   }
 
   final pager = PageController();
@@ -396,6 +435,7 @@ class FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin, 
       child: ListView.builder(
         controller: scroll,
         physics: const AlwaysScrollableScrollPhysics(),
+        scrollCacheExtent: const ScrollCacheExtent.pixels(800),
         padding: const EdgeInsets.only(bottom: 96),
         itemCount: (hasHeader ? 1 : 0) + (posts.isEmpty ? 1 : posts.length + 1),
         itemBuilder: (context, i) {

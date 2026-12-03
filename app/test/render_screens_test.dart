@@ -252,9 +252,14 @@ void main() {
     cv.drawPath(ui.Path()..moveTo(0, 760)..lineTo(260, 430)..lineTo(420, 620)..lineTo(580, 380)..lineTo(800, 700)..lineTo(800, h)..lineTo(0, h)..close(), ui.Paint()..color = const Color(0xFF1B1F2A));
     final img = await rec.endRecording().toImage(w.toInt(), h.toInt());
     final bytes = (await img.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
-    // A real CC0 photograph (Wikimedia Commons, Billjones94, licence checked live) is used when it has been downloaded
-    // to /tmp/photos by the reviewer. It is never committed. Otherwise the generated picture above is used.
-    final real = File(Platform.environment['SANJAAL_TEST_PHOTO'] ?? '/tmp/photos/photo_portrait.jpg');
+    // Realistic media for renders: prefer the committed real photograph in
+    // test/fixtures (same one the PR-matched and refractive render tests use)
+    // so screens read as real content, not placeholder gradients. An explicit
+    // SANJAAL_TEST_PHOTO path still overrides for reviewer-supplied photos.
+    // The generated picture above is the final fallback.
+    final envPhoto = Platform.environment['SANJAAL_TEST_PHOTO'];
+    final committed = File('test/fixtures/mountain.jpg');
+    final real = envPhoto != null ? File(envPhoto) : (committed.existsSync() ? committed : File('/nonexistent'));
     final photoBytes = real.existsSync() ? real.readAsBytesSync() : bytes;
     _fixturePhoto = photoBytes;
     feedImageProvider = (url) => MemoryImage(photoBytes);

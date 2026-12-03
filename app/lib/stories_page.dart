@@ -1,3 +1,4 @@
+import 'fade_in_image.dart';
 import 'story_reply_page.dart';
 import 'glass/glass_sheet.dart';
 import 'memory_video_preview.dart';
@@ -381,7 +382,7 @@ class _StoryViewerState extends State<StoryViewer> with MediaVisibility<StoryVie
         _runTimer(const Duration(seconds: 6));
       });
     }
-    return child;
+    return mediaFadeInBuilder(const SizedBox.expand())(context, child, frame, synchronous);
   }
 
   Widget _photoError(BuildContext context, Object error, StackTrace? stack) {

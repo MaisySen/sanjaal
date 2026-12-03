@@ -1,3 +1,4 @@
+import 'fade_in_image.dart';
 import 'group_ownership_page.dart';
 import 'media_visibility.dart';
 import 'glass/glass_sheet.dart';
@@ -1178,7 +1179,7 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
                   // Bubble shows at 220 logical px: decode near display size,
                   // not the camera's full size. The tap-through viewer keeps
                   // full resolution for zooming.
-                  child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Image(image: ResizeImage(PrivateMediaImage(widget.session,m['media_url'] as String), width: 660, policy: ResizeImagePolicy.fit), width: 220, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const PhIcon('image-broken'))),
+                  child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Image(image: ResizeImage(PrivateMediaImage(widget.session,m['media_url'] as String), width: 660, policy: ResizeImagePolicy.fit), width: 220, fit: BoxFit.cover, frameBuilder: mediaFadeInBuilder(ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerHigh, child: const SizedBox(width: 220, height: 220))), errorBuilder: (_, __, ___) => const PhIcon('image-broken'))),
                 ),
               ),
             if (m['kind'] == 'image' && m['media_url'] != null && (m['media_url'] is! String || !widget.session.supportsPrivateMedia(m['media_url'] as String))) Text(t_('This photo is unavailable.')),

@@ -1,3 +1,4 @@
+import 'fade_in_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'ph.dart';
@@ -149,6 +150,7 @@ class _PhotoState extends State<_Photo> {
     key: ValueKey(attempt), image: image,
     width: double.infinity, height: widget.contain ? null : double.infinity,
     fit: widget.contain ? BoxFit.contain : BoxFit.cover,
+    frameBuilder: mediaFadeInBuilder(const ColoredBox(color: Color(0xFF171A20), child: SizedBox.expand())),
     loadingBuilder: (_, child, progress) => progress == null ? child : const ColoredBox(color: Color(0xFF171A20), child: Center(child: CircularProgressIndicator(color: Colors.white70, strokeWidth: 2))),
     errorBuilder: (_, error, stack) => ColoredBox(color: const Color(0xFF171A20), child: Center(child: SingleChildScrollView(child: Padding(
       padding: const EdgeInsets.all(16),

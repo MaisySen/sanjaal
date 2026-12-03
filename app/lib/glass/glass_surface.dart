@@ -34,7 +34,9 @@ class GlassSurface extends StatelessWidget {
     final base = tint ?? scheme.surface;
     final floor = minOpacity ?? (scheme.brightness == Brightness.light ? .55 : .70);
     final effectiveOpacity = (opacity ?? floor + (.92 - floor) * glassSettings.transparency).clamp(floor, 1.0);
-    return ClipRRect(
+    final floating = radius > 0;
+    final dark = scheme.brightness == Brightness.dark;
+    final body = ClipRRect(
       borderRadius: shape,
       child: Stack(
         fit: StackFit.passthrough,
@@ -84,12 +86,41 @@ class GlassSurface extends StatelessWidget {
             ),
           ),
           if (!reduced && radius > 0)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Padding(
+                  padding: const EdgeInsets.all(1),
+                  // Inner rim: a second hairline just inside the outline. The
+                  // top-left catch light and bottom shade together read as the
+                  // edge of a glass lens rather than a flat tinted panel.
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(radius > 1 ? radius - 1 : 0),
+                      border: Border.all(color: Colors.white.withValues(alpha: dark ? .10 : .22), width: 1),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          if (!reduced && radius > 0)
             Positioned(top: 0, left: radius * .5, right: radius * .5, height: 1,
               child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Colors.transparent, Colors.white.withValues(alpha: .7), Colors.transparent]))))),
           Theme(data: Theme.of(context).copyWith(colorScheme: scheme.copyWith(onSurfaceVariant: scheme.onSurface)),
             child: DefaultTextStyle.merge(style: TextStyle(color: scheme.onSurface), child: IconTheme.merge(data: IconThemeData(color: scheme.onSurface), child: child))),
         ],
       ),
+    );
+    if (!floating || reduced) return body;
+    // Floating glass casts one soft ambient shadow so the lens lifts off the
+    // content scrolling beneath it. Kept deliberately subtle; the blur and
+    // rims carry the effect, not the shadow. Reduced-transparency/high-contrast
+    // surfaces stay fully flat.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: shape,
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? .35 : .12), blurRadius: 20, offset: const Offset(0, 8))],
+      ),
+      child: body,
     );
   });
 }

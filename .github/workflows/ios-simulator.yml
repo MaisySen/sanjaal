@@ -1,7 +1,7 @@
 name: iOS simulator local flows
 on:
   push:
-    branches: [ios-manual-retry-native]
+    branches: [ios-sim-4f336fc]
   workflow_dispatch:
 permissions:
   contents: read

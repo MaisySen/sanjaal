@@ -1175,7 +1175,10 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
                 padding: const EdgeInsets.only(bottom: 4),
                 child: GestureDetector(
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PrivatePhotoViewer(session:widget.session,urls: [m['media_url'] as String]))),
-                  child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Image(image: PrivateMediaImage(widget.session,m['media_url'] as String), width: 220, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const PhIcon('image-broken'))),
+                  // Bubble shows at 220 logical px: decode near display size,
+                  // not the camera's full size. The tap-through viewer keeps
+                  // full resolution for zooming.
+                  child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Image(image: ResizeImage(PrivateMediaImage(widget.session,m['media_url'] as String), width: 660, policy: ResizeImagePolicy.fit), width: 220, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const PhIcon('image-broken'))),
                 ),
               ),
             if (m['kind'] == 'image' && m['media_url'] != null && (m['media_url'] is! String || !widget.session.supportsPrivateMedia(m['media_url'] as String))) Text(t_('This photo is unavailable.')),

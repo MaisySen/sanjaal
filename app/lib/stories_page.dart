@@ -25,6 +25,10 @@ import 'ui.dart';
 // Offline fixtures can hold the first decoded frame without a live download.
 ImageProvider Function(String url)? storyImageProvider;
 
+/// Story photos show at screen size, never zoomed: decode near display
+/// resolution instead of the camera's full size. The test hook wins.
+ImageProvider<Object> storyDisplayProvider(String url) => storyImageProvider?.call(url) ?? ResizeImage(NetworkImage(url), width: 1080, policy: ResizeImagePolicy.fit);
+
 class StoriesBar extends StatefulWidget {
   const StoriesBar({super.key, required this.session, this.contentRevision = 0});
   final Session session;
@@ -266,7 +270,7 @@ class _StoryViewerState extends State<StoryViewer> with MediaVisibility<StoryVie
     timer?.cancel();
     if (items[index]['type'] != 'video' && items[index]['protected_media'] != true) {
       final url = items[index]['url'] as String;
-      await (storyImageProvider?.call(url) ?? NetworkImage(url)).evict();
+      await storyDisplayProvider(url).evict();
     }
     _retireVideo();
     if (!mounted || !sessionActive || version != _startVersion) return;
@@ -520,7 +524,7 @@ class _StoryViewerState extends State<StoryViewer> with MediaVisibility<StoryVie
       media = Center(
         child: Image(
           key: ValueKey(_startVersion),
-          image: storyImageProvider?.call(item['url'] as String) ?? NetworkImage(item['url'] as String),
+          image: storyDisplayProvider(item['url'] as String),
           frameBuilder: _photoFrame,
           width: double.infinity,
           height: double.infinity,

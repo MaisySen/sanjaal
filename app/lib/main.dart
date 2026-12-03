@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/foundation.dart' show LicenseRegistry, LicenseEntryWithLineBreaks;
 import 'package:material_ui/material_ui.dart';
 import 'api.dart';
+import 'feed_snapshot.dart';
 import 'auth_page.dart';
 import 'calls_page.dart';
 import 'chat_pages.dart';
@@ -238,7 +239,7 @@ class _SanjaalAppState extends State<SanjaalApp> {
       // Wait for both reads before presenting any account. Neither failure
       // clears storage or authorizes silently replacing a saved preference.
       if (reload) await (await SharedPreferences.getInstance()).reload();
-      await Future.wait([prefs.load(), glassSettings.load()]);
+      await Future.wait([prefs.load(), glassSettings.load(), FeedSnapshot.prime()]);
       if (mounted) setState(() { _preferencesLoading = false; _preferencesFailed = false; });
     } catch (_) {
       if (mounted) setState(() { _preferencesLoading = false; _preferencesFailed = true; });

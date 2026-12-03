@@ -26,6 +26,7 @@ import 'package:video_player/video_player.dart';
 import 'actions.dart';
 import 'gifts.dart';
 import 'api.dart';
+import 'feed_snapshot.dart';
 import 'session_bound_state.dart';
 import 'session_recovery.dart';
 import 'notifications_page.dart';
@@ -193,6 +194,12 @@ class FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin, 
     scroll.addListener(() {
       if (error == null && scroll.position.pixels > scroll.position.maxScrollExtent - 500) load();
     });
+    // Cold-start warm-up: render the last For-you page instantly, then
+    // revalidate. load(refresh: true) below replaces it with the live page.
+    if (_isForYouFirstPage) {
+      final warm = FeedSnapshot.peek(widget.session.user?['public_id']?.toString());
+      if (warm != null) posts.addAll(warm);
+    }
     load(refresh: true);
   }
 
@@ -209,6 +216,11 @@ class FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin, 
     setState(() { posts.removeWhere((x) => x['public_id'] == p['public_id']); posts.insert(0, p); });
   }
 
+
+  /// Only the first page of the Home tab's For-you feed warms a cold start;
+  /// profiles, hashtags, grids and immersive pagers keep their own policy.
+  bool get _isForYouFirstPage =>
+      widget.path == '/posts' && widget.query.length == 1 && widget.query['kind'] == 'post' && !widget.grid && !widget.immersive;
 
   Iterable<Map<String, dynamic>> get _localPosts => uploads.confirmedPosts.where((p) =>
       widget.path == '/posts' &&
@@ -280,6 +292,9 @@ class FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin, 
         done = cursor == null;
       });
       _precacheUpcoming();
+      if (_isForYouFirstPage && refresh) {
+        unawaited(FeedSnapshot.save(widget.session.user?['public_id']?.toString(), items));
+      }
       if (refresh) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted || !sessionActive) return;

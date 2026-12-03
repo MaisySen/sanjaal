@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'refresh_store.dart';
+import 'feed_snapshot.dart';
 
 const apiBase = String.fromEnvironment('API_BASE_URL',
     defaultValue: 'https://sanjaal-api.onrender.com/api/v1');
@@ -672,6 +673,8 @@ class Session extends ChangeNotifier {
     followListsEnabled = false;
     reportHistoryEnabled = false;
     await _writeCredentials(RefreshStore.clear);
+    // No warm start across accounts: the next member gets a live first page.
+    await FeedSnapshot.wipe();
   }
 
   Future<String> _token({bool identityRead=false}) async {

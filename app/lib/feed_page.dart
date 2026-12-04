@@ -724,7 +724,7 @@ class _PostCardState extends State<PostCard> with SessionBoundState<PostCard> {
                 // Scale the labeled actions down on small phones with large text
                 // instead of overflowing the share/save icons off the edge.
                 Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Row(children: [
-                  ReactionButton(session: widget.session, post: widget.post, onCount: (n) { if (mounted && sessionActive) setState(() => _likes = n); }),
+                  ReactionButton(session: widget.session, post: widget.post, showCount: false, onCount: (n) { if (mounted && sessionActive) setState(() => _likes = n); }),
                   TextButton.icon(onPressed: _comments, icon: const PhIcon('chat-teardrop', size: 20), label: Text('$comments')),
                   if (!mine)
                     TextButton.icon(

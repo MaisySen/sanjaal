@@ -19,11 +19,14 @@ const reactionEmoji = {
 
 /// Tap to react with a heart (tap again to remove). Long press to pick one of six reactions.
 class ReactionButton extends StatefulWidget {
-  const ReactionButton({super.key, required this.session, required this.post, this.dark = false, this.onCount});
+  const ReactionButton({super.key, required this.session, required this.post, this.dark = false, this.onCount, this.showCount = true});
   final Session session;
   final Map<String, dynamic> post;
   final bool dark;
   final void Function(int count)? onCount;
+  // Feed cards show the bold "N likes" line below the action row, so they
+  // pass showCount: false to avoid repeating the number beside the heart.
+  final bool showCount;
 
   @override
   State<ReactionButton> createState() => _ReactionButtonState();
@@ -149,7 +152,7 @@ class _ReactionButtonState extends State<ReactionButton> with SessionBoundState<
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: widget.dark
               ? Column(mainAxisSize: MainAxisSize.min, children: [icon, const SizedBox(height: 2), label])
-              : Row(mainAxisSize: MainAxisSize.min, children: [icon, const SizedBox(width: 6), label]),
+              : Row(mainAxisSize: MainAxisSize.min, children: [icon, if (widget.showCount) ...[const SizedBox(width: 6), label]]),
         ),
       ),
     );

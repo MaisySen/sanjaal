@@ -486,7 +486,9 @@ class _ReelItemState extends State<ReelItem> with SessionBoundState<ReelItem>, M
   bool get _mine => widget.session.user?['username'] == author['username'];
 
   Widget _followControl() => OutlinedButton(
-    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 36), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), foregroundColor: Colors.white, side: const BorderSide(color: Colors.white70)),
+    // Transparent fill: the global outlinedButtonTheme paints surfaceContainer,
+    // which made white Follow text sit on a light grey pill over dark video.
+    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 36), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), backgroundColor: Colors.transparent, foregroundColor: Colors.white, side: const BorderSide(color: Colors.white70)),
     onPressed: followBusy ? null : _follow,
     child: Text(t_(following ? 'Following' : 'Follow')),
   );

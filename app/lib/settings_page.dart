@@ -92,7 +92,7 @@ class _SettingsPageState extends State<SettingsPage> with SessionBoundState<Sett
         ('Profile personal details', option('Edit profile', 'user-circle', () => open(EditProfilePage(session: session)))),
       ],
       'How you use Sanjaal': [
-        ('Saved drafts local text poll', option('Saved drafts', 'bookmark-simple', () => open(CreatorDraftsPage(session: session)))),
+        ('Saved drafts local text poll', option('Saved drafts', 'note-pencil', () => open(CreatorDraftsPage(session: session)))),
         ('Saved bookmarks', option('Saved', 'bookmark-simple', () => open(SavedPage(session: session)))),
         ('Notifications push', option('Notifications', 'bell', () => open(_NotificationSettings(session: session)))),
       ],
@@ -116,9 +116,19 @@ class _SettingsPageState extends State<SettingsPage> with SessionBoundState<Sett
         ('Delete my account data', option('Delete my account', 'trash', () => _openMail(deletion: true), subtitle: 'Opens a draft in your email app')),
       ],
       'Login': [
-        ('Sign out logout', option('Sign out', 'sign-out', () {
+        ('Sign out logout', option('Sign out', 'sign-out', () async {
           if(!mounted || !sessionActive)return;
-          Navigator.of(context).popUntil((r) => r.isFirst); session.logout();
+          final nav = Navigator.of(context);
+          final yes = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+            title: Text(t_('Sign out?')),
+            content: Text(t_('You can sign back in with the same account.')),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(c, false), child: Text(t_('Cancel'))),
+              TextButton(onPressed: () => Navigator.pop(c, true), child: Text(t_('Sign out'))),
+            ],
+          ));
+          if(yes != true || !mounted || !sessionActive)return;
+          nav.popUntil((r) => r.isFirst); session.logout();
         }, destructive: true)),
       ],
     };

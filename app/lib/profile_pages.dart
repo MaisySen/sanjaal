@@ -17,6 +17,7 @@ import 'chat_pages.dart';
 import 'conversation_receipt.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'feed_page.dart' show FeedList;
+import 'notifications_page.dart';
 import 'settings_page.dart';
 import 'ui.dart';
 
@@ -437,8 +438,9 @@ class _MePageState extends State<MePage> with SessionBoundState<MePage> {
     return Scaffold(
       appBar: ReviewedAppBar(
         title: Text('@${s.user?['username'] ?? t_('Me')}'),
-        leading: IconButton(tooltip: t_('Settings'), icon: const PhIcon('list'), onPressed: () => _open(SettingsPage(session: s))),
+        leading: IconButton(tooltip: t_('Settings'), icon: const PhIcon('gear'), onPressed: () => _open(SettingsPage(session: s))),
         actions: [
+          IconButton(tooltip: t_('Notifications'), icon: const PhIcon('bell'), onPressed: () => _open(NotificationsPage(session: s))),
           if (widget.onCompose != null) IconButton(tooltip: t_('Post'), onPressed: _compose, icon: const PhIcon('plus')),
         ],
       ),

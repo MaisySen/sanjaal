@@ -910,6 +910,8 @@ const _ne = <String, String>{
   'Notifications': 'सूचना',
   'Settings': 'सेटिङ',
   'Sign out': 'साइन आउट',
+  'Sign out?': 'साइन आउट गर्ने?',
+  'You can sign back in with the same account.': 'उही खाताबाट फेरि साइन इन गर्न सक्नुहुन्छ।',
   'Sign in': 'साइन इन',
   'Create account': 'खाता बनाउनुहोस्',
   'Post': 'पोस्ट',

@@ -379,6 +379,11 @@ void main() {
       await t.pump();
       await t.tap(find.text('Sign out'));
       await h.flush(t);
+      // Sign-out now confirms first: still signed in until the dialog's own
+      // Sign out is tapped (was: a single tap signed out immediately).
+      expect(s.user, isNotNull);
+      await t.tap(find.widgetWithText(TextButton, 'Sign out'));
+      await h.flush(t);
       expect(s.user, isNull);
       expect(t.takeException(), isNull);
     });

@@ -121,7 +121,9 @@ class _Item extends StatelessWidget {
               color: Colors.transparent,
               borderRadius: BorderRadius.circular(27),
             ),
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            // The bar height animates between collapsed and expanded while the label row is
+            // already laid out, so the content scales down for those frames instead of overflowing.
+            child: FittedBox(fit: BoxFit.scaleDown, child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
               icon,
               const SizedBox(height: 3),
               AnimatedContainer(
@@ -131,8 +133,8 @@ class _Item extends StatelessWidget {
                 decoration: BoxDecoration(shape: BoxShape.circle, color: selected ? scheme.primary : Colors.transparent),
               ),
               if (!compact) const SizedBox(height: 2),
-              if (!compact) Text(item.label, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, height: 1.1, fontWeight: selected ? FontWeight.w700 : FontWeight.w500, color: color)),
-            ]),
+              if (!compact) FittedBox(fit: BoxFit.scaleDown, child: Text(item.label, textAlign: TextAlign.center, maxLines: 1, softWrap: false, style: TextStyle(fontSize: 10, height: 1.1, fontWeight: selected ? FontWeight.w700 : FontWeight.w500, color: color))),
+            ])),
           ),
         ),
       ),

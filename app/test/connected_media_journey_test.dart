@@ -295,6 +295,7 @@ void main() {
                   'POST /oauth/token',
                   'GET /auth/me',
                   'GET /notifications/summary',
+                  'GET /notifications/unread-count',
                   'GET /posts',
                   'GET /stories',
                   'GET /calls/incoming',
@@ -362,6 +363,7 @@ void main() {
             }
             expect([
               '/notifications/summary',
+              '/notifications/unread-count',
               '/stories',
               '/calls/incoming',
             ], contains(path));

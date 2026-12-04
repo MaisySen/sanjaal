@@ -439,6 +439,7 @@ void main() {Directory('test/renders/sanjaal-discovery-review').createSync(recur
             reads.difference({
               '/auth/me',
               '/notifications/summary',
+              '/notifications/unread-count',
               '/posts',
               '/stories',
               '/users/search',
@@ -577,7 +578,7 @@ void main() {Directory('test/renders/sanjaal-discovery-review').createSync(recur
             reason: 'unexpected mutation in connected fixture',
           );
           expect(
-            ['/notifications/summary', '/stories', '/calls/incoming'],
+            ['/notifications/summary', '/notifications/unread-count', '/stories', '/calls/incoming'],
             contains(path),
             reason: 'unhandled read must not become a fake empty success',
           );

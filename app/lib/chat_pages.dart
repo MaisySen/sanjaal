@@ -24,6 +24,7 @@ import 'share_post.dart';
 import 'post_page.dart';
 import 'private_media_image.dart';
 import 'conversation_receipt.dart';
+import 'inbox_snapshot.dart';
 
 String kindLabel(Object? kind, Object? body) {
   if (kind == 'image') return 'Photo';
@@ -82,6 +83,9 @@ class _ChatsPageState extends State<ChatsPage> {
     super.initState();
     _session=widget.session;_owner=widget.session.user?['public_id'] as String?;_sessionGeneration=widget.session.generation;
     widget.session.addListener(_accountChanged);
+    // Warm start: the last inbox renders instantly while _load revalidates.
+    final warm=InboxSnapshot.peek(_owner);
+    if(warm!=null){convos=warm;loading=false;}
     _load();
     timer = Timer.periodic(const Duration(seconds: 12), (_) {
       final lifecycle = WidgetsBinding.instance.lifecycleState;
@@ -123,6 +127,7 @@ class _ChatsPageState extends State<ChatsPage> {
         throw const FormatException('Invalid inbox');
       }
       setState(() { convos=rows; error=null; _settingsNeedRead=false; if(!archived)_creationNeedRead=false; });
+      if(!archived) unawaited(InboxSnapshot.save(_owner, rows));
     } catch (e) {
       if (mounted && _active && version == _loadVersion && !quiet) setState(() => error=e is ApiError?t_(e.message):t_('Chats could not be loaded.'));
     } finally {

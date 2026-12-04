@@ -21,6 +21,7 @@ import 'package:video_player/video_player.dart';
 
 import 'api.dart';
 import 'ui.dart';
+import 'stories_snapshot.dart';
 
 /// Row of story rings above the feed. First tile adds your own story.
 // Offline fixtures can hold the first decoded frame without a live download.
@@ -77,6 +78,14 @@ class _StoriesBarState extends State<StoriesBar> with AutomaticKeepAliveClientMi
   void initState() {
     super.initState();
     uploads.addListener(_published);
+    // Warm start: the last story rings render instantly while _load revalidates.
+    final warm = StoriesSnapshot.peek(widget.session.user?['public_id']?.toString());
+    if (warm != null) {
+      groups = warm;
+      _mergeLocal();
+      loaded = true;
+      loading = false;
+    }
     _load();
   }
 
@@ -106,6 +115,7 @@ class _StoriesBarState extends State<StoriesBar> with AutomaticKeepAliveClientMi
           loaded = true;
           loading = false;
         });
+        unawaited(StoriesSnapshot.save(widget.session.user?['public_id']?.toString(), rows));
       }
     } catch (_) {
       if (mounted && sessionActive && version == _loadVersion) {

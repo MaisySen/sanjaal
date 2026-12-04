@@ -392,6 +392,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   bool _ringing = false;
   String? _lastCall;
   final feedKey = GlobalKey<FeedListState>();
+  final feedPageKey = GlobalKey<FeedPageState>();
 
   @override
   void initState() {
@@ -418,6 +419,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 
   void _showTab(int index) {
+    // Retapping Home scrolls the visible feed to the top; posts and the
+    // For you/Following subtab stay, and nothing is refetched.
+    if (index == 0 && tab == 0) feedPageKey.currentState?.scrollActiveToTop();
     setState(() { tab = index; _visited.add(index); });
     _touchNav();
     // Only a tab tap is throttled. Foreground return, the 30s poll and Retry still refresh at once.
@@ -515,7 +519,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final s = widget.session;
     final pages = [
-      FeedPage(session: s, onCompose: _compose, forYouKey: feedKey, storyRevision: _storyRevision),
+      FeedPage(key: feedPageKey, session: s, onCompose: _compose, forYouKey: feedKey, storyRevision: _storyRevision),
       ReelsPage(session: s, active: tab == 1 && _foreground, contentRevision: _reelRevision, onCreate: () => _create('reel'), bottomInset: GlassNavBar.contentInset(context)),
       ChatsPage(session: s, active: tab == 2 && _foreground),
       WalletPage(session: s),

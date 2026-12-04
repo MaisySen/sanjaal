@@ -57,16 +57,47 @@ class FeedPage extends StatefulWidget {
   final GlobalKey<FeedListState>? forYouKey;
   final int storyRevision;
   @override
-  State<FeedPage> createState() => _FeedPageState();
+  State<FeedPage> createState() => FeedPageState();
 }
 
-class _FeedPageState extends State<FeedPage> with SessionBoundState<FeedPage> {
+class FeedPageState extends State<FeedPage> with SessionBoundState<FeedPage> {
   @override
   Session get viewSession => widget.session;
   Session get session => widget.session;
   GlobalKey<FeedListState>? get forYouKey => widget.forYouKey;
   int get storyRevision => widget.storyRevision;
+  late final GlobalKey<FeedListState> _forYouKey = widget.forYouKey ?? GlobalKey<FeedListState>();
+  final GlobalKey<FeedListState> _followingKey = GlobalKey<FeedListState>();
+  TabController? _subtab;
+  int _activeSubtab = 0;
   bool _opening = false;
+
+  void _trackSubtab(BuildContext context) {
+    final c = DefaultTabController.of(context);
+    if (identical(c, _subtab)) return;
+    _subtab?.removeListener(_onSubtab);
+    _subtab = c;
+    c.addListener(_onSubtab);
+    _activeSubtab = c.index;
+  }
+
+  void _onSubtab() {
+    _activeSubtab = _subtab?.index ?? 0;
+  }
+
+  /// Home-tab retap: scroll the visible feed back to the top. The For
+  /// you/Following subtab and the loaded posts stay; nothing is refetched.
+  void scrollActiveToTop() {
+    if (!mounted || !sessionActive) return;
+    final st = _activeSubtab == 0 ? _forYouKey.currentState : _followingKey.currentState;
+    st?.scrollToTop();
+  }
+
+  @override
+  void dispose() {
+    _subtab?.removeListener(_onSubtab);
+    super.dispose();
+  }
   Future<void> _open(Widget page) async {
     if (!mounted || !sessionActive || _opening || ModalRoute.of(context)?.isCurrent != true) return;
     _opening = true;
@@ -112,9 +143,11 @@ class _FeedPageState extends State<FeedPage> with SessionBoundState<FeedPage> {
             )],
           ),
         ),
-        body: TabBarView(children: [
+        body: Builder(builder: (context) {
+          _trackSubtab(context);
+          return TabBarView(children: [
           FeedList(
-            key: forYouKey ?? const PageStorageKey('forYou'),
+            key: _forYouKey,
             session: session,
             query: const {'kind': 'post'},
             header: StoriesBar(session: session, contentRevision: storyRevision),
@@ -124,7 +157,7 @@ class _FeedPageState extends State<FeedPage> with SessionBoundState<FeedPage> {
             emptyAction: GlassAction(onPressed: onCompose, icon: const PhIcon('plus', size: 18), label: t_('Create a post')),
           ),
           FeedList(
-            key: const PageStorageKey('following'),
+            key: _followingKey,
             session: session,
             query: const {'scope': 'following', 'kind': 'post'},
             emptyIcon: Ph.group_add_outlined,
@@ -132,7 +165,8 @@ class _FeedPageState extends State<FeedPage> with SessionBoundState<FeedPage> {
             emptyHint: t_('Posts from the people you follow will appear here.'),
             emptyAction: FilledButton.icon(onPressed: () => _open(SearchPage(session: session)), icon: const PhIcon('magnifying-glass', size: 18), label: Text(t_('Find people'))),
           ),
-        ]),
+        ]);
+        }),
       ),
     );
   }
@@ -172,6 +206,15 @@ class FeedList extends StatefulWidget {
 }
 
 class FeedListState extends State<FeedList> with AutomaticKeepAliveClientMixin, SessionBoundState<FeedList> {
+  /// Home-tab retap: back to the top without reloading anything.
+  void scrollToTop() {
+    if (!mounted || !sessionActive) return;
+    if (pager.hasClients && (pager.page ?? 0) != 0) pager.jumpToPage(0);
+    if (scroll.hasClients && scroll.position.pixels > 0) {
+      scroll.animateTo(0, duration: kMotionMicro, curve: kCurveMicro);
+    }
+  }
+
   @override Session get viewSession=>widget.session;
   @override void sessionRetired(){posts.clear();cursor=null;error=null;_refreshQueued=false;}
   @override

@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'glass/glass_app_bar.dart';
+import 'notifications_snapshot.dart';
 import 'ph.dart';
 import 'package:material_ui/material_ui.dart';
 import 'api.dart';
@@ -51,6 +54,7 @@ class _NotificationsPageState extends State<NotificationsPage> with SessionBound
     super.initState();
     final cached = widget.session.notificationsCache['${widget.session.user?['public_id']}'];
     if (cached != null) items = cached.map((v) => Map<String, dynamic>.from(v)).toList();
+    items ??= NotificationsSnapshot.peek('${widget.session.user?['public_id']}')?.map((v) => Map<String, dynamic>.from(v)).toList();
     _load();
   }
 
@@ -63,6 +67,7 @@ class _NotificationsPageState extends State<NotificationsPage> with SessionBound
       final rows=(j['data'] as List).map((v)=>(v as Map).cast<String,dynamic>()).toList();
       if(rows.any((v)=>!['like','comment','follow'].contains(v['type']) || v['actor'] is! String || (v['actor'] as String).trim().isEmpty)) throw const FormatException('Invalid notification');
       widget.session.notificationsCache['${widget.session.user?['public_id']}'] = rows.map((v) => Map<String, dynamic>.from(v)).toList();
+      unawaited(NotificationsSnapshot.save('${widget.session.user?['public_id']}', rows));
       if (mounted && sessionActive) setState(() { items = rows; error = null; });
     } catch (e) {
       if (mounted && sessionActive) setState(() => error = e is ApiError ? t_(e.message) : t_('Notifications could not be loaded.'));

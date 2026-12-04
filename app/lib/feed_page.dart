@@ -66,8 +66,8 @@ class FeedPageState extends State<FeedPage> with SessionBoundState<FeedPage> {
   Session get session => widget.session;
   GlobalKey<FeedListState>? get forYouKey => widget.forYouKey;
   int get storyRevision => widget.storyRevision;
-  late final GlobalKey<FeedListState> _forYouKey = widget.forYouKey ?? GlobalKey<FeedListState>();
-  final GlobalKey<FeedListState> _followingKey = GlobalKey<FeedListState>();
+  final GlobalKey _forYouHost = GlobalKey();
+  final GlobalKey _followingHost = GlobalKey();
   TabController? _subtab;
   int _activeSubtab = 0;
   bool _opening = false;
@@ -89,8 +89,17 @@ class FeedPageState extends State<FeedPage> with SessionBoundState<FeedPage> {
   /// you/Following subtab and the loaded posts stay; nothing is refetched.
   void scrollActiveToTop() {
     if (!mounted || !sessionActive) return;
-    final st = _activeSubtab == 0 ? _forYouKey.currentState : _followingKey.currentState;
-    st?.scrollToTop();
+    FeedListState? found;
+    void visit(Element e) {
+      if (found != null) return;
+      if (e is StatefulElement && e.state is FeedListState) {
+        found = e.state as FeedListState;
+        return;
+      }
+      e.visitChildren(visit);
+    }
+    (_activeSubtab == 0 ? _forYouHost : _followingHost).currentContext?.visitChildElements(visit);
+    found?.scrollToTop();
   }
 
   @override
@@ -146,8 +155,8 @@ class FeedPageState extends State<FeedPage> with SessionBoundState<FeedPage> {
         body: Builder(builder: (context) {
           _trackSubtab(context);
           return TabBarView(children: [
-          FeedList(
-            key: _forYouKey,
+          KeyedSubtree(key: _forYouHost, child: FeedList(
+            key: forYouKey ?? const PageStorageKey('forYou'),
             session: session,
             query: const {'kind': 'post'},
             header: StoriesBar(session: session, contentRevision: storyRevision),
@@ -155,16 +164,16 @@ class FeedPageState extends State<FeedPage> with SessionBoundState<FeedPage> {
             emptyTitle: 'Nothing here yet',
             emptyHint: t_('Share something that matters to you.'),
             emptyAction: GlassAction(onPressed: onCompose, icon: const PhIcon('plus', size: 18), label: t_('Create a post')),
-          ),
-          FeedList(
-            key: _followingKey,
+          )),
+          KeyedSubtree(key: _followingHost, child: FeedList(
+            key: const PageStorageKey('following'),
             session: session,
             query: const {'scope': 'following', 'kind': 'post'},
             emptyIcon: Ph.group_add_outlined,
             emptyTitle: 'Follow people to fill this tab',
             emptyHint: t_('Posts from the people you follow will appear here.'),
             emptyAction: FilledButton.icon(onPressed: () => _open(SearchPage(session: session)), icon: const PhIcon('magnifying-glass', size: 18), label: Text(t_('Find people'))),
-          ),
+          )),
         ]);
         }),
       ),

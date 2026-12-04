@@ -27,6 +27,7 @@ Future<void> fixture(WidgetTester t, Future<void> Function(Session,UploadCenter)
  await http.runWithClient(() async { final s=Session();await s.login('fixture','not-a-password');final center=UploadCenter.of(s);await flush(t);await run(s,center);await t.pumpWidget(const SizedBox());await t.pump(const Duration(seconds:4)); },()=>MockClient((r) async {
   if(r.url.path.endsWith('/oauth/token'))return json({'access_token':'fixture','expires_in':3600});
   if(r.url.path.endsWith('/auth/me'))return json({'user':{'public_id':'me','username':'fixture'},'features':{'upload_intents':safe}});
+  if(r.method=='POST'&&r.url.path.endsWith('/notifications/read'))return json({'ok':true});
   return respond==null?json({'data':[],'next_cursor':null,'balance':0,'entries':[],'unread_messages':0}):respond(r);
  }));
 }

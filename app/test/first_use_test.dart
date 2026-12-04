@@ -176,6 +176,7 @@ void main() {
     }, () => MockClient((r) async {
       if (r.url.path.endsWith('/oauth/token')) return http.Response(jsonEncode({'access_token': 'fixture', 'expires_in': 3600}), 200);
       if (r.url.path.endsWith('/auth/me')) return http.Response(jsonEncode({'user': {'public_id': 'fixture', 'username': 'fixture'}}), 200);
+      if (r.url.path.endsWith('/notifications/unread-count')) return http.Response(jsonEncode({'unread_count': 0}), 200);
       if (r.url.path.contains('/users/')) {
         profiles++;
         return http.Response(jsonEncode({'user': {'public_id': 'fixture', 'username': 'fixture', 'posts_count': profiles}}), 200);

@@ -13,6 +13,7 @@ import 'refresh_store.dart';
 import 'feed_snapshot.dart';
 import 'inbox_snapshot.dart';
 import 'notifications_snapshot.dart';
+import 'profile_snapshot.dart';
 import 'stories_snapshot.dart';
 
 const apiBase = String.fromEnvironment('API_BASE_URL',
@@ -681,6 +682,7 @@ class Session extends ChangeNotifier {
     await InboxSnapshot.wipe();
     await StoriesSnapshot.wipe();
     await NotificationsSnapshot.wipe();
+    await ProfileSnapshot.wipe();
   }
 
   Future<String> _token({bool identityRead=false}) async {

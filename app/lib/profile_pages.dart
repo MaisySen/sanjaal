@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'follow_list_page.dart';
 import 'glass/glass_app_bar.dart';
+import 'profile_snapshot.dart';
 import 'glass/glass_action.dart';
 import 'ph.dart';
 import 'upload_center.dart';
@@ -124,7 +127,7 @@ class _UserProfilePageState extends State<UserProfilePage> with SessionBoundStat
   @override
   Session get viewSession => widget.session;
   @override
-  void sessionRetired() { u=null;error=null;busy=false;loading=false;_profileVerified=false;read++; }
+  void sessionRetired() { u=null;error=null;busy=false;loading=false;_profileVerified=false;_warmed=false;read++; }
   Map<String, dynamic>? u;
   String? error;
   bool busy = false;
@@ -132,6 +135,9 @@ class _UserProfilePageState extends State<UserProfilePage> with SessionBoundStat
   int read = 0;
   bool _openingMembers = false;
   bool _profileVerified = false;
+  // True while the header shows snapshot data that has not been revalidated
+  // this session: identity binding (owner) stays open until the live read.
+  bool _warmed = false;
 
   Future<void> _openMembers(Map<String, dynamic> user, FollowListKind kind) async {
     final owner = user['public_id'];
@@ -153,6 +159,10 @@ class _UserProfilePageState extends State<UserProfilePage> with SessionBoundStat
   @override
   void initState() {
     super.initState();
+    // Warm the header from the last-seen snapshot while the network
+    // revalidates; actions stay gated on _profileVerified from the live read.
+    final warm = ProfileSnapshot.peek('${widget.session.user?['public_id']}', widget.username);
+    if (warm != null) { u = warm; _warmed = true; }
     _load();
   }
 
@@ -162,8 +172,9 @@ class _UserProfilePageState extends State<UserProfilePage> with SessionBoundStat
     setState(() { loading = true; error = null; _profileVerified = false; });
     try {
       final j = await widget.session.call('GET', '/users/${widget.username}') as Map<String, dynamic>;
-      final profile = _profileRead(j['user'], owner: u?['public_id'] as String?, username: widget.username);
-      if (mounted && sessionActive && request == read) setState(() { u = profile; _profileVerified = true; });
+      final profile = _profileRead(j['user'], owner: _warmed ? null : u?['public_id'] as String?, username: widget.username);
+      unawaited(ProfileSnapshot.save('${widget.session.user?['public_id']}', widget.username, Map<String, dynamic>.from(profile)));
+      if (mounted && sessionActive && request == read) setState(() { u = profile; _profileVerified = true; _warmed = false; });
     } catch (e) {
       if (mounted && sessionActive && request == read) setState(() => error = e is ApiError ? (e.status == 404 ? t_('That member does not exist.') : t_(e.message)) : t_('Profile could not be loaded.'));
     } finally { if (mounted && sessionActive && request == read) setState(() => loading = false); }

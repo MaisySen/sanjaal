@@ -18,6 +18,7 @@ import 'api.dart';
 import 'feed_snapshot.dart';
 import 'inbox_snapshot.dart';
 import 'notifications_snapshot.dart';
+import 'profile_snapshot.dart';
 import 'stories_snapshot.dart';
 import 'auth_page.dart';
 import 'calls_page.dart';
@@ -242,7 +243,7 @@ class _SanjaalAppState extends State<SanjaalApp> {
       // Wait for both reads before presenting any account. Neither failure
       // clears storage or authorizes silently replacing a saved preference.
       if (reload) await (await SharedPreferences.getInstance()).reload();
-      await Future.wait([prefs.load(), glassSettings.load(), FeedSnapshot.prime(), InboxSnapshot.prime(), StoriesSnapshot.prime(), NotificationsSnapshot.prime()]);
+      await Future.wait([prefs.load(), glassSettings.load(), FeedSnapshot.prime(), InboxSnapshot.prime(), StoriesSnapshot.prime(), NotificationsSnapshot.prime(), ProfileSnapshot.prime()]);
       if (mounted) setState(() { _preferencesLoading = false; _preferencesFailed = false; });
     } catch (_) {
       if (mounted) setState(() { _preferencesLoading = false; _preferencesFailed = true; });

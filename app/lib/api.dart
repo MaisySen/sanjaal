@@ -174,6 +174,21 @@ class Session extends ChangeNotifier {
   final commentsCache = <String, Map<String, dynamic>>{};
   /// Last loaded notification rows per user id, shown instantly on reopen while a refresh runs.
   final notificationsCache = <String, List<Map<String, dynamic>>>{};
+  /// Like/comment/follow events newer than the server read watermark, shown on the Me bell.
+  final notificationUnread = ValueNotifier<int>(0);
+  Future<void> refreshNotificationUnread() async {
+    try {
+      final j = await call('GET', '/notifications/unread-count') as Map<String, dynamic>;
+      final n = j['unread_count'];
+      if (n is int && n >= 0) notificationUnread.value = n;
+    } catch (_) {}
+  }
+  Future<void> markNotificationsRead() async {
+    notificationUnread.value = 0;
+    try {
+      await call('POST', '/notifications/read');
+    } catch (_) {}
+  }
   int _uploadRequest = 0;
   http.MultipartRequest _trackedUpload(String path) {
     final request = ++_uploadRequest;

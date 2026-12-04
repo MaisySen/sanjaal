@@ -87,7 +87,42 @@ class SocialController extends Controller
 
         $out = $items->sortByDesc('created_at')->take(50)->values();
 
-        return response()->json(['data' => $out]);
+        return response()->json(['data' => $out, 'unread_count' => $this->unreadCount($me)]);
+    }
+
+    /** Like, comment and follow events newer than the member's read watermark. */
+    public function notificationsUnread(Request $request): JsonResponse
+    {
+        return response()->json(['unread_count' => $this->unreadCount($request->user())]);
+    }
+
+    /** Moves the member's notification read watermark to now. */
+    public function notificationsRead(Request $request): JsonResponse
+    {
+        $me = $request->user();
+        $me->forceFill(['notifications_read_at' => now()])->save();
+
+        return response()->json(['read_at' => $this->iso($me->notifications_read_at), 'unread_count' => 0]);
+    }
+
+    private function unreadCount(User $me): int
+    {
+        $mark = $me->notifications_read_at;
+        if (! $mark) {
+            return 0;
+        }
+        $blockedIds = $this->blockedIds($me);
+        $likes = DB::table('likes')->join('posts', 'posts.id', '=', 'likes.post_id')
+            ->where('posts.user_id', $me->id)->where('likes.user_id', '!=', $me->id)->whereNotIn('likes.user_id', $blockedIds)->whereNull('posts.deleted_at')
+            ->where('likes.created_at', '>', $mark)->count();
+        $comments = DB::table('comments')->join('posts', 'posts.id', '=', 'comments.post_id')
+            ->where('posts.user_id', $me->id)->where('comments.user_id', '!=', $me->id)->whereNotIn('comments.user_id', $blockedIds)->whereNull('comments.deleted_at')->whereNull('posts.deleted_at')
+            ->where('comments.created_at', '>', $mark)->count();
+        $follows = DB::table('follows')
+            ->where('follows.followee_id', $me->id)->whereNotIn('follows.follower_id', $blockedIds)
+            ->where('follows.created_at', '>', $mark)->count();
+
+        return $likes + $comments + $follows;
     }
 
     public function block(Request $request, string $username): JsonResponse

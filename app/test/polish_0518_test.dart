@@ -94,6 +94,22 @@ void main() {
     });
   });
 
+  testWidgets('Me bell shows the server unread count and clears it', (t) async {
+    await h.fixture(t, (s, c) async {
+      await t.pumpWidget(wrap(MePage(session: s)));
+      await h.flush(t);
+      expect(find.byType(Badge), findsNothing);
+      s.notificationUnread.value = 3;
+      await h.flush(t);
+      expect(find.byType(Badge), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
+      await t.tap(find.byTooltip('Notifications'));
+      await h.flush(t);
+      expect(find.byType(NotificationsPage), findsOneWidget);
+      expect(s.notificationUnread.value, 0);
+    });
+  });
+
   testWidgets('Settings uses a gear, and drafts and saved icons differ', (t) async {
     await h.fixture(t, (s, c) async {
       await t.pumpWidget(wrap(MePage(session: s)));

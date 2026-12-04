@@ -413,6 +413,7 @@ class _MePageState extends State<MePage> with SessionBoundState<MePage> {
     final name = widget.session.user?['username'];
     if (name == null) return;
     final request = ++read;
+    unawaited(widget.session.refreshNotificationUnread());
     setState(() { loading = true; error = null; });
     try {
       final j = await widget.session.call('GET', '/users/$name') as Map<String, dynamic>;
@@ -440,7 +441,13 @@ class _MePageState extends State<MePage> with SessionBoundState<MePage> {
         title: Text('@${s.user?['username'] ?? t_('Me')}'),
         leading: IconButton(tooltip: t_('Settings'), icon: const PhIcon('gear'), onPressed: () => _open(SettingsPage(session: s))),
         actions: [
-          IconButton(tooltip: t_('Notifications'), icon: const PhIcon('bell'), onPressed: () => _open(NotificationsPage(session: s))),
+          ValueListenableBuilder<int>(
+            valueListenable: s.notificationUnread,
+            builder: (_, unread, __) {
+              final bell = IconButton(tooltip: t_('Notifications'), icon: const PhIcon('bell'), onPressed: () => _open(NotificationsPage(session: s)));
+              return unread > 0 ? Badge(label: Text('$unread'), child: bell) : bell;
+            },
+          ),
           if (widget.onCompose != null) IconButton(tooltip: t_('Post'), onPressed: _compose, icon: const PhIcon('plus')),
         ],
       ),

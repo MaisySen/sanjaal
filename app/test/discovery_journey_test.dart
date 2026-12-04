@@ -54,6 +54,7 @@ Future<void> fixture(WidgetTester t, Future<void> Function() run, Future<http.Re
   }, () => MockClient((r) async {
     if (r.url.path.endsWith('/oauth/token')) return reply({'access_token': 'fixture', 'expires_in': 3600});
     if (r.url.path.endsWith('/auth/me')) return reply({'user': {'username': 'fixture', 'public_id': 'me'}});
+    if (r.method == 'POST' && r.url.path.endsWith('/notifications/read')) return reply({'ok': true});
     return api(r);
   }));
 }

@@ -38,6 +38,7 @@ void main() {
    },()=>MockClient((r)async {
     if(r.url.path.endsWith('/oauth/token'))return reply({'access_token':'fixture','expires_in':3600});
     if(r.url.path.endsWith('/auth/me'))return reply({'user':{'public_id':owner,'username':owner}});
+    if(r.method=='POST'&&r.url.path.endsWith('/notifications/read'))return reply({'ok':true});
     if(r.method!='GET')writes++;reads++;return pending?response.future:reply(rows(page));
    }));
   });

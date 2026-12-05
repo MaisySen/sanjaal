@@ -1,3 +1,4 @@
+import 'dart:ui' as ui;
 import 'fade_in_image.dart';
 import 'story_reply_page.dart';
 import 'glass/glass_sheet.dart';
@@ -214,8 +215,12 @@ class _StoriesBarState extends State<StoriesBar> with AutomaticKeepAliveClientMi
 
 /// Full screen viewer. Tap right or left to move, tap and hold to pause.
 class StoryViewer extends StatefulWidget {
-  const StoryViewer({super.key, required this.session, required this.group});
+  const StoryViewer({super.key, required this.session, required this.group, this.fillScreen = false, this.blurFill = false});
   final Session session;
+  /// Concept: crop photos to fill the portrait screen instead of letterboxing.
+  final bool fillScreen;
+  /// Concept: keep the whole photo and fill the bars with a blurred copy.
+  final bool blurFill;
   final Map<String, dynamic> group;
   @override
   State<StoryViewer> createState() => _StoryViewerState();
@@ -557,7 +562,13 @@ class _StoryViewerState extends State<StoryViewer> with MediaVisibility<StoryVie
           ? Center(child: AspectRatio(aspectRatio: c.value.aspectRatio, child: VideoPlayer(c)))
           : const Center(child: CircularProgressIndicator());
     } else if (storyBytes != null) {
-      media = Center(child:Image.memory(storyBytes!,key:ValueKey(_startVersion),width:double.infinity,height:double.infinity,fit:BoxFit.contain,frameBuilder:_photoFrame,errorBuilder:_photoError));
+      media = Center(child:Image.memory(storyBytes!,key:ValueKey(_startVersion),width:double.infinity,height:double.infinity,fit:widget.fillScreen?BoxFit.cover:BoxFit.contain,frameBuilder:_photoFrame,errorBuilder:_photoError));
+      if (widget.blurFill) {
+        media = Stack(fit: StackFit.expand, children: [
+          ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28), child: Image.memory(storyBytes!, fit: BoxFit.cover, color: Colors.black38, colorBlendMode: BlendMode.darken, errorBuilder: (_, e, st) => const SizedBox.shrink())),
+          media,
+        ]);
+      }
     } else {
       media = Center(
         child: Image(

@@ -117,7 +117,7 @@ class _AuthPageState extends State<AuthPage> {
                       autofillHints: [register ? AutofillHints.email : AutofillHints.username],
                       textCapitalization: TextCapitalization.none,
                       enableSuggestions: false,
-                      decoration: InputDecoration(labelText: t_(register ? 'Email' : 'Email or username'), floatingLabelBehavior: FloatingLabelBehavior.always, errorMaxLines: 4, border: const OutlineInputBorder()),
+                      decoration: InputDecoration(labelText: t_(register ? 'Email' : 'Email or username'), floatingLabelBehavior: FloatingLabelBehavior.always, errorMaxLines: 4, filled: false, border: _authBorder, enabledBorder: _authBorder, focusedBorder: _authFocusBorder),
                       validator: (v) {
                         final t = (v ?? '').trim();
                         if (t.isEmpty) return t_('Required');
@@ -135,7 +135,7 @@ class _AuthPageState extends State<AuthPage> {
                         enabled: !busy,
                         autocorrect: false,
                         textInputAction: TextInputAction.next,
-                        decoration: InputDecoration(labelText: t_('Username'), helperText: t_('3 to 30 letters, numbers, dots or underscores'), helperMaxLines: 4, errorMaxLines: 4, floatingLabelBehavior: FloatingLabelBehavior.always, border: const OutlineInputBorder()),
+                        decoration: InputDecoration(labelText: t_('Username'), helperText: t_('3 to 30 letters, numbers, dots or underscores'), helperMaxLines: 4, errorMaxLines: 4, floatingLabelBehavior: FloatingLabelBehavior.always, filled: false, border: _authBorder, enabledBorder: _authBorder, focusedBorder: _authFocusBorder),
                         validator: (v) => RegExp(r'^[A-Za-z0-9_.]{3,30}$').hasMatch((v ?? '').trim()) ? null : t_('Use 3 to 30 letters, numbers, dots or underscores'),
                       ),
                     ],
@@ -149,7 +149,7 @@ class _AuthPageState extends State<AuthPage> {
                       textInputAction: TextInputAction.done,
                       obscureText: !showPassword,
                       autofillHints: [register ? AutofillHints.newPassword : AutofillHints.password],
-                      decoration: InputDecoration(labelText: t_('Password'), errorMaxLines: 4, floatingLabelBehavior: FloatingLabelBehavior.always, border: const OutlineInputBorder(), suffixIcon: IconButton(onPressed: busy ? null : () => setState(() => showPassword = !showPassword), tooltip: t_(showPassword ? 'Hide password' : 'Show password'), icon: Icon(showPassword ? Icons.visibility_off : Icons.visibility))),
+                      decoration: InputDecoration(labelText: t_('Password'), errorMaxLines: 4, floatingLabelBehavior: FloatingLabelBehavior.always, filled: false, border: _authBorder, enabledBorder: _authBorder, focusedBorder: _authFocusBorder, suffixIcon: IconButton(onPressed: busy ? null : () => setState(() => showPassword = !showPassword), tooltip: t_(showPassword ? 'Hide password' : 'Show password'), icon: Icon(showPassword ? Icons.visibility_off : Icons.visibility))),
                       validator: (v) => register
                           ? ((v ?? '').length < 8 ? t_('At least 8 characters') : null)
                           : ((v ?? '').isEmpty ? t_('Required') : null),
@@ -184,7 +184,7 @@ class _AuthPageState extends State<AuthPage> {
                     ),
                     const SizedBox(height: 8),
                     const Divider(),
-                    GlassAction(onPressed: busy ? null : () => _social('google-oauth2'), primary: false, label: t_('Continue with Google')),
+                    GlassAction(onPressed: busy ? null : () => _social('google-oauth2'), primary: false, label: t_('Continue with Google'), icon: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: const Color(0x33808080), borderRadius: BorderRadius.circular(99)), child: Text(t_('In testing'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)))),
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: Text(t_('Social sign in is in testing.'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
@@ -204,3 +204,6 @@ class _AuthPageState extends State<AuthPage> {
     );
   }
 }
+
+final OutlineInputBorder _authBorder = OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0x66808080)));
+final OutlineInputBorder _authFocusBorder = OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFB3122B), width: 2));

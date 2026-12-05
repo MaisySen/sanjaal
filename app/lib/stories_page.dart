@@ -630,11 +630,13 @@ class _StoryViewerState extends State<StoryViewer> with MediaVisibility<StoryVie
               ]),
               ]),
             ),
-            if (caption.isNotEmpty && mediaError == null)
-              Positioned(left: 16, right: 16, bottom: !isMine && widget.session.storyRepliesEnabled ? 92 : 28, child: Text(caption, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 16, shadows: [Shadow(blurRadius: 6)]))),
+            if (caption.isNotEmpty && mediaError == null) ...[
+              const Positioned(left:0,right:0,bottom:0,height:220,child:IgnorePointer(child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.transparent,Colors.black87]))))),
+              Positioned(left: 16, right: 16, bottom: !isMine && widget.session.storyRepliesEnabled ? 92 : 28, child: Text(caption, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600, shadows: [Shadow(blurRadius: 6)]))),
+            ],
             if (!isMine && widget.session.storyRepliesEnabled && mediaError == null)
               Positioned(left: 16, right: 16, bottom: 12, child: OutlinedButton(
-                style: OutlinedButton.styleFrom(foregroundColor: Colors.white, backgroundColor: Colors.black54, side: const BorderSide(color: Colors.white70), minimumSize: const Size(44, 48)),
+                style: OutlinedButton.styleFrom(foregroundColor: Colors.white, backgroundColor: Colors.black54, side: const BorderSide(color: Colors.white70), shape: const StadiumBorder(), minimumSize: const Size(44, 48)),
                 onPressed: mediaLoading || mediaError != null ? null : _reply,
                 child: Text(t_('Reply to story')),
               )),

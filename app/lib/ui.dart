@@ -700,6 +700,7 @@ const _ne = <String, String>{
   'Show password': 'पासवर्ड देखाउनुहोस्',
   'Hide password': 'पासवर्ड लुकाउनुहोस्',
   'Continue with Google': 'Google बाट जारी राख्नुहोस्',
+  'In testing': 'परीक्षणमा',
   'Social sign in is in testing.': 'सामाजिक खाताबाट साइन इन परीक्षणमा छ।',
   'The first request can take up to a minute while the server wakes up.': 'सर्भर सुरु हुँदा पहिलो अनुरोधमा एक मिनेटसम्म लाग्न सक्छ।',
   'Sign in failed. Try again.': 'साइन इन हुन सकेन। फेरि प्रयास गर्नुहोस्।',

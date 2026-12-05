@@ -63,7 +63,7 @@ late Uint8List _fixturePhoto;
 Future<http.Response> _reply(http.Request r) async {
   if (_failSend && r.method == 'POST' && r.url.path.endsWith('/messages')) return http.Response(jsonEncode({'message': 'No connection'}), 503, headers: {'content-type': 'application/json'});
   final p = r.url.path;
-  if (p.endsWith('/stories/s1/media') || p.endsWith('/stories/s2/media')) return http.Response.bytes(_fixturePhoto, 200, headers: {'content-type': 'image/png'});
+  if (p.endsWith('/stories/s1/media') || p.endsWith('/stories/s2/media')) return http.Response.bytes(File('test/fixtures/photos/lakeside_sunset.jpg').readAsBytesSync(), 200, headers: {'content-type': 'image/jpeg'});
   if (p == '/oauth/token') return _json({'access_token': 'x', 'expires_in': 3600, 'refresh_token': 'r'});
   if (p.endsWith('/auth/me')) return _json({'features': {'polls': true}, 'user': {'public_id': 'me', 'name': 'Bidur', 'username': 'bidur'}});
   if (p.endsWith('/gifts')) {

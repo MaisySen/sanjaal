@@ -37,9 +37,9 @@ void main(){
    return json({'message':message('delivered',b['body'],cid:b['client_id'],reply:{'public_id':'root','body':'Original question','sender':'fixture','kind':'text'})});
   },()async{
    await t.longPress(find.text('Original question').first);await flush(t);await t.tap(find.text('Reply'));await flush(t);
-   await t.enterText(find.byType(TextField),'Retry this reply');await t.tap(find.byTooltip('Send message'));await flush(t);expect(requests.length,1);expect(find.text('Delivery unconfirmed. Tap to retry.'),findsOneWidget);
+   await t.enterText(find.byType(TextField),'Retry this reply');await t.tap(find.byTooltip('Send message'));await flush(t);expect(requests.length,1);expect(find.text('Delivery unconfirmed. Check before trying again.'),findsOneWidget);
    await t.longPress(find.text('Original question').first);await flush(t);await t.tap(find.text('Reply'));await flush(t);await t.enterText(find.byType(TextField),'Newer unsent draft');
-   await t.tap(find.text('Delivery unconfirmed. Tap to retry.'));await flush(t);
+   await t.tap(find.text('Delivery unconfirmed. Check before trying again.'));await flush(t);
    expect(requests.length,2);expect(requests[1],requests[0]);expect(requests[1]['reply_to'],'root');expect(find.text('Newer unsent draft'),findsOneWidget);expect(find.textContaining('Replying to @fixture:'),findsOneWidget);expect(find.text('Retry this reply'),findsOneWidget);
    held.complete(json({'data':[],'typing':[]}));
   });
@@ -47,23 +47,23 @@ void main(){
  testWidgets('multiple taps during retry issue only one request',(t)async{
   final pending=Completer<http.Response>();final held=Completer<http.Response>();var reads=0,writes=0;String? cid;
   await fixture(t,(r)async{if(r.method=='GET')return ++reads==1?json({'data':[]}):held.future;cid=jsonDecode(r.body)['client_id'];return ++writes==1?json({'message':'Fixture unavailable'},503):pending.future;},()async{
-   await t.enterText(find.byType(TextField),'Send once');await t.tap(find.byTooltip('Send message'));await flush(t);await t.tap(find.text('Delivery unconfirmed. Tap to retry.'));await t.pump();await t.tap(find.text('Send once'));await flush(t);expect(writes,2);
+   await t.enterText(find.byType(TextField),'Send once');await t.tap(find.byTooltip('Send message'));await flush(t);await t.tap(find.text('Delivery unconfirmed. Check before trying again.'));await t.pump();await t.tap(find.text('Send once'));await flush(t);expect(writes,2);
    pending.complete(json({'message':message('delivered','Send once',cid:cid)}));await flush(t);expect(find.text('Send once'),findsOneWidget);held.complete(json({'data':[]}));
   });
  });
  testWidgets('poll confirmation removes a failed local copy without an extra send',(t)async{
   final poll=Completer<http.Response>();final held=Completer<http.Response>();var reads=0,writes=0;String? cid;
   await fixture(t,(r)async{if(r.method=='GET'){reads++;return reads==1?json({'data':[]}):reads==2?poll.future:held.future;}writes++;cid=jsonDecode(r.body)['client_id'];throw const SocketException('Fixture committed then lost');},()async{
-   await t.enterText(find.byType(TextField),'Committed once');await t.tap(find.byTooltip('Send message'));await flush(t);expect(find.text('Delivery unconfirmed. Tap to retry.'),findsOneWidget);
+   await t.enterText(find.byType(TextField),'Committed once');await t.tap(find.byTooltip('Send message'));await flush(t);expect(find.text('Delivery unconfirmed. Check before trying again.'),findsOneWidget);
    await t.enterText(find.byType(TextField),'Still drafting');poll.complete(json({'data':[message('delivered','Committed once',cid:cid)]}));await flush(t);
-   expect(find.text('Committed once'),findsOneWidget);expect(find.text('Delivery unconfirmed. Tap to retry.'),findsNothing);expect(find.text('Still drafting'),findsOneWidget);expect(writes,1);held.complete(json({'data':[]}));
+   expect(find.text('Committed once'),findsOneWidget);expect(find.text('Delivery unconfirmed. Check before trying again.'),findsNothing);expect(find.text('Still drafting'),findsOneWidget);expect(writes,1);held.complete(json({'data':[]}));
   });
  });
  testWidgets('poll arriving before lost-response error cannot downgrade confirmed delivery',(t)async{
   final poll=Completer<http.Response>(),send=Completer<http.Response>(),held=Completer<http.Response>();var reads=0;String? cid;
   await fixture(t,(r)async{if(r.method=='GET')return ++reads==1?json({'data':[]}):reads==2?poll.future:held.future;cid=jsonDecode(r.body)['client_id'];return send.future;},()async{
    await t.enterText(find.byType(TextField),'Confirmed first');await t.tap(find.byTooltip('Send message'));await flush(t);poll.complete(json({'data':[message('delivered','Confirmed first',cid:cid)]}));await flush(t);send.completeError(const SocketException('Late loss'));await flush(t);
-   expect(find.text('Confirmed first'),findsOneWidget);expect(find.text('Delivery unconfirmed. Tap to retry.'),findsNothing);held.complete(json({'data':[]}));
+   expect(find.text('Confirmed first'),findsOneWidget);expect(find.text('Delivery unconfirmed. Check before trying again.'),findsNothing);held.complete(json({'data':[]}));
   });
  });
  testWidgets('removed original stops retry without replacing the composer',(t)async{
@@ -82,7 +82,7 @@ void main(){
   await fixture(t,(r)async{if(r.method=='GET')return ++reads==1?json({'data':[]}):reads==2?poll.future:held.future;cid=jsonDecode(r.body)['client_id'];throw const SocketException('Fixture loss');},()async{
    await t.enterText(find.byType(TextField),'My original');await t.tap(find.byTooltip('Send message'));await flush(t);
    final other={...message('other','Their message',cid:cid),'sender':{'public_id':'other','username':'bina'}};poll.complete(json({'data':[other]}));await flush(t);
-   expect(find.text('My original'),findsOneWidget);expect(find.text('Their message'),findsOneWidget);expect(find.text('Delivery unconfirmed. Tap to retry.'),findsOneWidget);held.complete(json({'data':[]}));
+   expect(find.text('My original'),findsOneWidget);expect(find.text('Their message'),findsOneWidget);expect(find.text('Delivery unconfirmed. Check before trying again.'),findsOneWidget);held.complete(json({'data':[]}));
   });
  });
 

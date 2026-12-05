@@ -57,19 +57,19 @@ void main() {
           expect(find.text('My intended message'), findsOneWidget);
           expect(find.text('Unrelated receipt'), findsNothing);
           expect(
-            find.text('Delivery unconfirmed. Tap to retry.'),
+            find.text('Delivery unconfirmed. Check before trying again.'),
             findsOneWidget,
           );
           expect(writes, 1);
           await t.enterText(find.byType(TextField), 'Newer composer');
-          await t.tap(find.text('Delivery unconfirmed. Tap to retry.'));
+          await t.tap(find.text('Delivery unconfirmed. Check before trying again.'));
           await h.flush(t);
           expect(writes, 2);
           expect(requests[1], requests[0]);
           expect(find.text('My intended message'), findsOneWidget);
           expect(find.text('Newer composer'), findsOneWidget);
           expect(
-            find.text('Delivery unconfirmed. Tap to retry.'),
+            find.text('Delivery unconfirmed. Check before trying again.'),
             findsNothing,
           );
           expect(find.text('Unrelated receipt'), findsNothing);
@@ -116,7 +116,7 @@ void main() {
         expect(find.text('Keep my original'), findsOneWidget);
         expect(find.text('Wrong conversation'), findsNothing);
         expect(
-          find.text('Delivery unconfirmed. Tap to retry.'),
+          find.text('Delivery unconfirmed. Check before trying again.'),
           findsOneWidget,
         );
         expect(writes, 1);

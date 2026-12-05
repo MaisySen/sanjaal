@@ -352,11 +352,11 @@ void main() {Directory('test/renders/sanjaal-discovery-review').createSync(recur
           await flush(t);
           expect(messages, isEmpty);
           expect(
-            find.text('Delivery unconfirmed. Tap to retry.'),
+            find.text('Delivery unconfirmed. Check before trying again.'),
             findsOneWidget,
           );
           await t.enterText(find.byType(TextField), 'A newer unsent thought');
-          await t.tap(find.text('Delivery unconfirmed. Tap to retry.'));
+          await t.tap(find.text('Delivery unconfirmed. Check before trying again.'));
           await flush(t);
           expect(messageAttempts, hasLength(2));
           expect(messageAttempts[1], messageAttempts[0]);

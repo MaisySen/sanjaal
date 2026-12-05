@@ -149,7 +149,7 @@ void main(){
    final session=Session();await session.login('fixture','not-a-password');
    await t.pumpWidget(MaterialApp(home:ChatPage(session:session,convo:{'public_id':'old-chat','type':'direct','title':'Private'})));
    await flush(t);await t.enterText(find.byType(TextField),'Old failed body');await t.tap(find.byTooltip('Send message'));await flush(t);
-   expect(writes,1);expect(find.text('Delivery unconfirmed. Tap to retry.'),findsOneWidget);
+   expect(writes,1);expect(find.text('Delivery unconfirmed. Check before trying again.'),findsOneWidget);
    await t.enterText(find.byType(TextField),'Newer unsent secret');
    owner='b';await session.login('replacement','not-a-password');await flush(t);
    expect(find.text('Old failed body'),findsNothing);expect(find.text('Newer unsent secret'),findsNothing);expect(find.byTooltip('Send message'),findsNothing);

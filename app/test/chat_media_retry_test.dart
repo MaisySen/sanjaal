@@ -29,9 +29,9 @@ void main(){
  testWidgets('$failure photo retry preserves bytes id reply and newer editor',(t)async{
   final held=Completer<http.Response>();final requests=<http.Request>[];var reads=0;
   await base.fixture(t,(r)async{if(r.method=='GET')return ++reads==1?base.json({'data':[base.message('root','Question')]}):held.future;requests.add(r);if(requests.length==1){if(failure=='lost')throw const SocketException('Fixture loss');return failure=='malformed'?base.json({'message':{}}):base.json({'message':'Fixture failure'},503);}return base.json({'message':server(field(r,'client_id'))});},()async{
-   await t.longPress(find.text('Question'));await base.flush(t);await t.tap(find.text('Reply'));await base.flush(t);await pick(t);expect(find.text('Photo'),findsOneWidget);expect(find.text('Delivery unconfirmed. Tap to retry.'),findsOneWidget);
+   await t.longPress(find.text('Question'));await base.flush(t);await t.tap(find.text('Reply'));await base.flush(t);await pick(t);expect(find.text('Photo'),findsOneWidget);expect(find.text('Delivery unconfirmed. Check before trying again.'),findsOneWidget);
    await t.longPress(find.text('Question').first);await base.flush(t);await t.tap(find.text('Reply'));await base.flush(t);await t.enterText(find.byType(TextField),'New draft');
-   await t.tap(find.text('Delivery unconfirmed. Tap to retry.'));await base.flush(t);expect(requests.length,2);expect(field(requests[1],'client_id'),field(requests[0],'client_id'));expect(field(requests[1],'reply_to'),'root');
+   await t.tap(find.text('Delivery unconfirmed. Check before trying again.'));await base.flush(t);expect(requests.length,2);expect(field(requests[1],'client_id'),field(requests[0],'client_id'));expect(field(requests[1],'reply_to'),'root');
    String normalized(http.Request r)=>latin1.decode(r.bodyBytes).replaceAll(RegExp(r'dart-http-boundary-[A-Za-z0-9_+./=-]+'),'BOUNDARY');expect(normalized(requests[1]),normalized(requests[0]));expect(find.text('New draft'),findsOneWidget);expect(find.textContaining('Replying to @fixture:'),findsOneWidget);expect(find.text('Remove retry copy'),findsNothing);held.complete(base.json({'data':[]}));
   });
  });}
@@ -44,7 +44,7 @@ void main(){
  testWidgets('poll before lost upload response replaces local bytes and cannot downgrade',(t)async{
   final poll=Completer<http.Response>(),send=Completer<http.Response>(),held=Completer<http.Response>();var reads=0,writes=0;String? cid;
   await base.fixture(t,(r)async{if(r.method=='GET')return ++reads==1?base.json({'data':[]}):reads==2?poll.future:held.future;writes++;cid=field(r,'client_id');return send.future;},()async{
-   await pick(t);await t.enterText(find.byType(TextField),'Keep me');poll.complete(base.json({'data':[server(cid!)]}));await base.flush(t);send.completeError(const SocketException('Lost after confirmation'));await base.flush(t);expect(find.text('Delivery unconfirmed. Tap to retry.'),findsNothing);expect(find.text('Remove retry copy'),findsNothing);expect(find.text('Keep me'),findsOneWidget);expect(writes,1);expect(t.widget<IconButton>(find.byWidgetPredicate((w)=>w is IconButton && w.tooltip=='Attach photo')).onPressed,isNotNull);held.complete(base.json({'data':[]}));
+   await pick(t);await t.enterText(find.byType(TextField),'Keep me');poll.complete(base.json({'data':[server(cid!)]}));await base.flush(t);send.completeError(const SocketException('Lost after confirmation'));await base.flush(t);expect(find.text('Delivery unconfirmed. Check before trying again.'),findsNothing);expect(find.text('Remove retry copy'),findsNothing);expect(find.text('Keep me'),findsOneWidget);expect(writes,1);expect(t.widget<IconButton>(find.byWidgetPredicate((w)=>w is IconButton && w.tooltip=='Attach photo')).onPressed,isNotNull);held.complete(base.json({'data':[]}));
   });
  });
  testWidgets('voice retry keeps original audio bytes and key without recording again',(t)async{
@@ -53,7 +53,7 @@ void main(){
   addTearDown(()=>TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('com.llfbandit.record/messages'),null));
   final held=Completer<http.Response>();final sent=<http.Request>[];var reads=0;
   await base.fixture(t,(r)async{if(r.method=='GET')return ++reads==1?base.json({'data':[]}):held.future;sent.add(r);return sent.length==1?base.json({'message':'Fixture failure'},503):base.json({'message':server(field(r,'client_id'),kind:'voice')});},()async{
-   await t.tap(find.byTooltip('Voice message'));await t.pump();final voice=t.widget<VoiceRecorderBar>(find.byType(VoiceRecorderBar));voice.onDone([1,2,3,4]);await base.flush(t);expect(find.text('Voice message'),findsOneWidget);await t.tap(find.text('Delivery unconfirmed. Tap to retry.'));await base.flush(t);expect(sent.length,2);expect(field(sent[1],'client_id'),field(sent[0],'client_id'));expect(latin1.decode(sent[1].bodyBytes),contains('filename="voice.m4a"'));expect(latin1.decode(sent[1].bodyBytes),contains(String.fromCharCodes([1,2,3,4])));never.complete(false);await base.flush(t);held.complete(base.json({'data':[]}));
+   await t.tap(find.byTooltip('Voice message'));await t.pump();final voice=t.widget<VoiceRecorderBar>(find.byType(VoiceRecorderBar));voice.onDone([1,2,3,4]);await base.flush(t);expect(find.text('Voice message'),findsOneWidget);await t.tap(find.text('Delivery unconfirmed. Check before trying again.'));await base.flush(t);expect(sent.length,2);expect(field(sent[1],'client_id'),field(sent[0],'client_id'));expect(latin1.decode(sent[1].bodyBytes),contains('filename="voice.m4a"'));expect(latin1.decode(sent[1].bodyBytes),contains(String.fromCharCodes([1,2,3,4])));never.complete(false);await base.flush(t);held.complete(base.json({'data':[]}));
   });
  });
  testWidgets('terminal original cannot retry and explicit removal keeps newer draft',(t)async{

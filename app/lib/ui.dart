@@ -679,6 +679,7 @@ const _ne = <String, String>{
   'New messages': 'नयाँ सन्देशहरू',
   'Messages could not be loaded.': 'सन्देशहरू लोड हुन सकेनन्।',
   'Delivery could not be confirmed.': 'सन्देश पुगेको पुष्टि हुन सकेन।',
+  'Delivery unconfirmed. Check before trying again.': 'सन्देश पुगेको पुष्टि भएन। फेरि प्रयास गर्नुअघि जाँच्नुहोस्।',
   'Delivery unconfirmed. Tap to retry.': 'सन्देश पुगेको पुष्टि भएन। फेरि प्रयास गर्न थिच्नुहोस्।',
   'Original message unavailable.': 'पहिलेको सन्देश उपलब्ध छैन।',
   'Your profile is still updating.': 'तपाईंको प्रोफाइल अद्यावधिक हुँदैछ।',

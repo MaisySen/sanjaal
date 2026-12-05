@@ -1,3 +1,4 @@
+import 'dart:ui' show FontFeature;
 import 'dart:async';
 
 import 'follow_list_page.dart';
@@ -55,8 +56,9 @@ String shortCount(int v) {
 }
 
 Widget _stat(BuildContext context, String n, String label, {bool available = true}) => Column(mainAxisSize: MainAxisSize.min, children: [
-      Text(n, semanticsLabel: available ? null : t_('Unavailable'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-      Text(label, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+      Text(n, semanticsLabel: available ? null : t_('Unavailable'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: -0.2, fontFeatures: const [FontFeature.tabularFigures()])),
+      const SizedBox(height: 1),
+      Text(label, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w500)),
     ]);
 
 class ProfileActions extends StatelessWidget {
@@ -68,6 +70,21 @@ class ProfileActions extends StatelessWidget {
     return Row(children: [for (var i = 0; i < children.length; i++) ...[
       if (i > 0) const SizedBox(width: 8), Expanded(child: children[i]),
     ]]);
+  }
+}
+
+/// Hairline ring with a gap, the way premium social apps frame a profile photo.
+class _AvatarRing extends StatelessWidget {
+  const _AvatarRing({required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final line = Theme.of(context).colorScheme.outlineVariant;
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: line, width: 1.5)),
+      child: child,
+    );
   }
 }
 
@@ -97,15 +114,15 @@ class ProfileHeader extends StatelessWidget {
         : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [for (final item in items) Expanded(child: countCell(item))]);
     return Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 8), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        GestureDetector(onTap: user['avatar_url'] == null ? null : () => openImage(context, user['avatar_url'].toString()), child: Avatar(user: user, radius: 44)),
+        GestureDetector(onTap: user['avatar_url'] == null ? null : () => openImage(context, user['avatar_url'].toString()), child: _AvatarRing(child: Avatar(user: user, radius: 42))),
         if (!large) ...[const SizedBox(width: 20), Expanded(child: stats)],
       ]),
       if (large) Padding(padding: const EdgeInsets.only(top: 12), child: stats),
       const SizedBox(height: 12),
-      if (name.isNotEmpty) Text(name, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+      if (name.isNotEmpty) Text(name, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: -0.2)),
       Text('@${user['username']}', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
       if (location.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(location, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
-      if (bio.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(bio)),
+      if (bio.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(bio, style: const TextStyle(height: 1.35))),
       const SizedBox(height: 16),
       actions,
       const SizedBox(height: 8),

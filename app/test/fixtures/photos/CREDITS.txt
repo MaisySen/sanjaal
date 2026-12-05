@@ -1,0 +1,9 @@
+Test-fixture photographs for design previews only (not shipped in the app). All CC0 per Wikimedia Commons, resized to 1080px wide.
+phewa.jpg | Phewa Lake, Pokhara, Nepal (Unsplash).jpg | CC0 | Igor Ovsyannykov igorovsyannykov | https://commons.wikimedia.org/wiki/File:Phewa_Lake,_Pokhara,_Nepal_(Unsplash).jpg
+momo_beef.jpg | Gurkhali Beef Momo - Gurkha Kitchen 2025-10-17.jpg | CC0 | Andy Li | https://commons.wikimedia.org/wiki/File:Gurkhali_Beef_Momo_-_Gurkha_Kitchen_2025-10-17.jpg
+momo_jhol.jpg | Vegetables Momo streamed with Jhol achar - Bhatti Pasal 2024-11-26.jpg | CC0 | Andy Li | https://commons.wikimedia.org/wiki/File:Vegetables_Momo_streamed_with_Jhol_achar_-_Bhatti_Pasal_2024-11-26.jpg
+flags.jpg | Prayer Flags (Unsplash).jpg | CC0 | Igor Ovsyannykov igorovsyannykov | https://commons.wikimedia.org/wiki/File:Prayer_Flags_(Unsplash).jpg
+pashupati.jpg | Pashupatinath Temple, Kathmandu, Nepal (39076).jpg | CC0 | Amitbalani | https://commons.wikimedia.org/wiki/File:Pashupatinath_Temple,_Kathmandu,_Nepal_(39076).jpg
+mountain_high.jpg | Mountain High (Unsplash).jpg | CC0 | Aman Dhakal amandhakal | https://commons.wikimedia.org/wiki/File:Mountain_High_(Unsplash).jpg
+lakeside_sunset.jpg | Lakeside Sunset in Nepal (Unsplash).jpg | CC0 | Igor Ovsyannykov igorovsyannykov | https://commons.wikimedia.org/wiki/File:Lakeside_Sunset_in_Nepal_(Unsplash).jpg
+mahankal.jpg | Mahankal Temple – Kathmandu – 01.jpg | CC0 | Maesi64 | https://commons.wikimedia.org/wiki/File:Mahankal_Temple_%E2%80%93_Kathmandu_%E2%80%93_01.jpg

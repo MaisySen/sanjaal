@@ -3,7 +3,6 @@ import 'active_call_host.dart';
 import 'profile_setup_page.dart';
 import 'glass/glass_sheet.dart';
 import 'glass/glass_settings.dart';
-import 'discovery_entry.dart';
 import 'upload_center.dart';
 import 'glass_nav.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
@@ -363,18 +362,6 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int tab = 0;
   int unread = 0;
-  bool _openingSearch = false;
-  Object? _searchOwner;
-  late final int _searchGeneration;
-  Future<void> _openSearch() async {
-    if (!mounted || _openingSearch || widget.session.user?['public_id'] != _searchOwner || widget.session.generation != _searchGeneration || ModalRoute.of(context)?.isCurrent != true) return;
-    _openingSearch = true;
-    try {
-      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => discoveryEntry(widget.session)));
-    } finally {
-      _openingSearch = false;
-    }
-  }
   bool _navCompact = false;
   Timer? _navIdle;
   void _touchNav() {
@@ -397,8 +384,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    _searchOwner = widget.session.user?['public_id'];
-    _searchGeneration = widget.session.generation;
     WidgetsBinding.instance.addObserver(this);
     _foreground = WidgetsBinding.instance.lifecycleState == null || WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     widget.session.prefetchHome();
@@ -560,7 +545,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         compact: _navCompact,
         onTouch: _touchNav,
         onSelected: _showTab,
-        onSearch: _openSearch,
         items: [
           NavItem(t_('Home'), 'house', 'house-fill'),
           NavItem(t_('Reels'), 'play-circle', 'play-circle-fill'),

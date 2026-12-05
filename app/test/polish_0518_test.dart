@@ -52,7 +52,6 @@ void main() {
         ],
         index: 0,
         onSelected: (_) {},
-        onSearch: () {},
       ),
     )));
     await h.flush(t);
@@ -120,7 +119,7 @@ void main() {
       await h.flush(t);
       PhIcon leadingOf(String title) {
         final tile = t.widget<ListTile>(find.widgetWithText(ListTile, title));
-        return tile.leading as PhIcon;
+        return t.widget<PhIcon>(find.descendant(of: find.byWidget(tile.leading!), matching: find.byType(PhIcon)));
       }
       expect(leadingOf('Saved drafts').icon, 'note-pencil');
       expect(leadingOf('Saved').icon, 'bookmark-simple');

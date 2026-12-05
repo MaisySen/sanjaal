@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 import 'ph.dart';
-import 'ui.dart' show t_, kMotionMicro, kCurveMicro;
+import 'ui.dart' show kMotionMicro, kCurveMicro;
 import 'glass/glass_surface.dart';
 import 'glass/glass_settings.dart';
 
@@ -16,20 +16,18 @@ class NavItem {
 /// Floating bar. Content scrolls under it (the Scaffold uses extendBody), the bar blurs
 /// what is behind it. With Reduce Transparency on, it falls back to a solid surface.
 class GlassNavBar extends StatelessWidget {
-  const GlassNavBar({super.key, required this.items, required this.index, required this.onSelected, this.compact = false, this.immersive = false, this.onTouch, this.onSearch});
+  const GlassNavBar({super.key, required this.items, required this.index, required this.onSelected, this.compact = false, this.immersive = false, this.onTouch});
   final List<NavItem> items;
   final int index;
   final ValueChanged<int> onSelected;
   final bool compact, immersive;
   final VoidCallback? onTouch;
-  final VoidCallback? onSearch;
   static double contentInset(BuildContext context) => (MediaQuery.textScalerOf(context).scale(14) > 20 ? 140 : 88) + MediaQuery.viewPaddingOf(context).bottom;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(listenable: glassSettings, builder: (context, _) {
     final parentTheme = Theme.of(context);
     final scheme = immersive ? parentTheme.colorScheme.copyWith(brightness: Brightness.dark, primary: const Color(0xFFFF5468), surface: const Color(0xFF101114), onSurface: Colors.white, onSurfaceVariant: Colors.white70, surfaceContainerHighest: Colors.white, outlineVariant: Colors.white24) : parentTheme.colorScheme;
-    final edge = scheme.outlineVariant;
     final largeText = MediaQuery.textScalerOf(context).scale(14) > 20;
     final largeBadge = largeText && items.any((item) => item.badge > 0);
     final collapsed = compact && !MediaQuery.of(context).accessibleNavigation && MediaQuery.textScalerOf(context).scale(14) < 20;
@@ -48,7 +46,6 @@ class GlassNavBar extends StatelessWidget {
         Flexible(child: SizedBox(height: largeBadge ? 76 : largeText ? 52 : (collapsed ? 50 : 60), child: Row(children: [
           for (var i = 0; i < items.length; i++)
             Expanded(child: _Item(item: items[i], compact: itemCompact, selected: i == index, onTap: () => onSelected(i))),
-          if (onSearch != null) IconButton(tooltip: t_('Search'), onPressed: onSearch, icon: PhIcon('magnifying-glass', size: 22, color: scheme.onSurfaceVariant), style: IconButton.styleFrom(minimumSize: const Size(48,48), backgroundColor: scheme.onSurface.withValues(alpha: .08))),
         ]))),
         if (largeText) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(items[index].label, maxLines: 1, style: TextStyle(fontSize: 12, height: 1.1, color: scheme.primary, fontWeight: FontWeight.w700))),
       ])),
@@ -57,11 +54,11 @@ class GlassNavBar extends StatelessWidget {
       top: false,
       minimum: const EdgeInsets.only(bottom: 8),
       child: LayoutBuilder(builder: (context, bounds) {
-        // Keep PR1's five destinations and search, without shrinking touch
+        // Keep PR1's five destinations, without shrinking touch
         // targets when the capsule compacts on a narrow phone. SafeArea has
         // already removed horizontal system insets from these constraints.
         final preferredMargin = collapsed ? 26.0 : 14.0;
-        final minimumWidth = items.length * 48.0 + (onSearch == null ? 0 : 48.0) + 14.0;
+        final minimumWidth = items.length * 48.0 + 14.0;
         final margin = ((bounds.maxWidth - minimumWidth) / 2).clamp(0.0, preferredMargin);
         return Listener(
         onPointerDown: (_) => onTouch?.call(),

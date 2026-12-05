@@ -81,7 +81,7 @@ void main(){Directory('test/renders/sanjaal-pr-aligned').createSync(recursive:tr
   print('EXACT_SCREEN_RESULT $screen width=$width scale=$scale ${brightness.name} errors=$errors');
   await tester.runAsync(()async{final image=await(key.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage(pixelRatio:2);final data=await image.toByteData(format:ui.ImageByteFormat.png);File('test/renders/sanjaal-pr-aligned/aligned-$screen-${width.toInt()}-$scale-${brightness.name}.png').writeAsBytesSync(data!.buffer.asUint8List());});
   if(screen=='feed'){
-    await tester.tap(find.descendant(of:find.byType(GlassNavBar),matching:find.byTooltip('Search')));
+    await tester.tap(find.byTooltip('Search').first);
     for(var i=0;i<5;i++){await tester.pump(const Duration(milliseconds:100));}
     expect(find.byType(SearchPage),findsOneWidget);
   }

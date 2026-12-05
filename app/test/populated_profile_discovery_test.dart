@@ -60,7 +60,7 @@ void main(){Directory('test/renders/sanjaal-highfidelity').createSync(recursive:
       final tab=find.descendant(of:find.byType(ProfilePosts),matching:find.byWidgetPredicate((w)=>w is Semantics && w.properties.button==true && w.properties.label==t_('Reels')));
       expect(tab,findsOneWidget);
       {await t.tap(tab);await t.pumpAndSettle();await save(t,key,'profile-reels-$suffix');expect(session.reads.any((p)=>p.contains('kind: reel')),isTrue);}
-      t.widget<GlassNavBar>(find.byType(GlassNavBar)).onSearch!();await t.pumpAndSettle();
+      t.widget<GlassNavBar>(find.byType(GlassNavBar)).onSelected(0);await t.pumpAndSettle();for(var i=0;i<3;i++){await t.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:40)));await t.pumpAndSettle();}await t.tap(find.byTooltip(t_('Search')).first);await t.pumpAndSettle();
       expect(find.byType(SearchPage),findsOneWidget);
       await t.enterText(find.byType(TextField),'mira');await t.pump(const Duration(milliseconds:400));await t.pumpAndSettle();
       expect(find.text('#mountainwalks'),findsOneWidget);expect(find.text('Mira Chen'),findsWidgets);

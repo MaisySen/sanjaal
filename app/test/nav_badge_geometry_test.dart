@@ -16,7 +16,7 @@ void main() {Directory('test/renders/sanjaal-populated-review').createSync(recur
     testWidgets('badge $count width=$width scale=$scale',(t) async {
       t.view.physicalSize=Size(width,844);t.view.devicePixelRatio=1;addTearDown(t.view.reset);
       final taps=<int>[], key=GlobalKey();
-      await t.pumpWidget(RepaintBoundary(key:key,child:MaterialApp(debugShowCheckedModeBanner:false,theme:buildTheme(Brightness.light,fontFamily:'Roboto'),builder:(c,w)=>MediaQuery(data:MediaQuery.of(c).copyWith(textScaler:TextScaler.linear(scale)),child:w!),home:Scaffold(body:const ColoredBox(color:Color(0xFFCCDDE9),child:SizedBox.expand()),bottomNavigationBar:GlassNavBar(items:[const NavItem('Home','house','house-fill'),const NavItem('Reels','play-circle','play-circle-fill'),NavItem('Chats','chat-circle','chat-circle-fill',badge:count),const NavItem('Wallet','wallet','wallet-fill'),const NavItem('Me','user-circle','user-circle-fill')],index:0,onSelected:taps.add,onSearch:()=>taps.add(5))))));
+      await t.pumpWidget(RepaintBoundary(key:key,child:MaterialApp(debugShowCheckedModeBanner:false,theme:buildTheme(Brightness.light,fontFamily:'Roboto'),builder:(c,w)=>MediaQuery(data:MediaQuery.of(c).copyWith(textScaler:TextScaler.linear(scale)),child:w!),home:Scaffold(body:const ColoredBox(color:Color(0xFFCCDDE9),child:SizedBox.expand()),bottomNavigationBar:GlassNavBar(items:[const NavItem('Home','house','house-fill'),const NavItem('Reels','play-circle','play-circle-fill'),NavItem('Chats','chat-circle','chat-circle-fill',badge:count),const NavItem('Wallet','wallet','wallet-fill'),const NavItem('Me','user-circle','user-circle-fill')],index:0,onSelected:taps.add)))));
       await t.pumpAndSettle();
       final badge=t.getRect(find.byType(Badge));
       final label=t.getRect(find.text(count>99?'99+':'$count'));
@@ -42,10 +42,8 @@ void main() {Directory('test/renders/sanjaal-populated-review').createSync(recur
       expect(rects.length,greaterThanOrEqualTo(5));
       for(var i=0;i<5;i++) {expect(rects[i].width,greaterThanOrEqualTo(44));expect(rects[i].height,greaterThanOrEqualTo(44));if(i>0)expect(rects[i-1].overlaps(rects[i]),isFalse);await t.tapAt(rects[i].center);}
       expect(taps.take(5).toList(),[0,1,2,3,4]);
-      final search=t.getRect(find.byTooltip('Search'));
-      expect(search.width,greaterThanOrEqualTo(44));expect(search.height,greaterThanOrEqualTo(44));
-      expect(rects[4].overlaps(search),isFalse);
-      await t.tapAt(search.center);expect(taps.last,5);
+      expect(find.byTooltip('Search'),findsNothing,reason:'the glass bar is exactly five tabs; search lives in the Home header');
+      expect(taps,[0,1,2,3,4]);
       expect(t.takeException(),isNull);
       if(width==320 && scale==1.8) { await t.runAsync(()async {
         final image=await(key.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage(pixelRatio:2);final data=await image.toByteData(format:ui.ImageByteFormat.png);File('test/renders/sanjaal-populated-review/nav-badge-$count.png').writeAsBytesSync(data!.buffer.asUint8List());

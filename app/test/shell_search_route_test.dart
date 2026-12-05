@@ -2,7 +2,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sanjaal/main.dart';
-import 'package:sanjaal/glass_nav.dart';
 
 import 'upload_center_test.dart' as h;
 
@@ -16,7 +15,7 @@ class Routes extends NavigatorObserver {
 }
 
 void main() {
-  testWidgets('shell search opens once and reopens after Back', (t) async {
+  testWidgets('home header search opens once and reopens after Back', (t) async {
     await h.fixture(t, (s, c) async {
       final routes = Routes();
       await t.pumpWidget(
@@ -26,7 +25,7 @@ void main() {
         ),
       );
       await h.flush(t);
-      final open = t.widget<GlassNavBar>(find.byType(GlassNavBar)).onSearch!;
+      final open = t.widget<IconButton>(find.ancestor(of: find.byTooltip('Search'), matching: find.byType(IconButton)).first).onPressed!;
       open();
       open();
       await h.flush(t);
@@ -46,30 +45,8 @@ void main() {
       expect(t.takeException(), isNull);
     });
   });
-  testWidgets('retained shell search cannot borrow replacement login', (
-    t,
-  ) async {
-    await h.fixture(t, (s, c) async {
-      final routes = Routes();
-      await t.pumpWidget(
-        MaterialApp(
-          navigatorObservers: [routes],
-          home: HomeShell(session: s),
-        ),
-      );
-      await h.flush(t);
-      final open = t.widget<GlassNavBar>(find.byType(GlassNavBar)).onSearch!;
-      await s.login('fixture', 'not-a-password');
-      await h.flush(t);
-      open();
-      await h.flush(t);
-      await t.pumpAndSettle();
-      expect(routes.pushes, 1);
-      expect(t.takeException(), isNull);
-    });
-  });
   testWidgets(
-    'shell search rejects externally covered callback and different owner',
+    'home header search rejects externally covered callback and different owner',
     (t) async {
       await h.fixture(t, (s, c) async {
         final nav = GlobalKey<NavigatorState>();
@@ -82,7 +59,7 @@ void main() {
           ),
         );
         await h.flush(t);
-        final open = t.widget<GlassNavBar>(find.byType(GlassNavBar)).onSearch!;
+        final open = t.widget<IconButton>(find.ancestor(of: find.byTooltip('Search'), matching: find.byType(IconButton)).first).onPressed!;
         nav.currentState!.push(
           MaterialPageRoute(
             builder: (_) => const Scaffold(body: Text('Current route')),

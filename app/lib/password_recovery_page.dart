@@ -84,7 +84,7 @@ class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
                     autocorrect: false,
                     enableSuggestions: false,
                     textCapitalization: TextCapitalization.none,
-                    decoration: InputDecoration(labelText: t_('Email'), errorMaxLines: 4),
+                    decoration: InputDecoration(labelText: t_('Email'), errorMaxLines: 4, floatingLabelBehavior: FloatingLabelBehavior.always, filled: false, border: _recBorder, enabledBorder: _recBorder, focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFB3122B), width: 2))),
                     validator: (value) => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch((value ?? '').trim())
                         ? null : t_('Enter a valid email'),
                     onFieldSubmitted: (_) => _submit(),
@@ -113,3 +113,5 @@ class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
     );
   }
 }
+
+final OutlineInputBorder _recBorder = OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0x66808080)));

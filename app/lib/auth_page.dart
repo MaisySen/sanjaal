@@ -184,7 +184,10 @@ class _AuthPageState extends State<AuthPage> {
                     ),
                     const SizedBox(height: 8),
                     const Divider(),
-                    GlassAction(onPressed: busy ? null : () => _social('google-oauth2'), primary: false, label: t_('Continue with Google'), icon: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: const Color(0x33808080), borderRadius: BorderRadius.circular(99)), child: Text(t_('In testing'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)))),
+                    Padding(padding: const EdgeInsets.only(top: 10), child: Stack(clipBehavior: Clip.none, children: [
+                      SizedBox(width: double.infinity, child: GlassAction(onPressed: busy ? null : () => _social('google-oauth2'), primary: false, label: t_('Continue with Google'))),
+                      Positioned(top: -9, right: 14, child: IgnorePointer(child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, border: Border.all(color: const Color(0x66808080)), borderRadius: BorderRadius.circular(99)), child: Text(t_('In testing'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))))),
+                    ])),
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: Text(t_('Social sign in is in testing.'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),

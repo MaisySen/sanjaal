@@ -63,7 +63,7 @@ late Uint8List _fixturePhoto;
 Future<http.Response> _reply(http.Request r) async {
   if (_failSend && r.method == 'POST' && r.url.path.endsWith('/messages')) return http.Response(jsonEncode({'message': 'No connection'}), 503, headers: {'content-type': 'application/json'});
   final p = r.url.path;
-  if (p.endsWith('/stories/s1/media') || p.endsWith('/stories/s2/media')) return http.Response.bytes(File('test/fixtures/photos/lakeside_sunset.jpg').readAsBytesSync(), 200, headers: {'content-type': 'image/jpeg'});
+  if (p.endsWith('/stories/s1/media') || p.endsWith('/stories/s2/media')) return http.Response.bytes(File('test/fixtures/photos/mahankal.jpg').readAsBytesSync(), 200, headers: {'content-type': 'image/jpeg'});
   if (p == '/oauth/token') return _json({'access_token': 'x', 'expires_in': 3600, 'refresh_token': 'r'});
   if (p.endsWith('/auth/me')) return _json({'features': {'polls': true}, 'user': {'public_id': 'me', 'name': 'Bidur', 'username': 'bidur'}});
   if (p.endsWith('/gifts')) {
@@ -267,7 +267,7 @@ void main() {
   });
 
   for (final b in [Brightness.light, Brightness.dark]) {
-    for (final name in ['post_detail', 'post_detail_small_big', 'post_unavailable_small_big', 'search_error_small_big', 'poll', 'poll_small_big', 'compose_poll_small_big', 'reels_empty', 'reels_error', 'reels_empty_small_big', 'shell_reel', 'shell_reel_small_big', 'chats_empty', 'chats_error', 'rooms_empty', 'rooms_error', 'chats_empty_small_big', 'incoming_small_big', 'incoming_error_small_big', 'calls', 'calls_small_big', 'shell_offline', 'following_empty', 'following_error', 'following_empty_big', 'chat_shared', 'chat_shared_big', 'me', 'me_big', 'edit_profile', 'edit_profile_big', 'shell_big', 'shell_big_scrolled', 'create_big', 'group_info_big', 'wallet_big', 'chat_unsent', 'call_video', 'call_voice', 'call_reconnecting_small_big', 'call_waiting_small_big', 'group_info', 'create', 'create_photo', 'search_none', 'search_error', 'story', 'reel', 'room_quiet', 'new_chat', 'blocked', 'search_results', 'about', 'about_big', 'search', 'chats_big', 'room_host_big', 'room_host_big_scrolled', 'settings_big', 'wallet_big', 'auth_big', 'compose', 'shell', 'chats', 'notifications', 'settings', 'auth', 'onboarding', 'onboarding_big', 'onboarding_ne_big', 'chats_ne', 'wallet', 'gift', 'chat', 'rooms', 'room_host', 'room_listener', 'room_failed', 'gift_short', 'profile_full', 'chat_voice']) {
+    for (final name in ['post_detail', 'post_detail_small_big', 'post_unavailable_small_big', 'search_error_small_big', 'poll', 'poll_small_big', 'compose_poll_small_big', 'reels_empty', 'reels_error', 'reels_empty_small_big', 'shell_reel', 'shell_reel_small_big', 'chats_empty', 'chats_error', 'rooms_empty', 'rooms_error', 'chats_empty_small_big', 'incoming_small_big', 'incoming_error_small_big', 'calls', 'calls_small_big', 'shell_offline', 'following_empty', 'following_error', 'following_empty_big', 'chat_shared', 'chat_shared_big', 'me', 'me_big', 'edit_profile', 'edit_profile_big', 'shell_big', 'shell_big_scrolled', 'create_big', 'group_info_big', 'wallet_big', 'chat_unsent', 'call_video', 'call_voice', 'call_reconnecting_small_big', 'call_waiting_small_big', 'group_info', 'create', 'create_photo', 'search_none', 'search_error', 'story', 'story_reply', 'reel', 'room_quiet', 'new_chat', 'blocked', 'search_results', 'about', 'about_big', 'search', 'chats_big', 'room_host_big', 'room_host_big_scrolled', 'settings_big', 'wallet_big', 'auth_big', 'compose', 'shell', 'chats', 'notifications', 'settings', 'auth', 'onboarding', 'onboarding_big', 'onboarding_ne_big', 'chats_ne', 'wallet', 'gift', 'chat', 'rooms', 'room_host', 'room_listener', 'room_failed', 'gift_short', 'profile_full', 'chat_voice']) {
       testWidgets('$name ${b.name}', (tester) async {
         await http.runWithClient(() async {
           SharedPreferences.setMockInitialValues({'refresh_token': 'r'});
@@ -278,13 +278,14 @@ void main() {
           _following = name.startsWith('following_error') ? 'error' : name.startsWith('following_empty') ? 'empty' : '';
           _sharedMsgs = name.startsWith('chat_shared');
           _failSend = name == 'chat_unsent';
+          if (name == 'story_reply') s.storyRepliesEnabled = true;
           await tester.runAsync(() => prefs.setLang(name.contains('_ne') ? 'ne' : 'en'));
           final key = GlobalKey();
           tester.view.physicalSize = name.contains('_small') ? const Size(960, 1920) : name == 'gift_short' ? const Size(1080, 1260) : const Size(1080, 2160);
           tester.view.devicePixelRatio = 3;
           addTearDown(tester.view.reset);
           final theme = buildTheme(b, fontFamily: 'Roboto', fontFamilyFallback: ['NotoDev']);
-          final base = name.replaceAll('chat_shared', 'chat').replaceAll('_offline', '').replaceAll('_scrolled', '').replaceAll('_big', '').replaceAll('_small', '').replaceAll('_ne', '');
+          final base = name.replaceAll('chat_shared', 'chat').replaceAll('_offline', '').replaceAll('_scrolled', '').replaceAll('_big', '').replaceAll('_small', '').replaceAll('_ne', '').replaceAll('story_reply', 'story');
           final Widget home = switch (base) {
             'post_detail' || 'post_unavailable' => PostPage(session: s, postId: 'fixture'),
             'wallet' => WalletPage(session: s),

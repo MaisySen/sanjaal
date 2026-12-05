@@ -42,7 +42,7 @@ class GlassNavBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(32),
-        border: Border.all(color: edge, width: 1),
+        border: Border.all(color: (scheme.brightness == Brightness.dark ? Colors.white : Colors.white).withValues(alpha: scheme.brightness == Brightness.dark ? .14 : .55), width: .8),
       ),
       child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         Flexible(child: SizedBox(height: largeBadge ? 76 : largeText ? 52 : (collapsed ? 50 : 60), child: Row(children: [
@@ -69,7 +69,7 @@ class GlassNavBar extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(margin, 0, margin, 8),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(32),
-          child: GlassSurface(refractive: true, radius: 32, blur: 12, minOpacity: .10, opacity: .22 + .26 * glassSettings.transparency, child: bar),
+          child: GlassSurface(refractive: true, radius: 32, blur: 22, minOpacity: .10, opacity: .22 + .26 * glassSettings.transparency, child: bar),
         ),
       ));
       }),

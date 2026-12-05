@@ -259,7 +259,7 @@ void main() {
     // SANJAAL_TEST_PHOTO path still overrides for reviewer-supplied photos.
     // The generated picture above is the final fallback.
     final envPhoto = Platform.environment['SANJAAL_TEST_PHOTO'];
-    final committed = File('test/fixtures/mountain.jpg');
+    final committed = File('test/fixtures/photos/mountain_high.jpg');
     final real = envPhoto != null ? File(envPhoto) : (committed.existsSync() ? committed : File('/nonexistent'));
     final photoBytes = real.existsSync() ? real.readAsBytesSync() : bytes;
     _fixturePhoto = photoBytes;

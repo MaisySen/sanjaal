@@ -456,8 +456,8 @@ class _MePageState extends State<MePage> with SessionBoundState<MePage> {
     return Scaffold(
       appBar: ReviewedAppBar(
         title: Text('@${s.user?['username'] ?? t_('Me')}'),
-        leading: IconButton(tooltip: t_('Settings'), icon: const PhIcon('gear'), onPressed: () => _open(SettingsPage(session: s))),
         actions: [
+          if (widget.onCompose != null) IconButton(tooltip: t_('Post'), onPressed: _compose, icon: const PhIcon('plus')),
           ValueListenableBuilder<int>(
             valueListenable: s.notificationUnread,
             builder: (_, unread, __) {
@@ -465,7 +465,8 @@ class _MePageState extends State<MePage> with SessionBoundState<MePage> {
               return unread > 0 ? Badge(label: Text('$unread'), child: bell) : bell;
             },
           ),
-          if (widget.onCompose != null) IconButton(tooltip: t_('Post'), onPressed: _compose, icon: const PhIcon('plus')),
+          IconButton(tooltip: t_('Settings'), icon: const PhIcon('gear'), onPressed: () => _open(SettingsPage(session: s))),
+          const SizedBox(width: 4),
         ],
       ),
       body: ProfilePosts(

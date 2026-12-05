@@ -1,3 +1,4 @@
+import 'dart:ui' show FontFeature;
 import 'glass/glass_surface.dart';
 import 'glass/glass_app_bar.dart';
 import 'session_bound_state.dart';
@@ -434,7 +435,7 @@ class _WalletPageState extends State<WalletPage> with WidgetsBindingObserver, Se
                 GlassSurface(
                   child: Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
-                      PhIcon('coins', size: 20, color: scheme.onSurfaceVariant),
+                      PhIcon('coins', size: 20, color: scheme.primary),
                       const SizedBox(width: 8),
                       Text(t_('Coins'), style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 15)),
                     ]),
@@ -522,13 +523,13 @@ class _WalletPageState extends State<WalletPage> with WidgetsBindingObserver, Se
                 for (final e in entries)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: CircleAvatar(backgroundColor: scheme.surfaceContainerHigh, child: PhIcon((e['amount'] as num) > 0 ? 'arrow-down-left' : 'arrow-up-right', size: 20)),
+                    leading: CircleAvatar(backgroundColor: scheme.surfaceContainerHigh, child: PhIcon((e['amount'] as num) > 0 ? 'arrow-down-left' : 'arrow-up-right', size: 20, color: scheme.primary)),
                     title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(_label(e)),
                       if (MediaQuery.textScalerOf(context).scale(14) / 14 > 1.3) Text('${(e['amount'] as num) > 0 ? '+' : ''}${e['amount']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                     ]),
                     subtitle: Text([ago((e['created_at'] ?? '').toString()), if (e['note'] != null) e['note']].join('  ')),
-                    trailing: MediaQuery.textScalerOf(context).scale(14) / 14 > 1.3 ? null : Text('${(e['amount'] as num) > 0 ? '+' : ''}${e['amount']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                    trailing: MediaQuery.textScalerOf(context).scale(14) / 14 > 1.3 ? null : Text('${(e['amount'] as num) > 0 ? '+' : ''}${e['amount']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, fontFeatures: [FontFeature.tabularFigures()])),
                   ),
               ]),
             ),

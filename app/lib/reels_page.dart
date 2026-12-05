@@ -512,7 +512,7 @@ class _ReelItemState extends State<ReelItem> with SessionBoundState<ReelItem>, M
   Widget _side(PhData icon, String label, VoidCallback onTap, {Color color = Colors.white}) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Column(children: [
-          IconButton(tooltip: label, iconSize: 30, style: IconButton.styleFrom(backgroundColor: Colors.transparent, minimumSize: const Size(44, 44), tapTargetSize: MaterialTapTargetSize.shrinkWrap), color: color, icon: PhIcon(icon), onPressed: (){if(mounted && sessionActive)onTap();}),
+          IconButton(tooltip: label, iconSize: 28, style: IconButton.styleFrom(backgroundColor: const Color(0x38000000), minimumSize: const Size(44, 44), tapTargetSize: MaterialTapTargetSize.shrinkWrap), color: color, icon: PhIcon(icon), onPressed: (){if(mounted && sessionActive)onTap();}),
           SizedBox(width: 64, child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 12, shadows: [Shadow(color: Colors.black87, blurRadius: 4)]))),
         ]),
       );
@@ -555,7 +555,7 @@ class _ReelItemState extends State<ReelItem> with SessionBoundState<ReelItem>, M
             Text(_stamp(v.duration), style: const TextStyle(color: Colors.white70, fontSize: 11, fontFeatures: [FontFeature.tabularFigures()])),
           ]),
         )),
-      const Positioned(left: 0, right: 0, bottom: 0, height: 220, child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [Color(0xCC000000), Color(0x00000000)]))))),
+      const Positioned(left: 0, right: 0, bottom: 0, height: 300, child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [Color(0xD0000000), Color(0x66000000), Color(0x00000000)], stops: [0, .5, 1]))))),
       Positioned(
         left: 16,
         right: 84,

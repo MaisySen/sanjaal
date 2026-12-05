@@ -40,7 +40,7 @@ class GlassNavBar extends StatelessWidget {
       duration: largeText || MediaQuery.of(context).disableAnimations ? Duration.zero : kMotionMicro,
       height: collapsed ? 52 : (largeBadge ? 116 : largeText ? 92 : 62),
       decoration: BoxDecoration(
-        color: Colors.transparent,
+        color: scheme.surface.withValues(alpha: scheme.brightness == Brightness.dark ? .38 : .30),
         borderRadius: BorderRadius.circular(32),
         border: Border.all(color: (scheme.brightness == Brightness.dark ? Colors.white : Colors.white).withValues(alpha: scheme.brightness == Brightness.dark ? .14 : .55), width: .8),
       ),

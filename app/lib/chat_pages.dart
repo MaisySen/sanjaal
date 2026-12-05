@@ -1142,6 +1142,7 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
   Widget _messageTile(Map<String, dynamic> m, {required bool group, required String? myId}) {
     final mine = (m['sender'] as Map)['public_id'] == myId;
     final failed = m['failed'] == true;
+    final photoOnly = m['kind'] == 'image' && (m['body'] ?? '').toString().isEmpty && m['reply_to'] is! Map && !(group && !mine);
     final scheme = Theme.of(context).colorScheme;
     return Align(
       key: ValueKey(m['public_id']),
@@ -1151,7 +1152,7 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
         onLongPress: () => _messageMenu(m),
         child: Container(
           margin: const EdgeInsets.symmetric(vertical: 2.5),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          padding: photoOnly ? const EdgeInsets.fromLTRB(4, 4, 4, 6) : const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
           constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
           decoration: BoxDecoration(
             color: failed ? scheme.errorContainer : (mine ? brandRed : scheme.surfaceContainerHighest),
@@ -1173,8 +1174,8 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
                 ]),
               ),
             if (m['_file'] is UploadFile) ...[
-              if (m['kind'] == 'image') ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.memory((m['_file'] as UploadFile).bytes as Uint8List, width: 220, height: 160, fit: BoxFit.cover, errorBuilder: (context, error, stack) => const PhIcon('image-broken'))),
-              Text(t_(m['kind'] == 'voice' ? 'Voice message' : 'Photo')),
+              if (m['kind'] == 'image') ClipRRect(borderRadius: BorderRadius.circular(photoOnly ? 16 : 14), child: Image.memory((m['_file'] as UploadFile).bytes as Uint8List, width: 220, height: 160, fit: BoxFit.cover, errorBuilder: (context, error, stack) => const PhIcon('image-broken'))),
+              Padding(padding: EdgeInsets.fromLTRB(photoOnly ? 8 : 0, photoOnly ? 6 : 0, 0, 0), child: Text(t_(m['kind'] == 'voice' ? 'Voice message' : 'Photo'), style: photoOnly ? const TextStyle(fontSize: 12, fontWeight: FontWeight.w600) : null)),
               if (failed) TextButton(onPressed: () => _removeMediaCopy(m), style: TextButton.styleFrom(foregroundColor: scheme.onErrorContainer), child: Text(t_('Remove retry copy'))),
             ],
             if (m['kind'] == 'image' && m['media_url'] is String && widget.session.supportsPrivateMedia(m['media_url'] as String))
@@ -1185,7 +1186,7 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
                   // Bubble shows at 220 logical px: decode near display size,
                   // not the camera's full size. The tap-through viewer keeps
                   // full resolution for zooming.
-                  child: ClipRRect(borderRadius: BorderRadius.circular(14), child: Image(image: ResizeImage(PrivateMediaImage(widget.session,m['media_url'] as String), width: 660, policy: ResizeImagePolicy.fit), width: 220, fit: BoxFit.cover, frameBuilder: mediaFadeInBuilder(ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerHigh, child: const SizedBox(width: 220, height: 220))), errorBuilder: (_, __, ___) => const PhIcon('image-broken'))),
+                  child: ClipRRect(borderRadius: BorderRadius.circular(photoOnly ? 16 : 14), child: Image(image: ResizeImage(PrivateMediaImage(widget.session,m['media_url'] as String), width: 660, policy: ResizeImagePolicy.fit), width: 220, fit: BoxFit.cover, frameBuilder: mediaFadeInBuilder(ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerHigh, child: const SizedBox(width: 220, height: 220))), errorBuilder: (_, __, ___) => const PhIcon('image-broken'))),
                 ),
               ),
             if (m['kind'] == 'image' && m['media_url'] != null && (m['media_url'] is! String || !widget.session.supportsPrivateMedia(m['media_url'] as String))) Text(t_('This photo is unavailable.')),
@@ -1193,7 +1194,7 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
             if (m['kind'] == 'post') SharedPostCard(post: (m['shared_post'] as Map?)?.cast<String, dynamic>(), onOpenPost: (id) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PostPage(session: widget.session, postId: id))), onOpenAuthor: (u) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => UserProfilePage(session: widget.session, username: u)))),
             if (m['kind'] == 'voice' && m['media_url'] != null) VoiceBubble(url: m['media_url'] as String, session: widget.session),
             if ((m['body'] ?? '').toString().isNotEmpty) (_membershipUnavailable ? SelectableText(m['body'].toString()) : Text(m['body'].toString())),
-            Text(failed ? (m['unavailable'] == true ? t_('Original message unavailable.') : t_(_membershipUnavailable ? 'Delivery unconfirmed. Retrying is unavailable here.' : 'Delivery unconfirmed. Tap to retry.')) : (m['pending'] == true ? 'Sending' : ago(m['created_at'].toString())), style: TextStyle(fontSize: 11, color: failed ? scheme.onErrorContainer : (mine ? Colors.white.withValues(alpha: 0.78) : scheme.onSurfaceVariant))),
+            Padding(padding: EdgeInsets.symmetric(horizontal: photoOnly ? 8 : 0), child: Text(failed ? (m['unavailable'] == true ? t_('Original message unavailable.') : t_(_membershipUnavailable ? 'Delivery unconfirmed. Retrying is unavailable here.' : 'Delivery unconfirmed. Tap to retry.')) : (m['pending'] == true ? 'Sending' : ago(m['created_at'].toString())), style: TextStyle(fontSize: 11, color: failed ? scheme.onErrorContainer : (mine ? Colors.white.withValues(alpha: 0.78) : scheme.onSurfaceVariant)))),
           ])),
         ),
       ),

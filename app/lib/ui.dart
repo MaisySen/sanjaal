@@ -1238,7 +1238,7 @@ class RefreshReadNotice extends StatelessWidget {
   Widget build(BuildContext context)=>Material(color:Theme.of(context).colorScheme.surfaceContainerHigh,child:Padding(
     padding:const EdgeInsets.symmetric(horizontal:16,vertical:8),child:SizedBox(width:double.infinity,child:Wrap(spacing:12,runSpacing:4,alignment:WrapAlignment.spaceBetween,crossAxisAlignment:WrapCrossAlignment.center,children:[
       Text(t_('Could not refresh.'),style:TextStyle(color:Theme.of(context).colorScheme.onSurface)),
-      TextButton(style:TextButton.styleFrom(backgroundColor:Theme.of(context).colorScheme.primary.withValues(alpha:.12),foregroundColor:Theme.of(context).colorScheme.primary,shape:const StadiumBorder(),padding:const EdgeInsets.symmetric(horizontal:8,vertical:0)),onPressed:onRetry,child:Text(t_('Try again'))),
+      TextButton(style:TextButton.styleFrom(backgroundColor:Theme.of(context).colorScheme.primary.withValues(alpha:.2),foregroundColor:Theme.of(context).colorScheme.primary,side:BorderSide(color:Theme.of(context).colorScheme.primary,width:1.5),shape:const StadiumBorder(),padding:const EdgeInsets.symmetric(horizontal:16,vertical:0)),onPressed:onRetry,child:Text(t_('Try again'))),
     ])),
   ));
 }

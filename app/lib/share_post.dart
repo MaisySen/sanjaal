@@ -171,7 +171,7 @@ class _ShareSheetState extends State<_ShareSheet> with SessionBoundState<_ShareS
           if (sendError != null) Flexible(child: SingleChildScrollView(child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
             child: Column(children: [
-              Text(t_('Delivery unconfirmed. Tap to retry.'), textAlign: TextAlign.center),
+              Text(t_('Delivery unconfirmed. Check before trying again.'), textAlign: TextAlign.center),
               const SizedBox(height: 8),
               Text(sendError!, textAlign: TextAlign.center),
             ]),

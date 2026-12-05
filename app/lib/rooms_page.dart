@@ -130,21 +130,22 @@ class _RoomsPageState extends State<RoomsPage> with SessionBoundState<RoomsPage>
             if(_creationReviewed) TextButton(onPressed:starting?null:_prepareAnother,child:Text(t_('Start another room'))),
           ]),
         ])),
-        if(!_creationUncertain) Align(alignment:Alignment.centerRight,child:Padding(padding:const EdgeInsets.fromLTRB(16,0,16,8),child:FilledButton.icon(
+        if(!_creationUncertain) Padding(padding:const EdgeInsets.fromLTRB(16,4,16,12),child:SizedBox(width:double.infinity,child:FilledButton.icon(
+          style:FilledButton.styleFrom(minimumSize:const Size.fromHeight(52)),
           onPressed:starting || _creationUncertain?null:_start,icon:const PhIcon('microphone',size:18),label:Text(t_('Go live')),
         ))),
         if(error!=null && rooms.isNotEmpty) RefreshReadNotice(onRetry:reading?null:_load),
         if(loading) const SizedBox(height:300,child:Center(child:CircularProgressIndicator()))
         else if(rooms.isEmpty) EmptyState(icon: Ph.podcasts, title: error ?? t_('No rooms live right now'), hint: error == null ? t_('Start one and others can listen in.') : null, action: error != null ? OutlinedButton(onPressed: reading?null:_load, child: Text(t_('Try again'))) : _creationUncertain ? null : FilledButton.icon(onPressed: starting || _creationUncertain ? null : _start, icon: const PhIcon('microphone', size: 18), label: Text(t_('Go live'))))
         else for(final room in rooms) ...[
-          if(!identical(room,rooms.first)) const Divider(height:1),
-          ListTile(
-            leading:const CircleAvatar(child:PhIcon('waveform')),
-            title:Text('${room['title']}'),
+          Padding(padding:const EdgeInsets.fromLTRB(16,0,16,10),child:Material(color:Theme.of(context).colorScheme.surfaceContainerLow,borderRadius:BorderRadius.circular(18),clipBehavior:Clip.antiAlias,child:ListTile(
+            contentPadding:const EdgeInsets.symmetric(horizontal:16,vertical:4),
+            leading:CircleAvatar(radius:24,backgroundColor:Theme.of(context).colorScheme.primary.withValues(alpha:.12),child:PhIcon('waveform',color:Theme.of(context).colorScheme.primary)),
+            title:Text('${room['title']}',style:const TextStyle(fontWeight:FontWeight.w600)),
             subtitle:Text('${t_('Hosted by')} ${room['host_name'] ?? room['host_username'] ?? t_('Member')}'),
-            trailing:const PhIcon('caret-right'),
+            trailing:const PhIcon('caret-right',size:18),
             onTap:()=>_open(room['public_id'] as String,source:room),
-          ),
+          ))),
         ],
       ])),
     );

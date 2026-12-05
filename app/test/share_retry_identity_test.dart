@@ -232,7 +232,7 @@ void main() {
             isNull,
           );
           expect(
-            find.text(t_('Delivery unconfirmed. Tap to retry.')),
+            find.text(t_('Delivery unconfirmed. Check before trying again.')),
             findsOneWidget,
           );
           expect(t.takeException(), isNull);

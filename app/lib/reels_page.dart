@@ -512,7 +512,7 @@ class _ReelItemState extends State<ReelItem> with SessionBoundState<ReelItem>, M
   Widget _side(PhData icon, String label, VoidCallback onTap, {Color color = Colors.white}) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Column(children: [
-          IconButton(tooltip: label, iconSize: 28, style: IconButton.styleFrom(backgroundColor: const Color(0x38000000), minimumSize: const Size(44, 44), tapTargetSize: MaterialTapTargetSize.shrinkWrap), color: color, icon: PhIcon(icon), onPressed: (){if(mounted && sessionActive)onTap();}),
+          IconButton(tooltip: label, iconSize: 28, style: IconButton.styleFrom(backgroundColor: Colors.transparent, minimumSize: const Size(44, 44), tapTargetSize: MaterialTapTargetSize.shrinkWrap), color: color, icon: PhIcon(icon), onPressed: (){if(mounted && sessionActive)onTap();}),
           SizedBox(width: 64, child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 12, shadows: [Shadow(color: Colors.black87, blurRadius: 4)]))),
         ]),
       );

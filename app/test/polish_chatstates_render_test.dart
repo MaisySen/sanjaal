@@ -49,7 +49,7 @@ void main() {
         'sender': {'public_id': who, 'username': who == 'me' ? 'bidur' : 'asha'},
         'created_at': DateTime.now().subtract(Duration(minutes: mins)).toUtc().toIso8601String(),
       };
-  for (final sc in ['typing', 'sending', 'failed']) for (final b in [Brightness.light, Brightness.dark]) {
+  for (final sc in ['typing', 'sending', 'failed', 'photofail']) for (final b in [Brightness.light, Brightness.dark]) {
     testWidgets('chat state $sc ${b.name}', (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 3;
@@ -71,10 +71,11 @@ void main() {
         if (sc == 'typing') {
           await tester.enterText(find.byType(TextField).last, 'Send me the spot pin, I will bring sel roti');
           await settle(3);
-        } else if (sc == 'sending') {
+        } else if (sc == 'sending' || sc == 'photofail') {
           ImagePickerPlatform.instance = _Pick(File('test/fixtures/photos/mountain_high.jpg').readAsBytesSync());
           await tester.tap(find.byTooltip('Attach photo'));
           await settle(10);
+          if (sc == 'photofail') { await tester.pump(const Duration(seconds: 7)); await settle(3); }
         } else {
           await tester.enterText(find.byType(TextField).last, 'Leaving now, see you at the temple gate');
           await settle(2);

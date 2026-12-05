@@ -82,8 +82,8 @@ class _SettingsPageState extends State<SettingsPage> with SessionBoundState<Sett
     if(!sessionActive)return _retiredSettingsView(context, widget.session);
     final session = widget.session;
     Widget option(String title, String icon, VoidCallback action, {String? subtitle, bool destructive = false}) => ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 3),
-      leading: PhIcon(icon, size: 26, color: destructive ? Theme.of(context).colorScheme.error : null),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
+      leading: Container(width: 38, height: 38, alignment: Alignment.center, decoration: BoxDecoration(borderRadius: BorderRadius.circular(11), color: (destructive ? Theme.of(context).colorScheme.error : Theme.of(context).colorScheme.primary).withValues(alpha: .10)), child: PhIcon(icon, size: 22, color: destructive ? Theme.of(context).colorScheme.error : Theme.of(context).colorScheme.primary)),
       title: Text(t_(title)), subtitle: subtitle == null ? null : Text(t_(subtitle)),
       trailing: const PhIcon('caret-right', size: 18), onTap: action,
     );
@@ -143,9 +143,9 @@ class _SettingsPageState extends State<SettingsPage> with SessionBoundState<Sett
         Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), child: TextField(controller: _search, onChanged: (value) => setState(() => query = value.trim().toLowerCase()), decoration: InputDecoration(hintText: t_('Search settings'), suffixIcon: _search.text.isEmpty ? null : IconButton(tooltip: t_('Clear search'), onPressed: _clearSearch, icon: const PhIcon('x')), prefixIcon: const Center(widthFactor: 1, heightFactor: 1, child: PhIcon('magnifying-glass', size: 22)), border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none)))),
         if (visible.isEmpty) EmptyState(icon: Ph.search_off, title: t_('No matching settings')),
         for (final entry in visible.entries) ...[
-          Padding(padding: const EdgeInsets.fromLTRB(20, 20, 20, 10), child: Text(t_(entry.key), style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600))),
-          ...entry.value,
-          const Divider(height: 20, thickness: 6),
+          Padding(padding: const EdgeInsets.fromLTRB(28, 20, 20, 8), child: Text(t_(entry.key), style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600))),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Material(color: Theme.of(context).colorScheme.surfaceContainerLow, borderRadius: BorderRadius.circular(20), clipBehavior: Clip.antiAlias, child: Column(children: entry.value))),
+          const SizedBox(height: 4),
         ],
         if (query.isEmpty) Padding(padding: const EdgeInsets.all(24), child: Text('Sanjaal\nFintex Australia Pty Ltd (ABN 60 688 406 108)', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall)),
       ]),

@@ -1176,7 +1176,11 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
             if (m['_file'] is UploadFile) ...[
               if (m['kind'] == 'image') ClipRRect(borderRadius: BorderRadius.circular(photoOnly ? 16 : 14), child: Image.memory((m['_file'] as UploadFile).bytes as Uint8List, width: 220, height: 160, fit: BoxFit.cover, errorBuilder: (context, error, stack) => const PhIcon('image-broken'))),
               Padding(padding: EdgeInsets.fromLTRB(photoOnly ? 8 : 0, photoOnly ? 6 : 0, 0, 0), child: Text(t_(m['kind'] == 'voice' ? 'Voice message' : 'Photo'), style: photoOnly ? const TextStyle(fontSize: 12, fontWeight: FontWeight.w600) : null)),
-              if (failed) TextButton(onPressed: () => _removeMediaCopy(m), style: TextButton.styleFrom(foregroundColor: scheme.onErrorContainer), child: Text(t_('Remove retry copy'))),
+              if (m['pending'] == true && m['kind'] == 'image') Padding(padding: const EdgeInsets.fromLTRB(8, 8, 8, 0), child: ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(minHeight: 3, color: Colors.white, backgroundColor: Colors.white.withValues(alpha: .28)))),
+              if (failed) Row(mainAxisSize: MainAxisSize.min, children: [
+                if (_canContact && m['unavailable'] != true) TextButton.icon(onPressed: () => _retry(m), icon: const PhIcon('arrow-clockwise', size: 16), style: TextButton.styleFrom(foregroundColor: scheme.onErrorContainer, textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)), label: Text(t_('Retry'))),
+                Flexible(child: TextButton(onPressed: () => _removeMediaCopy(m), style: TextButton.styleFrom(foregroundColor: scheme.onErrorContainer, padding: const EdgeInsets.symmetric(horizontal: 8)), child: Text(t_('Remove retry copy'), maxLines: 1, overflow: TextOverflow.ellipsis))),
+              ]),
             ],
             if (m['kind'] == 'image' && m['media_url'] is String && widget.session.supportsPrivateMedia(m['media_url'] as String))
               Padding(

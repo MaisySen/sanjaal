@@ -105,7 +105,7 @@ class _NotificationsPageState extends State<NotificationsPage> with SessionBound
           physics: const AlwaysScrollableScrollPhysics(),
           scrollCacheExtent: const ScrollCacheExtent.pixels(800),
           itemCount: items!.length + (error == null ? 0 : 1),
-          separatorBuilder: (_, _) => const Divider(height: 1),
+          separatorBuilder: (_, _) => const Divider(height: 1, indent: 72),
           itemBuilder: (context, i) {
             if(error != null && i == 0) return refreshError();
             final n = items![i - (error == null ? 0 : 1)];
@@ -117,7 +117,8 @@ class _NotificationsPageState extends State<NotificationsPage> with SessionBound
               _ => (Ph.person_add, Theme.of(context).colorScheme.onSurface, '$who ${t_('started following you')}'),
             };
             return ListTile(
-              leading: CircleAvatar(backgroundColor: color.withValues(alpha: 0.12), child: PhIcon(icon, color: color, size: 20)),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              leading: CircleAvatar(radius: 22, backgroundColor: color.withValues(alpha: 0.12), child: PhIcon(icon, color: color, size: 22)),
               title: Text(text, maxLines: MediaQuery.textScalerOf(context).scale(14)>19 ? 4 : 2, overflow: TextOverflow.ellipsis),
               subtitle: Text(type == 'like' && (n['text'] ?? '').toString().isNotEmpty ? '${n['text']}  ·  ${t_(ago(n['created_at'].toString()))}' : t_(ago(n['created_at'].toString()))),
               onTap: () => _open(n),

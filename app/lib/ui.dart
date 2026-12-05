@@ -1136,16 +1136,20 @@ class EmptyState extends StatelessWidget {
     final s = Theme.of(context);
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.fromLTRB(32, 32, 32, 56),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          PhIcon(icon, size: 30, color: s.colorScheme.onSurfaceVariant),
-          const SizedBox(height: 10),
-          Text(title, textAlign: TextAlign.center, style: s.textTheme.titleMedium?.copyWith(fontSize: 16)),
+          Container(
+            width: 68, height: 68, alignment: Alignment.center,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: s.colorScheme.surfaceContainerHigh),
+            child: PhIcon(icon, size: 30, color: s.colorScheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 16),
+          Text(title, textAlign: TextAlign.center, style: s.textTheme.titleMedium?.copyWith(fontSize: 18, fontWeight: FontWeight.w700)),
           if (hint != null) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(hint!, textAlign: TextAlign.center, style: s.textTheme.bodyMedium?.copyWith(color: s.colorScheme.outline)),
           ],
-          if (action != null) ...[const SizedBox(height: 16), action!],
+          if (action != null) ...[const SizedBox(height: 20), action!],
         ]),
       ),
     );

@@ -1081,9 +1081,9 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
   Future<void> _removeMediaCopy(Map<String, dynamic> local) async {
     if(!_active)return;
     final yes = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
-      scrollable: true, title: Text(t_('Remove retry copy?')),
+      scrollable: true, title: Text(t_('Discard unsent attachment?')),
       content: Text(t_('This removes only the attachment kept on this screen. It does not delete a message that may already be delivered.')),
-      actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: Text(t_('Cancel'))), TextButton(onPressed: () => Navigator.pop(c, true), child: Text(t_('Remove retry copy')))],
+      actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: Text(t_('Cancel'))), TextButton(onPressed: () => Navigator.pop(c, true), child: Text(t_('Discard')))],
     ));
     if (yes == true && mounted && _active && local['failed'] == true) setState(() => msgs.remove(local));
   }
@@ -1179,7 +1179,7 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
               if (m['pending'] == true && m['kind'] == 'image') Padding(padding: const EdgeInsets.fromLTRB(8, 8, 8, 0), child: ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(minHeight: 3, color: Colors.white, backgroundColor: Colors.white.withValues(alpha: .28)))),
               if (failed) Row(mainAxisSize: MainAxisSize.min, children: [
                 if (_canContact && m['unavailable'] != true) TextButton.icon(onPressed: () => _retry(m), icon: const PhIcon('arrow-clockwise', size: 16), style: TextButton.styleFrom(foregroundColor: scheme.onErrorContainer, textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)), label: Text(t_('Retry'))),
-                Flexible(child: TextButton(onPressed: () => _removeMediaCopy(m), style: TextButton.styleFrom(foregroundColor: scheme.onErrorContainer, padding: const EdgeInsets.symmetric(horizontal: 8)), child: Text(t_('Remove retry copy'), maxLines: 1, overflow: TextOverflow.ellipsis))),
+                Flexible(child: TextButton(onPressed: () => _removeMediaCopy(m), style: TextButton.styleFrom(foregroundColor: scheme.onErrorContainer, padding: const EdgeInsets.symmetric(horizontal: 8)), child: Text(t_(m['kind'] == 'image' ? 'Discard unsent photo' : 'Discard unsent voice message'), maxLines: 1, overflow: TextOverflow.ellipsis))),
               ]),
             ],
             if (m['kind'] == 'image' && m['media_url'] is String && widget.session.supportsPrivateMedia(m['media_url'] as String))

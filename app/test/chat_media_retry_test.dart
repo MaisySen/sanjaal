@@ -32,7 +32,7 @@ void main(){
    await t.longPress(find.text('Question'));await base.flush(t);await t.tap(find.text('Reply'));await base.flush(t);await pick(t);expect(find.text('Photo'),findsOneWidget);expect(find.text('Delivery unconfirmed. Check before trying again.'),findsOneWidget);
    await t.longPress(find.text('Question').first);await base.flush(t);await t.tap(find.text('Reply'));await base.flush(t);await t.enterText(find.byType(TextField),'New draft');
    await t.tap(find.text('Delivery unconfirmed. Check before trying again.'));await base.flush(t);expect(requests.length,2);expect(field(requests[1],'client_id'),field(requests[0],'client_id'));expect(field(requests[1],'reply_to'),'root');
-   String normalized(http.Request r)=>latin1.decode(r.bodyBytes).replaceAll(RegExp(r'dart-http-boundary-[A-Za-z0-9_+./=-]+'),'BOUNDARY');expect(normalized(requests[1]),normalized(requests[0]));expect(find.text('New draft'),findsOneWidget);expect(find.textContaining('Replying to @fixture:'),findsOneWidget);expect(find.text('Remove retry copy'),findsNothing);held.complete(base.json({'data':[]}));
+   String normalized(http.Request r)=>latin1.decode(r.bodyBytes).replaceAll(RegExp(r'dart-http-boundary-[A-Za-z0-9_+./=-]+'),'BOUNDARY');expect(normalized(requests[1]),normalized(requests[0]));expect(find.text('New draft'),findsOneWidget);expect(find.textContaining('Replying to @fixture:'),findsOneWidget);expect(find.text('Discard unsent photo'),findsNothing);held.complete(base.json({'data':[]}));
   });
  });}
  testWidgets('pending upload is visible and cannot stack media or retry taps',(t)async{
@@ -44,7 +44,7 @@ void main(){
  testWidgets('poll before lost upload response replaces local bytes and cannot downgrade',(t)async{
   final poll=Completer<http.Response>(),send=Completer<http.Response>(),held=Completer<http.Response>();var reads=0,writes=0;String? cid;
   await base.fixture(t,(r)async{if(r.method=='GET')return ++reads==1?base.json({'data':[]}):reads==2?poll.future:held.future;writes++;cid=field(r,'client_id');return send.future;},()async{
-   await pick(t);await t.enterText(find.byType(TextField),'Keep me');poll.complete(base.json({'data':[server(cid!)]}));await base.flush(t);send.completeError(const SocketException('Lost after confirmation'));await base.flush(t);expect(find.text('Delivery unconfirmed. Check before trying again.'),findsNothing);expect(find.text('Remove retry copy'),findsNothing);expect(find.text('Keep me'),findsOneWidget);expect(writes,1);expect(t.widget<IconButton>(find.byWidgetPredicate((w)=>w is IconButton && w.tooltip=='Attach photo')).onPressed,isNotNull);held.complete(base.json({'data':[]}));
+   await pick(t);await t.enterText(find.byType(TextField),'Keep me');poll.complete(base.json({'data':[server(cid!)]}));await base.flush(t);send.completeError(const SocketException('Lost after confirmation'));await base.flush(t);expect(find.text('Delivery unconfirmed. Check before trying again.'),findsNothing);expect(find.text('Discard unsent photo'),findsNothing);expect(find.text('Keep me'),findsOneWidget);expect(writes,1);expect(t.widget<IconButton>(find.byWidgetPredicate((w)=>w is IconButton && w.tooltip=='Attach photo')).onPressed,isNotNull);held.complete(base.json({'data':[]}));
   });
  });
  testWidgets('voice retry keeps original audio bytes and key without recording again',(t)async{
@@ -58,7 +58,7 @@ void main(){
  });
  testWidgets('terminal original cannot retry and explicit removal keeps newer draft',(t)async{
   final held=Completer<http.Response>();var reads=0,writes=0;await base.fixture(t,(r)async{if(r.method=='GET')return ++reads==1?base.json({'data':[]}):held.future;writes++;return base.json({'message':'Gone'},410);},()async{
-   await pick(t);expect(find.text('Original message unavailable.'),findsOneWidget);await t.enterText(find.byType(TextField),'Next draft');await t.tap(find.text('Photo'));await base.flush(t);expect(writes,1);await t.tap(find.text('Remove retry copy'));await base.flush(t);expect(find.textContaining('does not delete a message'),findsOneWidget);await t.tap(find.text('Remove retry copy').last);await base.flush(t);expect(find.text('Photo'),findsNothing);expect(find.text('Next draft'),findsOneWidget);held.complete(base.json({'data':[]}));
+   await pick(t);expect(find.text('Original message unavailable.'),findsOneWidget);await t.enterText(find.byType(TextField),'Next draft');await t.tap(find.text('Photo'));await base.flush(t);expect(writes,1);await t.tap(find.text('Discard unsent photo'));await base.flush(t);expect(find.textContaining('does not delete a message'),findsOneWidget);await t.tap(find.text('Discard'));await base.flush(t);expect(find.text('Photo'),findsNothing);expect(find.text('Next draft'),findsOneWidget);held.complete(base.json({'data':[]}));
   });
  });
  testWidgets('late upload after disposal cannot restore private retry copy',(t)async{

@@ -105,8 +105,8 @@ class _AuthPageState extends State<AuthPage> {
                     const Center(child: Logo(size: 84)),
                     const SizedBox(height: 16),
                     const Center(child: Wordmark(size: 40)),
-                    const SizedBox(height: 4),
-                    Text(t_('Your Nepali community'), textAlign: TextAlign.center),
+                    const SizedBox(height: 10),
+                    Text(t_('Your Nepali community'), textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                     const SizedBox(height: 32),
                     TextFormField(
                       controller: _email,

@@ -782,8 +782,9 @@ const _ne = <String, String>{
   'Play voice message': 'आवाज सन्देश सुन्नुहोस्',
   'Could not play this voice message.': 'यो आवाज सन्देश सुन्न सकिएन।',
   'Voice message': 'आवाज सन्देश',
-  'Remove retry copy?': 'फेरि पठाउन राखिएको प्रतिलिपि हटाउने?',
-  'Remove retry copy': 'फेरि पठाउने प्रतिलिपि हटाउनुहोस्',
+  'Discard unsent attachment?': 'नपठाइएको एटेचमेन्ट हटाउने?',
+  'Discard unsent photo': 'नपठाइएको फोटो हटाउनुहोस्',
+  'Discard unsent voice message': 'नपठाइएको भ्वाइस सन्देश हटाउनुहोस्',
   'This removes only the attachment kept on this screen. It does not delete a message that may already be delivered.': 'यसले यो स्क्रिनमा राखिएको संलग्नक मात्र हटाउँछ। पहिले नै पुगेको हुन सक्ने सन्देश मेटाउँदैन।',
   'Leave chat?': 'बाहिरिने?',
   'Leaving removes unsent text and local retry copies, not messages that may have arrived.': 'बाहिरिँदा नपठाएको पाठ र पुनः पठाउने स्थानीय प्रतिलिपि हट्छन्। पुगिसकेका सन्देश मेटिँदैनन्।',
@@ -1237,7 +1238,7 @@ class RefreshReadNotice extends StatelessWidget {
   Widget build(BuildContext context)=>Material(color:Theme.of(context).colorScheme.surfaceContainerHigh,child:Padding(
     padding:const EdgeInsets.symmetric(horizontal:16,vertical:8),child:SizedBox(width:double.infinity,child:Wrap(spacing:12,runSpacing:4,alignment:WrapAlignment.spaceBetween,crossAxisAlignment:WrapCrossAlignment.center,children:[
       Text(t_('Could not refresh.'),style:TextStyle(color:Theme.of(context).colorScheme.onSurface)),
-      TextButton(onPressed:onRetry,child:Text(t_('Try again'),style:TextStyle(color:onRetry==null?Theme.of(context).disabledColor:Theme.of(context).colorScheme.onSurface))),
+      TextButton(style:TextButton.styleFrom(backgroundColor:Theme.of(context).colorScheme.primary.withValues(alpha:.12),foregroundColor:Theme.of(context).colorScheme.primary,shape:const StadiumBorder(),padding:const EdgeInsets.symmetric(horizontal:8,vertical:0)),onPressed:onRetry,child:Text(t_('Try again'))),
     ])),
   ));
 }

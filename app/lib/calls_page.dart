@@ -98,14 +98,15 @@ class _CallsPageState extends State<CallsPage> with SessionBoundState<CallsPage>
                       final video = c['kind'] == 'video';
                       final who = incoming ? (c['caller'] as Map)['name'] ?? (c['caller'] as Map)['username'] : c['title'];
                       return ListTile(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                         leading: Avatar(user: incoming ? (c['caller'] as Map).cast<String, dynamic>() : {'name': c['title'] ?? 'Call'}),
-                        title: Text('${c['title'] ?? who}', style: TextStyle(color: missed ? scheme.error : null)),
+                        title: Text('${c['title'] ?? who}', style: TextStyle(fontWeight: FontWeight.w600, color: missed ? scheme.error : null)),
                         subtitle: Row(children: [
                           PhIcon(incoming ? Ph.call_received : Ph.call_made, size: 14, color: missed ? scheme.error : scheme.outline),
                           const SizedBox(width: 4),
                           Expanded(child: Text([t_(missed ? 'Missed' : (c['status'] == 'answered' || c['status'] == 'ended' ? (incoming ? 'Incoming' : 'Outgoing') : (incoming ? 'Incoming' : 'No answer'))), ago(c['created_at'] as String), _length((c['duration_s'] as num).toInt())].where((e) => e.isNotEmpty).join('  '))),
                         ]),
-                        trailing: IconButton(
+                        trailing: IconButton.filledTonal(
                           icon: PhIcon(video ? Ph.videocam_outlined : Ph.call_outlined),
                           tooltip: video ? t_('Video call') : t_('Voice call'),
                           onPressed: () => _open(c),

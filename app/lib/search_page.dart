@@ -131,7 +131,7 @@ class _SearchPageState extends State<SearchPage> with SessionBoundState<SearchPa
           controller: input,
           autofocus: true,
           textInputAction: TextInputAction.search,
-          decoration: InputDecoration(hintText: t_('Search people and #tags'), border: InputBorder.none, suffixIcon: loading || input.text.isNotEmpty ? Row(mainAxisSize: MainAxisSize.min, children: [
+          decoration: InputDecoration(hintText: t_('Search people and #tags'), filled: true, fillColor: Theme.of(context).colorScheme.surfaceContainerHigh, contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10), isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none), suffixIcon: loading || input.text.isNotEmpty ? Row(mainAxisSize: MainAxisSize.min, children: [
             if (loading) const Padding(padding: EdgeInsets.all(8), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))),
             if (input.text.isNotEmpty) IconButton(tooltip:t_('Clear search'),onPressed:(){input.clear();_changed('');},icon:const PhIcon('x')),
           ]) : null),

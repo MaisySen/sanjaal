@@ -268,7 +268,7 @@ void main() {
   });
 
   for (final b in [Brightness.light, Brightness.dark]) {
-    for (final name in ['post_detail', 'post_detail_small_big', 'post_unavailable_small_big', 'search_error_small_big', 'poll', 'poll_small_big', 'compose_poll_small_big', 'reels_empty', 'reels_error', 'reels_empty_small_big', 'shell_reel', 'shell_reel_small_big', 'chats_empty', 'chats_error', 'rooms_empty', 'rooms_error', 'chats_empty_small_big', 'incoming_small_big', 'incoming_error_small_big', 'calls', 'calls_small_big', 'shell_offline', 'following_empty', 'following_error', 'following_empty_big', 'chat_shared', 'chat_shared_big', 'me', 'me_big', 'edit_profile', 'edit_profile_big', 'shell_big', 'shell_big_scrolled', 'create_big', 'group_info_big', 'wallet_big', 'chat_unsent', 'call_video', 'call_voice', 'call_reconnecting_small_big', 'call_waiting_small_big', 'group_info', 'create', 'create_photo', 'search_none', 'search_error', 'story', 'story_reply', 'story_lake_fit', 'story_lake_fill', 'story_lake_blur', 'story_fill', 'reel', 'room_quiet', 'new_chat', 'blocked', 'search_results', 'about', 'about_big', 'search', 'chats_big', 'room_host_big', 'room_host_big_scrolled', 'settings_big', 'wallet_big', 'auth_big', 'compose', 'shell', 'chats', 'notifications', 'settings', 'auth', 'onboarding', 'onboarding_big', 'onboarding_ne_big', 'chats_ne', 'wallet', 'gift', 'chat', 'rooms', 'room_host', 'room_listener', 'room_failed', 'gift_short', 'profile_full', 'chat_voice']) {
+    for (final name in ['post_detail', 'post_detail_small_big', 'post_unavailable_small_big', 'search_error_small_big', 'poll', 'poll_small_big', 'compose_poll_small_big', 'reels_empty', 'reels_error', 'reels_empty_small_big', 'shell_reel', 'shell_reel_small_big', 'chats_empty', 'chats_error', 'rooms_empty', 'rooms_error', 'chats_empty_small_big', 'incoming_small_big', 'incoming_error_small_big', 'calls', 'calls_small_big', 'shell_offline', 'following_empty', 'following_error', 'following_empty_big', 'chat_shared', 'chat_shared_big', 'me', 'me_big', 'edit_profile', 'edit_profile_big', 'shell_big', 'shell_big_scrolled', 'create_big', 'group_info_big', 'wallet_big', 'chat_unsent', 'call_video', 'call_voice', 'call_reconnecting_small_big', 'call_waiting_small_big', 'group_info', 'create', 'create_photo', 'search_none', 'search_error', 'story', 'story_reply', 'story_lake', 'story_portrait', 'reel', 'room_quiet', 'new_chat', 'blocked', 'search_results', 'about', 'about_big', 'search', 'chats_big', 'room_host_big', 'room_host_big_scrolled', 'settings_big', 'wallet_big', 'auth_big', 'compose', 'shell', 'chats', 'notifications', 'settings', 'auth', 'onboarding', 'onboarding_big', 'onboarding_ne_big', 'chats_ne', 'wallet', 'gift', 'chat', 'rooms', 'room_host', 'room_listener', 'room_failed', 'gift_short', 'profile_full', 'chat_voice']) {
       testWidgets('$name ${b.name}', (tester) async {
         await http.runWithClient(() async {
           SharedPreferences.setMockInitialValues({'refresh_token': 'r'});
@@ -308,7 +308,7 @@ void main() {
             ]))),
             'about' || 'about_big' => const AboutPage(),
             'search' || 'search_results' || 'search_none' || 'search_error' => SearchPage(session: s),
-            'story' => StoryViewer(fillScreen: name.contains('fill'), blurFill: name.contains('blur'), session: s, group: {'author': {'username': 'asha', 'name': 'Asha Gurung'}, 'items': [
+            'story' => StoryViewer( session: s, group: {'author': {'username': 'asha', 'name': 'Asha Gurung'}, 'items': [
               {'public_id': 's1', 'type': 'image', 'created_at': _ago(90), 'url': '$apiBase/stories/s1/media', 'protected_media': true, 'caption': 'Morning at Phewa lake'},
               {'public_id': 's2', 'type': 'image', 'created_at': _ago(30), 'url': '$apiBase/stories/s2/media', 'protected_media': true, 'caption': ''},
             ]}),
@@ -430,6 +430,8 @@ void main() {
             expect(find.byType(RawImage), findsWidgets);
             expect(tester.widgetList<RawImage>(find.byType(RawImage)).any((w) => w.image != null), isTrue, reason: 'The successful story fixture must display decoded photo pixels');
             expect(find.textContaining('This story is unavailable'), findsNothing);
+            if (name == 'story_lake') expect(find.byType(ImageFiltered), findsOneWidget, reason: 'landscape story keeps the whole photo over a blurred fill');
+            if (name == 'story_portrait' || name == 'story') expect(find.byType(ImageFiltered), findsNothing, reason: 'portrait story fills the screen');
           }
           if (base == 'me') {
             expect(find.text('Profile could not be loaded.'), findsNothing);

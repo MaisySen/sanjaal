@@ -215,12 +215,8 @@ class _StoriesBarState extends State<StoriesBar> with AutomaticKeepAliveClientMi
 
 /// Full screen viewer. Tap right or left to move, tap and hold to pause.
 class StoryViewer extends StatefulWidget {
-  const StoryViewer({super.key, required this.session, required this.group, this.fillScreen = false, this.blurFill = false});
+  const StoryViewer({super.key, required this.session, required this.group, });
   final Session session;
-  /// Concept: crop photos to fill the portrait screen instead of letterboxing.
-  final bool fillScreen;
-  /// Concept: keep the whole photo and fill the bars with a blurred copy.
-  final bool blurFill;
   final Map<String, dynamic> group;
   @override
   State<StoryViewer> createState() => _StoryViewerState();
@@ -562,13 +558,7 @@ class _StoryViewerState extends State<StoryViewer> with MediaVisibility<StoryVie
           ? Center(child: AspectRatio(aspectRatio: c.value.aspectRatio, child: VideoPlayer(c)))
           : const Center(child: CircularProgressIndicator());
     } else if (storyBytes != null) {
-      media = Center(child:Image.memory(storyBytes!,key:ValueKey(_startVersion),width:double.infinity,height:double.infinity,fit:widget.fillScreen?BoxFit.cover:BoxFit.contain,frameBuilder:_photoFrame,errorBuilder:_photoError));
-      if (widget.blurFill) {
-        media = Stack(fit: StackFit.expand, children: [
-          ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28), child: Image.memory(storyBytes!, fit: BoxFit.cover, color: Colors.black38, colorBlendMode: BlendMode.darken, errorBuilder: (_, e, st) => const SizedBox.shrink())),
-          media,
-        ]);
-      }
+      media = _StoryPhoto(key:ValueKey(_startVersion),bytes:storyBytes!,frameBuilder:_photoFrame,errorBuilder:_photoError);
     } else {
       media = Center(
         child: Image(
@@ -930,4 +920,44 @@ class _StoryVideoPreviewState extends State<_StoryVideoPreview> with MediaVisibi
       VideoPlayer(controller),
       IconButton(tooltip: t_(controller.value.isPlaying ? 'Pause' : 'Play'), onPressed: () { if (mediaVisible) controller.value.isPlaying ? controller.pause() : controller.play(); }, icon: PhIcon(controller.value.isPlaying ? 'pause-circle' : 'play-circle', color: Colors.white, size: 44)),
     ])));
+}
+
+/// Portrait photos fill the screen (cover). Landscape and square photos keep
+/// the whole picture and fill the bars with a dimmed, blurred copy.
+class _StoryPhoto extends StatefulWidget {
+  const _StoryPhoto({super.key, required this.bytes, required this.frameBuilder, required this.errorBuilder});
+  final Uint8List bytes;
+  final ImageFrameBuilder frameBuilder;
+  final ImageErrorWidgetBuilder errorBuilder;
+  @override
+  State<_StoryPhoto> createState() => _StoryPhotoState();
+}
+
+class _StoryPhotoState extends State<_StoryPhoto> {
+  double? _aspect;
+  ImageStream? _stream;
+  late final ImageStreamListener _listener = ImageStreamListener((info, _) {
+    if (mounted) setState(() => _aspect = info.image.width / info.image.height);
+  }, onError: (_, __) {});
+  @override
+  void initState() {
+    super.initState();
+    _stream = MemoryImage(widget.bytes).resolve(ImageConfiguration.empty)..addListener(_listener);
+  }
+  @override
+  void dispose() {
+    _stream?.removeListener(_listener);
+    super.dispose();
+  }
+  @override
+  Widget build(BuildContext context) {
+    final aspect = _aspect;
+    final portrait = aspect != null && aspect < .8;
+    final photo = Image.memory(widget.bytes, width: double.infinity, height: double.infinity, fit: portrait ? BoxFit.cover : BoxFit.contain, frameBuilder: widget.frameBuilder, errorBuilder: widget.errorBuilder);
+    if (aspect == null || portrait) return Center(child: photo);
+    return Stack(fit: StackFit.expand, children: [
+      ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28), child: Image.memory(widget.bytes, fit: BoxFit.cover, color: Colors.black38, colorBlendMode: BlendMode.darken, errorBuilder: (_, e, st) => const SizedBox.shrink())),
+      Center(child: photo),
+    ]);
+  }
 }

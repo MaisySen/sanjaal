@@ -777,7 +777,7 @@ class _PostCardState extends State<PostCard> with SessionBoundState<PostCard> {
                 // instead of overflowing the share/save icons off the edge.
                 Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Row(children: [
                   ReactionButton(session: widget.session, post: widget.post, showCount: false, onCount: (n) { if (mounted && sessionActive) setState(() => _likes = n); }),
-                  TextButton.icon(onPressed: _comments, icon: const PhIcon('chat-teardrop', size: 20), label: Text('$comments')),
+                  TextButton.icon(onPressed: _comments, icon: const PhIcon('chat-teardrop', size: 24), label: Text('$comments')),
                   if (!mine)
                     TextButton.icon(
                       onPressed: _gift,
@@ -787,8 +787,8 @@ class _PostCardState extends State<PostCard> with SessionBoundState<PostCard> {
                     ),
                 ]))),
                 if (widget.post['can_share_to_chat'] != false)
-                  IconButton(tooltip: t_('Share to chat'), icon: const PhIcon('paper-plane-tilt', size: 20), onPressed: () => _menu('share')),
-                IconButton(tooltip: widget.post['saved'] == true ? t_('Remove from saved') : t_('Save'), icon: PhIcon('bookmark-simple', size: 20, color: widget.post['saved'] == true ? scheme.primary : null), onPressed: _toggleSave),
+                  IconButton(tooltip: t_('Share to chat'), icon: const PhIcon('paper-plane-tilt', size: 24), onPressed: () => _menu('share')),
+                IconButton(tooltip: widget.post['saved'] == true ? t_('Remove from saved') : t_('Save'), icon: PhIcon('bookmark-simple', size: 24, color: widget.post['saved'] == true ? scheme.primary : null), onPressed: _toggleSave),
               ],
             ),
           ),

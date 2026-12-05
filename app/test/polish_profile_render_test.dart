@@ -26,7 +26,7 @@ Future<void> _font(String family, List<String> files) async {
 }
 
 void main() {
-  final photos = ['mountain_high.jpg', 'phewa.jpg', 'momo_jhol.jpg', 'pashupati.jpg', 'momo_beef.jpg', 'lakeside_sunset.jpg'];
+  final photos = ['mountain_high.jpg', 'temple_bells.jpg', 'momo_jhol.jpg', 'pashupati.jpg', 'momo_beef.jpg', 'lakeside_sunset.jpg'];
   setUpAll(() async {
     final dir = '${Platform.environment['FLUTTER_ROOT'] ?? ''}/bin/cache/artifacts/material_fonts';
     await _font('Roboto', ['$dir/Roboto-Regular.ttf', '$dir/Roboto-Medium.ttf', '$dir/Roboto-Bold.ttf']);

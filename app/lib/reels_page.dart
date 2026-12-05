@@ -527,7 +527,7 @@ class _ReelItemState extends State<ReelItem> with SessionBoundState<ReelItem>, M
         Positioned(top: 104, left: 24, right: 84, child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Text(t_('Video could not load'), style: const TextStyle(color: Colors.white70)),
           if (ReelPlayerPool.url(widget.reel) != null && (widget.playback == null || widget.onRetry != null))
-            TextButton(style: TextButton.styleFrom(foregroundColor: Colors.white, minimumSize: const Size(44, 44)), onPressed: widget.playing ? _retry : null, child: Text(t_('Try again'))),
+            Padding(padding: const EdgeInsets.only(top: 8), child: TextButton(style: TextButton.styleFrom(foregroundColor: Colors.white, backgroundColor: Colors.white24, side: const BorderSide(color: Colors.white70, width: 1.5), shape: const StadiumBorder(), padding: const EdgeInsets.symmetric(horizontal: 16), minimumSize: const Size(44, 44)), onPressed: widget.playing ? _retry : null, child: Text(t_('Try again')))),
         ]))
       else if (!ready || ctl == null)
         const Center(child: CircularProgressIndicator())

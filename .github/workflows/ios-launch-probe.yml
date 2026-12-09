@@ -1,0 +1,69 @@
+name: iOS launch probe (unsigned, simulator, no secrets)
+on:
+  push:
+    branches: [ios-sim-e2707e9]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: true
+      - name: Build debug simulator app against the production API
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build ios --simulator --debug --no-pub --dart-define=API_BASE_URL=https://sanjaal-api.onrender.com/api/v1 2>&1 | tail -15
+      - name: Launch, screenshot, and describe the first frames
+        working-directory: app
+        run: |
+          set +e
+          xcrun --show-sdk-version; xcodebuild -version | head -1
+          DEV=$(xcrun simctl list devices available | grep -m1 'iPhone' | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          echo "device $DEV"
+          xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" -b >/dev/null 2>&1
+          xcrun simctl install "$DEV" build/ios/iphonesimulator/Runner.app
+          xcrun simctl launch --console "$DEV" au.fintex.sanjaal > /tmp/console.log 2>&1 &
+          for t in 8 25 50; do
+            sleep $([ $t = 8 ] && echo 8 || echo $((t==25?17:25)))
+            xcrun simctl io "$DEV" screenshot /tmp/shot_$t.png >/dev/null 2>&1
+            python3 - /tmp/shot_$t.png $t <<'PY'
+          import sys,zlib,struct
+          d=open(sys.argv[1],'rb').read();pos=8;idat=b'';w=h=0
+          while pos<len(d):
+            n,=struct.unpack('>I',d[pos:pos+4]);k=d[pos+4:pos+8];b=d[pos+8:pos+8+n];pos+=12+n
+            if k==b'IHDR':w,h,bd,ct=struct.unpack('>IIBB',b[:10])
+            if k==b'IDAT':idat+=b
+          bpp={2:3,6:4}[ct];raw=zlib.decompress(idat);st=w*bpp;rows=[];prev=bytearray(st);i=0
+          for y in range(h):
+            f=raw[i];line=bytearray(raw[i+1:i+1+st]);i+=1+st
+            for x in range(st):
+              a=line[x-bpp] if x>=bpp else 0;c=prev[x-bpp] if x>=bpp else 0;u=prev[x]
+              if f==1:line[x]=(line[x]+a)&255
+              elif f==2:line[x]=(line[x]+u)&255
+              elif f==3:line[x]=(line[x]+(a+u)//2)&255
+              elif f==4:
+                p=a+u-c;pa,pb,pc=abs(p-a),abs(p-u),abs(p-c);line[x]=(line[x]+(a if pa<=pb and pa<=pc else u if pb<=pc else c))&255
+            rows.append(line);prev=line
+          cols=set();white=0
+          for y in range(0,h,4):
+            for x in range(0,w,4):
+              px=tuple(rows[y][x*bpp:x*bpp+3]);cols.add(px);white+=px==(255,255,255)
+          tot=len(range(0,h,4))*len(range(0,w,4))
+          print('screenshot t=%ss size=%dx%d distinct_colors=%d pure_white=%.1f%%'%(sys.argv[2],w,h,len(cols),100*white/tot))
+          ramp=' .:-=+*#%@'
+          for y in range(0,h,h//36):
+            print(''.join(ramp[9-sum(rows[y][x*bpp:x*bpp+3])//3*9//255] for x in range(0,w,w//44)))
+          PY
+          done
+          echo "--- console tail ---"; tail -60 /tmp/console.log | cut -c1-300
+          xcrun simctl spawn "$DEV" log show --last 2m --style compact --predicate 'process == "Runner"' 2>/dev/null | grep -iE 'flutter|error|exception|fault|crash' | head -30 | cut -c1-300
+          exit 0

@@ -1275,6 +1275,27 @@ class _ComposePageState extends State<ComposePage> {
     if (widget.startWithVideo && _mediaDraft==null) WidgetsBinding.instance.addPostFrameCallback((_) => _pickVideo());
   }
 
+  // One small control on the first photo, not its own row.
+  Widget _removeMediaPill() => Material(
+    color: Colors.black.withValues(alpha: 0.62),
+    shape: const StadiumBorder(),
+    child: InkWell(
+      customBorder: const StadiumBorder(),
+      onTap: busy || _savingDraft ? null : () => setState(() { images = []; video = null; }),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 40),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const PhIcon('x', size: 14, color: Colors.white),
+            const SizedBox(width: 6),
+            Text(t_('Remove media'), style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+          ]),
+        ),
+      ),
+    ),
+  );
+
   bool _choosingMedia = false;
   Future<List<CreatorMedia>?> _chooseMedia(CreatorKind kind) async {
     if (!mounted || _choosingMedia || busy || _savingDraft || handedOff || _draftAccountChanged || ModalRoute.of(context)?.isCurrent != true) return null;
@@ -1459,10 +1480,10 @@ class _ComposePageState extends State<ComposePage> {
             Column(children:[Card(child: ListTile(leading: const PhIcon('video-camera'), title: Text(video!.name, overflow: TextOverflow.ellipsis), subtitle: Text(t_('Posts as a reel')))),if(video!.path.startsWith('draft-memory://'))SizedBox(height:280,child:MemoryVideoPreview(key:ValueKey(video!.path),session:widget.session,file:video!))]),
           if (images.isNotEmpty)
             SizedBox(
-              height: 140,
+              height: 220,
               child: ListView(scrollDirection: Axis.horizontal, children: [
-                for (final f in images)
-                  _ComposePhotoPreview(key: ObjectKey(f), file: f),
+                for (var i = 0; i < images.length; i++)
+                  _ComposePhotoPreview(key: ObjectKey(images[i]), file: images[i], overlay: i == 0 ? _removeMediaPill() : null),
               ]),
             ),
         ],
@@ -1477,7 +1498,7 @@ class _ComposePageState extends State<ComposePage> {
               if (pollOptions == null) TextButton.icon(onPressed: busy || _savingDraft ? null : _pick, icon: const PhIcon('image', size: 20), label: Text(images.isEmpty ? 'Photos' : 'Change photos')),
               if (pollOptions == null) TextButton.icon(onPressed: busy || _savingDraft ? null : _pickVideo, icon: const PhIcon('video-camera', size: 20), label: Text(video == null ? 'Reel' : 'Change video')),
               if (widget.session.pollsEnabled && pollOptions == null) TextButton.icon(onPressed: busy || _savingDraft ? null : _poll, icon: const PhIcon('check', size: 20), label: Text(t_('Poll'))),
-              if (images.isNotEmpty || video != null) TextButton(onPressed: busy || _savingDraft ? null : () => setState(() { images = []; video = null; }), child: Text(t_('Remove media'))),
+              if (video != null) TextButton(onPressed: busy || _savingDraft ? null : () => setState(() { images = []; video = null; }), child: Text(t_('Remove media'))),
             ]),
           ),
         ),
@@ -1491,8 +1512,9 @@ class _ComposePageState extends State<ComposePage> {
 // A preview read belongs to the selected file, not every editor rebuild.
 // Upload preparation still reads its own authoritative snapshot.
 class _ComposePhotoPreview extends StatefulWidget {
-  const _ComposePhotoPreview({super.key, required this.file});
+  const _ComposePhotoPreview({super.key, required this.file, this.overlay});
   final XFile file;
+  final Widget? overlay;
   @override State<_ComposePhotoPreview> createState() => _ComposePhotoPreviewState();
 }
 class _ComposePhotoPreviewState extends State<_ComposePhotoPreview> {
@@ -1504,10 +1526,13 @@ class _ComposePhotoPreviewState extends State<_ComposePhotoPreview> {
   @override Widget build(BuildContext context) => FutureBuilder<Uint8List>(
     future: bytes,
     builder: (c,s) {
-      final unavailable = SizedBox(height:140,width:140,child:Center(child:Text(t_('Photo preview unavailable'),textAlign:TextAlign.center)));
+      final unavailable = SizedBox(height:220,width:220,child:Center(child:Text(t_('Photo preview unavailable'),textAlign:TextAlign.center)));
       return Padding(
         padding: const EdgeInsets.only(right:8),
-        child: ClipRRect(borderRadius:BorderRadius.circular(10),child:s.hasError ? unavailable : s.hasData ? Image.memory(s.data!,height:140,width:140,fit:BoxFit.cover,errorBuilder:(_,_,_)=>unavailable) : const SizedBox(height:140,width:140)),
+        child: ClipRRect(borderRadius:BorderRadius.circular(10),child:Stack(children:[
+          s.hasError ? unavailable : s.hasData ? Image.memory(s.data!,height:220,width:220,fit:BoxFit.cover,errorBuilder:(_,_,_)=>unavailable) : const SizedBox(height:220,width:220),
+          if (widget.overlay != null) Positioned(top:8,right:8,child:widget.overlay!),
+        ])),
       );
     },
   );

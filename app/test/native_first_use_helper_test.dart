@@ -12,7 +12,7 @@ import 'package:http/testing.dart';
 import 'package:sanjaal/ph.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sanjaal/main.dart';
-import 'package:sanjaal/ui.dart' show prefs;
+import 'package:sanjaal/ui.dart' show Logo, prefs;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../integration_test/native_first_use_journey.dart';
@@ -105,9 +105,7 @@ void main() {
                         as RenderRepaintBoundary;
                 final image = await boundary.toImage(pixelRatio: 2);
                 if (name == 'ios_first_use_intro') {
-                  final artwork = find.byWidgetPredicate(
-                    (w) => w is PhIcon && w.icon == 'newspaper',
-                  );
+                  final artwork = find.byType(Logo);
                   expect(artwork, findsOneWidget);
                   final rect = t.getRect(artwork);
                   final raw = (await image.toByteData(
@@ -135,7 +133,7 @@ void main() {
                   expect(
                     whiteInk,
                     greaterThan(30),
-                    reason: 'The red introduction circle must contain rendered white artwork',
+                    reason: 'The red introduction mark must contain rendered light artwork',
                   );
                 }
                 final bytes = await image.toByteData(

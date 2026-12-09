@@ -9,12 +9,12 @@ concurrency:
   cancel-in-progress: false
 jobs:
   archive:
-    if: github.repository == 'MaisySen/sanjaal' && github.ref == 'refs/heads/ios-private-signing' && contains(github.event.head_commit.message, '[ios-go:e2707e9b5a44]') && contains(github.event.head_commit.message, '[owner-compliance-confirmed]') && contains(github.event.head_commit.message, '[owner-2fa-ready]')
+    if: github.repository == 'MaisySen/sanjaal' && github.ref == 'refs/heads/ios-private-signing' && contains(github.event.head_commit.message, '[ios-go:4242e65388a2]') && contains(github.event.head_commit.message, '[owner-compliance-confirmed]') && contains(github.event.head_commit.message, '[owner-2fa-ready]')
     environment: sanjaal-private-signing
     runs-on: macos-latest
     timeout-minutes: 45
     env:
-      SOURCE_SHA: e2707e9b5a44ccd3c53f0c1281a1914df46beb03
+      SOURCE_SHA: 4242e65388a2470c89f78d8d9b25261f3897e4f9
       TEAM_ID: B85KQRQZW7
       PROFILE_UUID: 7ffa720f-5565-4125-87d3-5881862f317f
       PROFILE_NAME: Sanjaal-Private-AppStore-20261121
@@ -23,7 +23,7 @@ jobs:
       - name: Check out exact accepted source, never branch or PR input
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: e2707e9b5a44ccd3c53f0c1281a1914df46beb03
+          ref: 4242e65388a2470c89f78d8d9b25261f3897e4f9
           persist-credentials: false
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:

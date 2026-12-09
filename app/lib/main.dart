@@ -42,6 +42,9 @@ void applyImageCacheBudget() {
 }
 
 void main() {
+  // Must be first: applyImageCacheBudget() reads PaintingBinding.instance, which
+  // throws before the binding exists and leaves the app on a blank white screen.
+  WidgetsFlutterBinding.ensureInitialized();
   registerPhosphorLicense();
   applyImageCacheBudget();
   LicenseRegistry.addLicense(() async* {

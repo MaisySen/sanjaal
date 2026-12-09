@@ -1,0 +1,38 @@
+name: iOS launch probe (unsigned, simulator, no secrets)
+on:
+  push:
+    branches: [ios-sim-hotfix]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: true
+      - name: Build debug simulator app against the production API
+        working-directory: app
+        run: |
+          set -o pipefail
+          flutter pub get
+          flutter build ios --simulator --debug --no-pub --dart-define=API_BASE_URL=https://sanjaal-api.onrender.com/api/v1 2>&1 | tail -15
+      - name: Launch and first-frame checks (fails on any launch or blank-frame problem)
+        working-directory: app
+        env:
+          OUT: ${{ runner.temp }}/probe-out
+        run: bash "$GITHUB_WORKSPACE"/.github/probe/run.sh
+      - name: Upload evidence (screenshots, redacted logs)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ios-launch-probe-evidence
+          path: ${{ runner.temp }}/probe-out
+          if-no-files-found: warn
+          retention-days: 14

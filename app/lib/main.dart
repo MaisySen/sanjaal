@@ -43,6 +43,7 @@ void applyImageCacheBudget() {
 }
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   registerPhosphorLicense();
   applyImageCacheBudget();
   LicenseRegistry.addLicense(() async* {

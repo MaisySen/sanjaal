@@ -28,11 +28,6 @@ Future<void> _font(String family, List<String> files) async {
   await l.load();
 }
 
-Map<String, dynamic> _c(String id, String who, String name, String body, {String? parent, int mins = 20}) => {
-      'public_id': id, 'body': body, 'parent_id': parent, 'created_at': DateTime.now().toUtc().subtract(Duration(minutes: mins)).toIso8601String(),
-      'author': {'public_id': who, 'username': who, 'name': name, 'avatar_url': null},
-    };
-
 void main() {
   setUpAll(() async {
     final dir = '${Platform.environment['FLUTTER_ROOT'] ?? ''}/bin/cache/artifacts/material_fonts';

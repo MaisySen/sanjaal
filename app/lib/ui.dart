@@ -978,6 +978,8 @@ const _ne = <String, String>{
   'Dismiss': 'हटाउनुहोस्',
   'Back': 'पछाडि',
   'Copy': 'कपी',
+  'Waking Sanjaal up': 'सञ्जाल जगाउँदै',
+  'Our server rests when it is quiet. This can take up to a minute.': 'हाम्रो सर्भर शान्त हुँदा आराम गर्छ। यसले एक मिनेटसम्म लाग्न सक्छ।',
   'Could not restore your sign-in. Try again.': 'तपाईंको साइन इन फेरि खोल्न सकिएन। फेरि प्रयास गर्नुहोस्।',
   'Your account has not been opened. Check your connection and try again.': 'तपाईंको खाता खोलिएको छैन। इन्टरनेट जाँचेर फेरि प्रयास गर्नुहोस्।',
   'Video preview unavailable': 'भिडियोको पूर्वावलोकन उपलब्ध छैन',

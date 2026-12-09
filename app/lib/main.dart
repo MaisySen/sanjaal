@@ -304,7 +304,7 @@ class _SanjaalAppState extends State<SanjaalApp> {
                 )));
               }
               if (_preferencesLoading || session.loading || !prefs.ready || session.recoveringAccount || (session.authenticating && session.user!=null)) {
-                return const Scaffold(body: Center(child: Logo(size: 96)));
+                return StartupWaking(waitingOnServer: session.loading);
               }
               if (session.restoreError != null) {
                 return RestoreSessionPage(session: session);
@@ -332,6 +332,63 @@ class _SanjaalAppState extends State<SanjaalApp> {
 }
 
 /// A recoverable cold start must not look like a deliberate sign-out.
+/// Startup screen. The logo shows at once; if the server is still answering
+/// after a few seconds (a sleeping free host needs up to a minute), say so
+/// instead of leaving a silent logo. After the request times out the member
+/// reaches RestoreSessionPage, which has Try again.
+class StartupWaking extends StatefulWidget {
+  const StartupWaking({super.key, required this.waitingOnServer});
+  final bool waitingOnServer;
+  @override
+  State<StartupWaking> createState() => _StartupWakingState();
+}
+
+class _StartupWakingState extends State<StartupWaking> {
+  Timer? _timer;
+  bool _slow = false;
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(const Duration(seconds: 5), () {
+      if (mounted) setState(() => _slow = true);
+    });
+  }
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+  @override
+  Widget build(BuildContext context) {
+    final show = _slow && widget.waitingOnServer;
+    final scheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      body: SafeArea(child: Center(child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Logo(size: 96),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 250),
+            child: show
+              ? Column(key: const ValueKey('startup-waking'), children: [
+                  const SizedBox(height: 32),
+                  SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: scheme.primary)),
+                  const SizedBox(height: 18),
+                  Text(t_('Waking Sanjaal up'), textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  Text(t_('Our server rests when it is quiet. This can take up to a minute.'),
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                ])
+              : const SizedBox.shrink(),
+          ),
+        ]),
+      ))),
+    );
+  }
+}
+
 class RestoreSessionPage extends StatelessWidget {
   const RestoreSessionPage({super.key, required this.session});
   final Session session;

@@ -37,7 +37,7 @@ void main() {
         home: child,
       );
 
-  testWidgets('nav bar shows tab labels when not collapsed', (t) async {
+  testWidgets('nav bar labels the selected tab and keeps every tab named', (t) async {
     t.view.physicalSize = const Size(360, 800);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -55,8 +55,12 @@ void main() {
       ),
     )));
     await h.flush(t);
-    for (final label in ['Home', 'Reels', 'Chats', 'Wallet', 'Me']) {
-      expect(find.text(label), findsOneWidget, reason: '$label label should render');
+    // The v4 bar draws one word: the selected tab. Every other tab keeps its
+    // accessible name and tooltip, which is what a screen reader announces.
+    expect(find.text('Home'), findsOneWidget, reason: 'the selected tab keeps its visible label');
+    for (final label in ['Reels', 'Chats', 'Wallet', 'Me']) {
+      expect(find.text(label), findsNothing, reason: '$label is not the selected tab');
+      expect(find.byTooltip(label), findsOneWidget, reason: '$label keeps its accessible name');
     }
   });
 

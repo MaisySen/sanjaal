@@ -86,7 +86,9 @@ void main() {
       expect(followingReads, 1);
       await select(t, 'Reels');
       await select(t, 'Home');
-      final tabs = t.element(find.byType(TabBar));
+      // The header now draws a segmented capsule instead of a TabBar; the same
+      // DefaultTabController still owns the selected sub-tab, so read it there.
+      final tabs = t.element(find.byType(TabBarView));
       expect(DefaultTabController.maybeOf(tabs)?.index, 1, reason: 'returning to Home keeps the Following sub-tab');
       expect(offset(), before, reason: 'returning to Home keeps the Following reading position');
       expect(reads.where((u) => u.queryParameters['scope'] == 'following').length, followingReads, reason: 'return makes no new Following request');

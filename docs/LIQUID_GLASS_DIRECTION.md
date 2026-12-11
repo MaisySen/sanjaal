@@ -17,7 +17,8 @@ The shell work is in the app now, on `design-pass-liquid-glass`, unmerged and un
 | `app/lib/glass/glass_surface.dart` | New `singleRim` (one hairline plus one catch light instead of outline + inner rim + highlight) and `atmosphere` (restrained accent radial painted inside the surface, never on content). Four-state fallback: solid `#0A0A0B` / `#FFFFFF`, `0.5pt` hairline at `.12`, or `.30` when contrast is raised. |
 | `app/lib/glass/glass_segment_bar.dart` | New segmented control for the Home sub-tabs: track 10, thumb 8, 13px labels, button role and selected state per option. |
 | `app/lib/feed_page.dart` | Home header is the wordmark row plus that segmented control, both inside the capsule, driven by the same `DefaultTabController`. The underlined `TabBar` is gone from Home only. |
-| `app/lib/glass_nav.dart` | Five icons, label only on the selected tab at 12px (no 10px labels anywhere). Capsule radius 32 → 26, blur 22 → 30, single rim, in-shell atmosphere. `contentInset` now derives from the real bar height (58 normal, 74 large text) plus its lift and gap, which is the large-text clipping fix. Every tab keeps its `Semantics` label, button role and selected state. |
+| `app/lib/glass/motion.dart` | New: the motion token table above, plus the reduce-motion helpers. |
+| `app/lib/glass_nav.dart` | Five icons, label only on the selected tab at 12px (no 10px labels anywhere). Capsule radius 32 → 26, blur 22 → 30, single rim, in-shell atmosphere. `contentInset` now derives from the real bar height (58 normal, 74 large text plus a 30 dp badge band at large text only) plus its lift and gap, which is the large-text clipping fix. Every tab keeps its `Semantics` label, button role and selected state. |
 
 Honest caveats on the implementation:
 
@@ -25,6 +26,50 @@ Honest caveats on the implementation:
 - **The capsule sits in the app bar band.** Content does not scroll under the glass yet; making that true needs `extendBodyBehindAppBar` plus matching top insets in every list, which is a layout change I would not make untested.
 - **Reels, feed cards, bubbles and every flow are untouched.** The action rail keeps its items, order and touch targets.
 - The contrast fallback follows the existing `glassSettings.reduced`, `MediaQuery.highContrastOf` and `disableAnimations` switches rather than adding a new preference.
+
+
+## 0b. Motion tokens
+
+One table, `app/lib/glass/motion.dart`. Values come from the Liquid Glass specification's motion
+tokens, mapped onto Sanjaal's existing 150 ms / 250 ms rhythm rather than invented per screen.
+
+| Token | Value | Where it is used | Why this value |
+|---|---|---|---|
+| `micro` | 150 ms, `easeOut` | colour, opacity and label fades; nav height and label swap | the app's existing micro-transition; below ~120 ms a fade reads as a jump, above ~200 ms a tab switch feels laggy |
+| `press` | 90 ms, scale `0.985` | glass buttons and tabs | spec press token; a 1.5% scale is felt as contact, not as movement, so it does not fight the scroll |
+| `iconPress` | 80 ms, scale `0.96` | icon-only controls | same rule as `press`, scaled up because an icon has less mass to read |
+| `disclosure` | 240 ms, `cubic-bezier(.22, 1, .36, 1)` | segment thumb, anything that reveals content | spec disclosure token; the decelerating curve makes the thumb arrive rather than stop |
+| `sheet` | 250 ms, `emphasized` | nav morph, bottom sheets | already the app's sheet duration; the emphasized curve matches the segment so the two read as one system |
+| `stage` | 380 ms, `emphasized` | whole-surface changes, route transitions | spec stage token; long enough to cover a full-screen change without feeling slow |
+| `numericResponse` / `numericDampingFraction` | 0.28 s / 0.84 | the wallet balance and counters | spec numeric spring; under-damped enough to feel alive, damped enough that money does not wobble |
+| reduce motion | every duration collapses to zero, every scale to 1 | `SanjaalMotion.of` / `SanjaalMotion.scaleOf` | one switch, no separate animation set to maintain |
+
+Applied on this branch: the nav capsule's height and label swap, the nav item's selected state, and the
+segment thumb. Press scales are defined but not yet wired, because the buttons they belong to are the
+next pass; nothing here changes a gesture or a transition that did not already exist.
+
+## 0c. The floating bar over scrolling content
+
+- The bar keeps `extendBody: true`, so content scrolls under it and the blur samples that content. The
+  proof renders show rows passing behind the capsule in normal, large-text, reduced-transparency and
+  increased-contrast states.
+- Badge headroom is conditional, not always on: at large text the bar reserves a 30 dp band above the
+  icons whenever any tab has a count (`_badgeBand`), which pushes the icon row down and keeps the badge
+  inside the rounded capsule. At normal text the badge still rides the icon corner and the capsule does
+  not grow, so a single unread count does not change the bar height in the common case. The 320 x 844
+  case at 1.8x type with a two-digit badge is rendered as `proof-chats-320x844-1_8x-*`.
+- `contentInset` is computed from `_barHeight` at large text (74 dp plus the 30 dp band) plus the bar's
+  8 dp lift, a 16 dp gap and the system inset, so a badge appearing while the list is scrolled cannot
+  hide the last row, and the list does not jump when the count changes.
+- Fallbacks: reduced transparency and increased contrast both swap the capsule for a solid fill with a
+  `1 px` stroke at `.30` alpha, no blur and no atmosphere. The renders show the bar still reads as a bar,
+  the selected tab is still obvious and no label or badge is lost.
+
+**Device check not done.** There is no Flutter, Dart or Android toolchain in this environment, so none of
+this has been built or run. The renders prove the geometry and the fallback values; they do not prove the
+blur cost, the scroll performance or the real badge metrics on a 320 dp phone. What to run: a debug build
+on the 320 x 844 profile at 1.8x font scale with 12 unread, scroll Chats hard, then flip Reduce
+transparency and Increase contrast in system settings and repeat.
 
 ---
 

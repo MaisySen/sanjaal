@@ -28,6 +28,12 @@ body{width:393px;height:852px;overflow:hidden;font-family:Inter,sans-serif;-webk
 .fallback.light .hdr-flat{background:#fff}
 .fallback .composer-glass .field{background:rgba(0,0,0,.45)}
 
+.contrast .glass{background:#0A0A0B;backdrop-filter:none;-webkit-backdrop-filter:none;border:1px solid rgba(255,255,255,.30);box-shadow:none}
+.contrast.light .glass{background:#fff;border-color:rgba(0,0,0,.30)}
+.contrast .glass::before,.contrast .glass::after{background:none}
+.contrast .nav-flat{background:#0A0A0B;backdrop-filter:none;-webkit-backdrop-filter:none;border:1px solid rgba(255,255,255,.30);box-shadow:none}
+.contrast.light .nav-flat{background:#fff;border-color:rgba(0,0,0,.30)}
+
 /* success toast (how the app confirms: a floating snackbar) */
 .toast{position:absolute;left:16px;right:16px;bottom:96px;z-index:70;border-radius:14px;padding:13px 16px;
   display:flex;align-items:center;gap:10px;font-size:calc(14px*var(--fs));font-weight:600;
@@ -127,12 +133,15 @@ body{width:393px;height:852px;overflow:hidden;font-family:Inter,sans-serif;-webk
   box-shadow:inset 0 1px 0 rgba(255,255,255,.10),inset 0 0 0 1px rgba(255,255,255,.06),0 14px 34px rgba(0,0,0,.5)}
 .light .nav-flat{background:rgba(255,255,255,.62);border-color:rgba(0,0,0,.08);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 10px 26px rgba(0,0,0,.14)}
-.nav-glass{border-radius:26px;height:58px;width:calc(100% - 32px);
+.bigtext .nav.hasbadge{height:104px}
+.nav-glass{width:calc(100% - 32px);
   box-shadow:0 20px 44px rgba(0,0,0,.45),inset 0 .5px 0 rgba(255,255,255,.22)}
 .navitem{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--ink2);position:relative}
 .navitem .navicon{position:relative;display:flex;line-height:0}
+.bigtext .hasbadge .navicon{padding-top:30px}
+.bigtext .hasbadge .badge{top:-26px;right:-9px}
 .navitem .dot{width:4px;height:4px;border-radius:50%;background:transparent;margin-top:1px}
-.navitem .navlabel{font-size:calc(12px*var(--fs));font-weight:700;line-height:1.1;margin-top:1px}
+.navitem .navlabel{font-size:min(calc(12px*var(--fs)),17px);font-weight:700;line-height:1.1;margin-top:1px}
 .before .navitem .navlabel{font-size:calc(10px*var(--fs));font-weight:500}
 .before .nav{height:62px;border-radius:32px}
 .navitem.on{color:var(--ink)}

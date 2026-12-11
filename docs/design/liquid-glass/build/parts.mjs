@@ -36,7 +36,7 @@ const NAV = [
 // (title attribute stands in for Semantics in the render).
 export const nav = (v, active, unread = 4) => `
 <div class="navwrap">
-  <div class="nav ${v === 'after' ? 'glass nav-glass' : 'nav-flat'}">
+  <div class="nav ${v === 'after' ? 'glass nav-glass' : 'nav-flat'} ${unread ? 'hasbadge' : ''}">
     ${NAV.map((it, i) => `
       <div class="navitem ${i === active ? 'on' : ''}" role="tab" aria-selected="${i === active}" aria-label="${it[2]}" title="${it[2]}">
         <div class="navicon">${icon(i === active ? it[1] : it[0], 26)}${it[3] && unread ? `<span class="badge">${unread}</span>` : ''}</div>
@@ -69,8 +69,9 @@ export const headerFloat = ({ left = '', right = '', seg = '', pad = '6px 6px 8p
   ${seg}
 </div>`;
 
-export const frame = ({ v, theme = 'dark', big = false, mode = 'normal', body, aurora = false, extraClass = '' }) => `<!doctype html>
-<html data-v="${v}"><head><meta charset="utf-8"><style>${css}</style></head>
-<body class="${theme} ${v} ${big ? 'bigtext' : ''} ${mode === 'fallback' ? 'fallback' : ''} ${extraClass}">
+export const frame = ({ v, theme = 'dark', big = false, mode = 'normal', body, aurora = false, extraClass = '', width = 393, height = 852, fs = null }) => `<!doctype html>
+<html data-v="${v}"><head><meta charset="utf-8"><style>${css}</style>
+<style>body{width:${width}px;height:${height}px}.phone{width:${width}px;height:${height}px}${fs ? `body{--fs:${fs}}` : ''}</style></head>
+<body class="${theme} ${v} ${(big || fs) ? 'bigtext' : ''} ${mode === 'fallback' ? 'fallback' : ''} ${mode === 'contrast' ? 'contrast' : ''} ${extraClass}"${fs ? ` style="--fs:${fs}"` : ''}>
 <div class="phone">${v === 'after' && aurora ? '<div class="aurora"></div>' : ''}${statusbar()}${body}<div class="homebar"></div></div>
 </body></html>`;

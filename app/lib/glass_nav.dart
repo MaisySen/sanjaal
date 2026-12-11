@@ -1,9 +1,9 @@
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 import 'ph.dart';
-import 'ui.dart' show kMotionMicro, kCurveMicro;
 import 'glass/glass_surface.dart';
 import 'glass/glass_settings.dart';
+import 'glass/motion.dart';
 
 class NavItem {
   const NavItem(this.label, this.icon, this.selectedIcon, {this.badge = 0});
@@ -55,7 +55,7 @@ class GlassNavBar extends StatelessWidget {
     // keeps Material's corner placement on the icon.
     final badgeBand = largeText && items.any((item) => item.badge > 0);
     final bar = AnimatedContainer(
-      duration: largeText || MediaQuery.of(context).disableAnimations ? Duration.zero : kMotionMicro,
+      duration: largeText ? Duration.zero : SanjaalMotion.of(context, SanjaalMotion.micro),
       height: collapsed ? 50 : _barHeight(context, badgeBand: badgeBand),
       decoration: BoxDecoration(
         color: scheme.surface.withValues(alpha: scheme.brightness == Brightness.dark ? .38 : .30),
@@ -129,8 +129,8 @@ class _Item extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(5),
           child: AnimatedContainer(
-            duration: MediaQuery.of(context).disableAnimations ? Duration.zero : kMotionMicro,
-            curve: kCurveMicro,
+            duration: SanjaalMotion.of(context, SanjaalMotion.micro),
+            curve: SanjaalMotion.standard,
             decoration: BoxDecoration(
               color: Colors.transparent,
               borderRadius: BorderRadius.circular(27),
@@ -142,8 +142,8 @@ class _Item extends StatelessWidget {
               icon,
               const SizedBox(height: 3),
               AnimatedContainer(
-                duration: MediaQuery.of(context).disableAnimations ? Duration.zero : kMotionMicro,
-                curve: kCurveMicro,
+                duration: SanjaalMotion.of(context, SanjaalMotion.micro),
+                curve: SanjaalMotion.standard,
                 width: 4, height: 4,
                 decoration: BoxDecoration(shape: BoxShape.circle, color: selected ? scheme.primary : Colors.transparent),
               ),

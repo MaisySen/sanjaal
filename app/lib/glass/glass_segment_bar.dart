@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'motion.dart';
+
 /// Segmented control that replaces the underlined Home sub-tabs inside the
 /// header capsule. Same two destinations, same DefaultTabController; only the
 /// control changes. Every option keeps a button role, its selected state and
@@ -22,7 +24,6 @@ class GlassSegmentBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final dark = scheme.brightness == Brightness.dark;
-    final disabled = MediaQuery.of(context).disableAnimations;
     final h = heightOf(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
@@ -48,8 +49,8 @@ class GlassSegmentBar extends StatelessWidget implements PreferredSizeWidget {
                   behavior: HitTestBehavior.opaque,
                   onTap: i == index ? null : () => onChanged(i),
                   child: AnimatedContainer(
-                    duration: disabled ? Duration.zero : const Duration(milliseconds: 150),
-                    curve: Curves.easeOut,
+                    duration: SanjaalMotion.of(context, SanjaalMotion.disclosure),
+                    curve: SanjaalMotion.emphasized,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: i == index

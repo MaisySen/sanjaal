@@ -132,7 +132,7 @@ const convo = (letter, i, name, preview, time, unread, last) => `<div class="row
   <div class="rmeta"><span>${time}</span>${unread ? `<span class="unread">${unread}</span>` : ''}</div>
 </div>`;
 
-export function chats(v, { state = 'normal' } = {}) {
+export function chats(v, { state = 'normal', unread = 4 } = {}) {
   const hdr = v === 'before'
     ? headerFlat({
       center: '<span class="title19">Chats</span>',
@@ -156,9 +156,13 @@ export function chats(v, { state = 'normal' } = {}) {
       ${convo('P', 3, 'Prakriti Rai', 'Hajur, bholi bhetaum.', 'Yesterday', 0)}
       ${convo('B', 4, 'Bikash Thapa', 'Voice message', 'Yesterday', 1)}
       ${convo('N', 5, 'Nepal Trekkers', 'Ramesh: Koshi ko photo hala na', 'Mon', 0)}
-      ${convo('M', 0, 'Maya Shrestha', 'Thank you dai', 'Sun', 0, true)}
+      ${convo('M', 0, 'Maya Shrestha', 'Thank you dai', 'Sun', 0)}
+      ${convo('R', 5, 'Ramesh Karki', 'Bholi bhetaum hola', 'Sat', 0)}
+      ${convo('S', 1, 'Sanjaal Tester', 'Build 2024 installed', 'Sat', 0)}
+      ${convo('B', 4, 'Bikash Thapa', 'Momo khana jam na', 'Fri', 3)}
+      ${convo('P', 3, 'Prakriti Rai', 'Photo patha', 'Fri', 0, true)}
     </div>`;
-  return `${hdr}<div style="position:absolute;top:${top}px;left:0;right:0;bottom:0;overflow:hidden">${list}</div>${nav(v, 2)}`;
+  return `${hdr}<div style="position:absolute;top:${top}px;left:0;right:0;bottom:0;overflow:hidden">${list}</div>${nav(v, 2, unread)}`;
 }
 
 // ---------------------------------------------------------------- CHAT ----

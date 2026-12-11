@@ -3,14 +3,12 @@
 // the username path still works.
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:sanjaal/api.dart';
 import 'package:sanjaal/chat_pages.dart';
 import 'package:sanjaal/contacts_picker.dart';
 import 'package:sanjaal/main.dart' show buildTheme;
 import 'package:sanjaal/ui.dart' show prefs;
-import 'package:shared_preferences/shared_preferences.dart';
 import 'upload_center_test.dart' as h;
 
 Map<String, dynamic> convo() => {

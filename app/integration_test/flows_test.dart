@@ -161,6 +161,9 @@ void main() {
       print('Native IME geometry: test=${tester.view.viewInsets.bottom}, platform=${ui.PlatformDispatcher.instance.implicitView?.viewInsets.bottom}, mocked=${binding.testTextInput.isRegistered}');
       expect(binding.testTextInput.isRegistered, isFalse);
       expect(tester.state<EditableTextState>(find.descendant(of: field, matching: find.byType(EditableText))).widget.focusNode.hasFocus, isTrue, reason: 'The native pointer must focus Option 2, not another control.');
+      // Let the sheet finish resizing for the keyboard before measuring it;
+      // the inset can be non-zero a frame before the layout catches up.
+      await tester.pumpAndSettle(const Duration(milliseconds: 100));
       final inset = tester.view.viewInsets.bottom / tester.view.devicePixelRatio;
       expect(inset, greaterThan(0), reason: 'This check requires the native emulator keyboard, not only synthetic text input.');
       expect(remove.hitTestable(), findsOneWidget);

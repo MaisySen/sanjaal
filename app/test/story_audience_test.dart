@@ -711,7 +711,8 @@ void main() {
                 t_('Pause story'), t_('Close'),
               ];
               final identity = t.getRect(find.text('a_very_long_synthetic_username'));
-              final time = find.text('17/11/2026');
+              // Dates follow the app language: Devanagari digits in Nepali.
+              final time = find.text(language == 'ne' ? '१७/११/२०२६' : '17/11/2026');
               expect(time, findsOneWidget);
               final timeBounds = t.getRect(time);
               expect(timeBounds.top, greaterThanOrEqualTo(identity.bottom));

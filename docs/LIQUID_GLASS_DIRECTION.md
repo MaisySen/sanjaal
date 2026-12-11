@@ -1,0 +1,237 @@
+# Sanjaal design direction: Liquid Glass pass
+
+Design direction and renders only. No app code changed, no dependencies added, nothing merged, nothing released.
+Branch: `design-pass-liquid-glass`, cut from `polish-android-1` (`df1fbc6`). iOS untouched (paused), Wallet stays on hold,
+0.5.19 stays internal-only.
+
+Renders: `docs/design/liquid-glass/renders/` (1x copies). The 2x set goes to Bidur for review first.
+
+---
+
+## 1. What the Liquid Glass spec is, and how far it applies
+
+`Duoasa/Liquid-Glass-Design-Spec` is an open specification "for native Liquid Glass on macOS 26+", extracted from the
+production UI of QuotaView. Its implementation path is explicitly macOS native: SwiftUI `.glassEffect` plus AppKit for
+transparent windows, and it says the web reference in its appendix "is for optional exploration, not an implementation
+path" (`liquid-glass.md`, appendix).
+
+So this pass takes three things from it and leaves the rest:
+
+- the **optical rules** (layering, no glass-on-glass, what glass needs behind it, edge treatment);
+- the **token values** (radii, control heights, type steps, motion curves, opacities);
+- the **four-state fallback discipline** (native glass / material fallback / reduced transparency / reduced motion).
+
+It does not port APIs. Sanjaal keeps its existing `GlassSurface` / `RefractiveGlass` widgets (`app/lib/glass/`), which
+already do the Flutter-side work (backdrop blur, drawn rims, specular line). This pass changes **what they draw**, not
+how they are wired. Nothing in the spec requires a Flutter package, and no package was added.
+
+---
+
+## 2. Reference list, verified
+
+Every link was opened and read. Nothing in the list is a Flutter package; the React entries are reference only.
+
+| # | Link | What it actually is | For Sanjaal |
+|---|---|---|---|
+| 1 | github.com/nextlevelbuilder/ui-ux-pro-max-skill | Agent skill ("UI UX Pro Max", ~162k stars): design-system generator that proposes patterns, style, palette, type, effects, anti-patterns and a pre-delivery checklist | **Design guidance** (rules, not code) |
+| 2 | github.com/VoltAgent/awesome-design-md | Curated corpus of `DESIGN.md` files reverse-engineered from brand design systems; drop one in a project to steer an agent | **Design guidance** (reference corpus) |
+| 3 | github.com/Nutlope/hallmark | "Anti-AI-slop design skill" by Together AI (~69k stars). Lint gates in three tiers (Floor / Reflex / Finish) that flag eyebrow-above-heading, tracked caps, one coloured word in a headline, empty frames, an email sign-up on every page. MIT | **Design guidance** (directly useful: it names the tells Bidur keeps rejecting) |
+| 4 | github.com/pbakaus/impeccable | "The design vocabulary for your coding agent" (~124k stars). Commands: polish, bolder, critique, audit, init. Installs skills into the agent; languages include Dart; topics include anti-slop | **Design guidance** (review vocabulary; Dart listed, no Flutter code shipped) |
+| 5 | github.com/nexu-io/open-design | OpenDesign: local-first "collaborative AI design agent workspace" desktop app (~111k stars) | Reference only (a tool, not a design source) |
+| 6 | github.com/DavidHDev/react-bits | React/Next component library of animated components (~same project as #14) | Reference only (React) |
+| 7 | github.com/motiondivision/motion | Motion (the animation library formerly Framer Motion), React/JS | Reference only (React) |
+| 8 | recordmee.com | Recordmee: paid gallery of creator-made design videos with AI prompts/skills to recreate them; categories 3D, Agency, AI Product, Finance, Food, Health, Hotel & Travel, Industry, Portfolio, Product, Real Estate, SaaS. Pricing shown as $90 → $20, 2-day promo | Reference only (paid inspiration feed) |
+| 9 | www.affectui.com | affectUI: "Agent-ready React UI for AI products" (agent runs, tool calls, approvals) | Reference only, and off-topic for a social app |
+| 10 | libraries.dev | Catalogue of "libraries and models for next-gen UI" (border beam, thinking orbs, liquid metal, gooey, voice ring, magnetic UI, mood recognition) | Reference only (effect ideas) |
+| 11 | motion-primitives.com | Motion-Primitives: copy-paste animated UI kit for React (Motion) | Reference only (React) |
+| 12 | ui.shadcn.com | shadcn/ui: composable React + Tailwind component collection | Reference only (React) |
+| 13 | cult-ui.com | Cult UI: "shadcn, expanded", ~154 animated React components | Reference only (React) |
+| 14 | reactbits.dev | React Bits: 221 animated React components and backgrounds (the site for #6) | Reference only (React) |
+| 15 | animate-ui.com | Animate UI: animated React primitives installed by CLI | Reference only (React) |
+| 16 | 21st.dev | 21st: marketplace of 12,000+ React/Tailwind components, templates, themes | Reference only (React) |
+| 17 | skill.lounchpad.com | Real site, not a typo: Lounchpad Inc's "Skill Engineer". 300+ design systems, 1,200+ prompts, 120+ Claude skills; pick a design, get the matching prompt or `DESIGN.md` | Reference only (paid prompt shop; the free part duplicates #2) |
+| 18 | github.com/Duoasa/Liquid-Glass-Design-Spec | Open spec for native Liquid Glass on macOS 26+, from QuotaView's production UI. `tokens.json` is the numeric source of truth; `liquid-glass.md`, `components.md`, `surfaces.md` the rules. MIT | **Design guidance** (the only source with hard numbers this pass uses) |
+
+Dead, misnamed or unrelated: none dead. `skill.lounchpad.com` reads like a misspelling of "launchpad" but is the vendor's
+own name. `affectui.com` is unrelated to a consumer social app. `recordmee.com` and `skill.lounchpad.com` are paid
+products; nothing was bought.
+
+---
+
+## 3. Design direction
+
+### 3.1 Principles
+
+1. **Glass is the shell, not the content.** Glass on navigation capsules, the app shell, primary and secondary buttons and
+   small badges. Reading areas (bubbles, cards, lists, captions) sit on matte surfaces. This is the spec's
+   "restrained glass" and "no glass-on-glass" rules, and it is also what keeps text legible over photos.
+2. **One rim, not three.** Today `GlassSurface` draws an outline, an inner rim *and* a top highlight, which reads as a
+   bordered box. The spec asks for one `0.5pt` hairline plus a single catch light on the top edge.
+3. **Glass needs something behind it.** On true black, blur has nothing to sample and the capsule turns into a grey slab
+   (visible in the first render pass). Fix: a low-saturation micro-aurora behind the shells on screens with no media, and
+   never a black scrim over media that the glass is meant to refract.
+4. **One accent.** Crimson only, as in v4. Status colours come from the existing scheme; no new hues.
+5. **The fallback is a design, not a degradation.** Reduced transparency, reduced motion and high contrast each get a
+   deliberate state that still reads as Sanjaal.
+
+### 3.2 Materials and depth
+
+| Layer | Spec | Sanjaal today | In this direction |
+|---|---|---|---|
+| 4 Interaction glass | buttons, capsules, badges, nav | nav capsule, headers, `GlassAction` | floating header capsule, nav capsule, composer capsule, primary/secondary buttons, badges |
+| 3 Reading surface | single-layer dark inset card, `0.5pt` hairline | `#1C1C1E` / `#2C2C30` fills, full-width dividers | inset cards at `rgba(255,255,255,.055)` + `0.5pt` hairline; dividers inset 10–16px |
+| 2 Atmosphere | dark micro-aurora so glass has colour to bend | none (true black) | crimson/indigo micro-aurora, 8–34% at the shell edges only |
+| 1 Base | window scrim behind content | `#000` | unchanged: true black stays |
+
+### 3.3 Blur, tint, legibility
+
+| Token | Spec value | Sanjaal value in this direction | Why |
+|---|---|---|---|
+| Blur radius | not tokenised; shell-grade | `22 → 30` (`sigma`) for shells, `20` stays for full-bleed | more blur, less visible smear of the photo behind |
+| Dark tint | `darkSurface.scrimTop` = white 6.2% @ 84% alpha | `rgba(10,10,12,.34)` over media, `+ .06` over aurora | current `.38 + .26 × transparency` (up to .64) goes nearly opaque and kills the refraction |
+| Light tint | — | `rgba(255,255,255,.52)` | light mode needs less tint to stay legible over photos |
+| Hairline | `0.5pt`, `white .07` (cards) / `.14` (shells) | shells `.5px white .14`, cards `.5px white .075` | one rim; the extra inner rim and 1px highlight are removed |
+| Text on glass | black 32% shadow, radius 2, y 0.5 (dark); white 45% (light) | none | added to every label sitting on a shell |
+| Reduced transparency | solid fill, `0.98` scrim, `0.5pt white .12` (`.30` when contrast is raised) | `glassSettings.reduced` → solid `#0A0A0B` + `.5px` `white .30` | existing switch, new values |
+| Tint floor over photos | — | blur ≥ 20 and tint ≥ .34 dark / ≥ .52 light | keeps a 4.5:1 floor for 10–11px labels over any photo |
+
+### 3.4 Radii and concentricity
+
+Spec rule: `R_inner = max(0, R_outer − inset)`, continuous corners.
+
+| Element | Today | This direction |
+|---|---|---|
+| Floating header capsule | — (full-bleed, radius 0) | `26` |
+| Nav capsule | `32` | `26` (outer), item hit area `27` → concentric |
+| Segmented control track / thumb | — | `10` / `8` (= 10 − 2 padding) |
+| Sheet | `28` | `28` (unchanged, already in range) |
+| Card / inset card | `12` | `14`; inner media `10` (= 14 − 4) |
+| Buttons | `14` | `14` (unchanged) |
+| Input / composer field | `24` inside a `24` bar | field `14` inside capsule `26` (= 26 − 12 padding) |
+| Grid tile (Me) | `0` | `8` with 3px gutters |
+| Bubbles | `20` with `5` on the tail | `20` with `6` (concentric-ish, less pinch) |
+
+### 3.5 Typography
+
+The spec's 8-step scale (10/11/12/13/14/20/24/52) maps onto Sanjaal's existing steps with no new sizes:
+
+| Role | Spec | Sanjaal |
+|---|---|---|
+| micro badge | 10 semibold | 10 (nav labels, badges) |
+| caption | 11 medium, monospaced digits | 11.5–12 (meta, timestamps) |
+| bodySm | 12 regular | 12.5 (secondary rows) |
+| body | 13 medium/semibold | 13–14 (rows, card titles) |
+| cta | 14 semibold, tracking −0.2 | 14 semibold, tracking −0.15 (buttons) |
+| titleSm | 20 semibold | 19–20 (app bar titles) |
+| titleHero | 24 semibold, tracking −0.35 | 24 (onboarding headline) |
+| priceHero | 52, tracking −1.2 | 56 w800, tracking −2.4 (wallet balance) |
+
+Kept from the current build: tabular figures on every number (already global), tightened tracking on body text, and
+`NotoDev` fallback for Devanagari. Added: the spec's monospaced-digit rule is now explicit for balances, counts and
+timestamps, and text shadows on shell labels.
+
+### 3.6 Motion
+
+| Token | Spec | Sanjaal now | This direction |
+|---|---|---|---|
+| press | `easeOut 0.09s`, scale `0.985` | `150ms easeOut` (kMotionMicro) | keep `150ms` for colour/opacity, add `90ms / 0.985` scale for glass buttons |
+| icon press | `easeOut 0.08s`, `0.96` | none | add |
+| disclosure | `cubic-bezier(.22,1,.36,1) 0.24s` | `250ms` (kMotionSheet) | adopt the curve; keep 250ms for sheets |
+| stage transition | `cubic-bezier(.22,1,.36,1) 0.38s` | Cupertino page transition | route transitions unchanged this pass |
+| numeric | spring `response .28`, `dampingFraction .84` | none | add for wallet balance and counters |
+| reduce motion | lock scale to 1.0, transitions `nil` | `MediaQuery.disableAnimations` honoured | extend the same switch to the new scale effects |
+
+### 3.7 Colour
+
+Unchanged palette. `#B3122B` light / `#FF5468` dark accent, true-black dark surfaces, white light surfaces. The only new
+colour is the micro-aurora, built from the accent plus one indigo, both under 35% and only at the shell edges.
+
+### 3.8 Fallback matrix
+
+| State | Behaviour |
+|---|---|
+| Normal | glass shells with blur 30, tint per theme, one hairline, one catch light |
+| Reduce transparency (`glassSettings.reduced`, system setting) | solid `#0A0A0B` (dark) / `#FFFFFF` (light), `0.5px white .12` hairline, no blur, no specular |
+| Increased contrast | solid fallback + `1px` `white .30` stroke, no aurora |
+| Reduce motion | identical materials, scale effects pinned to 1.0, transitions zero-length |
+| Android without backdrop blur support | plain tint at the reduced-transparency values; never a half-blurred surface |
+
+### 3.9 What changes per screen, and what does not
+
+- **Home**: full-bleed blurred header becomes a floating glass capsule; `For you / Following` becomes a segmented control
+  inside that capsule (the underline indicator goes away); nav gets one rim and radius 26. Feed cards, media, action row
+  and captions are unchanged.
+- **Chats**: same shell change; rows keep their geometry, dividers inset.
+- **Chat thread**: header capsule; composer becomes a glass capsule with a matte field (`14`) inside; bubbles get
+  concentric tails and a matte inset fill for incoming.
+- **Reels**: capsule header over the video; **the action rail keeps every item and its order (like, comment, share, save,
+  gift, sound) and its touch targets**. Only its label shadows and spacing are tightened, and it moves above the nav so
+  nothing sits behind it.
+- **Me**: capsule header, glass secondary button, segmented Posts/Saved, grid tiles get 8px radius and 3px gutters.
+- **Group info / Calls / Gifts / Wallet / Onboarding**: shell and card treatment only. Copy is unchanged. Wallet is
+  rendered as a visual shell with its existing locked states; no money behaviour is touched.
+- **Unchanged everywhere**: every flow, every label, every empty/error string, the five-tab structure, and the rule that
+  Search lives in the Home header, never in the bar.
+
+---
+
+## 4. Render set and coverage
+
+47 renders at 2x (393 × 852 logical), plus 1x copies in `renders/`. All copy, names and photos come from the repo's own
+test fixtures; no invented product claims.
+
+| Group | Files |
+|---|---|
+| Five tabs, dark, before/after | `home`, `reels`, `chats`, `wallet`, `me` |
+| Chat thread, dark, before/after | `chat` |
+| Group info, calls, gifts, onboarding (Nepali), dark, before/after | `groupinfo`, `calls`, `gifts`, `onboarding` |
+| Light: before/after | `home`, `me`, `onboarding` |
+| Light: after only | `reels`, `chats`, `chat`, `wallet`, `groupinfo`, `calls`, `gifts` |
+| Large text (1.3×), after | dark: `home`, `chat`, `me`, `onboarding`; light: `home`, `onboarding` |
+| States, dark, after | `home` loading / empty / error, `calls` empty / error, `gifts` loading / error, `wallet` error |
+
+**Covered**: all five tabs, group info, calls, gifts, Nepali onboarding; light and dark; normal and 1.3× text; the
+loading, empty and error states those four screens actually have.
+
+**Not covered, plainly**: no success toast or post-success screen (the app's success surfaces are snackbars, which a static
+render cannot show honestly); states only for home, calls, gifts and wallet, not for every screen; light mode for states
+not rendered; Nepali only on onboarding; no Reels playback/motion; no iOS renders (iOS is paused); nothing run on a
+device or emulator, so these are design renders, not screenshots of the build; no tablet, foldable, RTL or 2× text; no
+accessibility-tree or contrast-audit pass yet.
+
+---
+
+## 5. What to implement first
+
+Ordered by visible gain per unit of risk, all inside the existing glass widgets:
+
+1. **Nav capsule: one rim instead of three, radius 32 → 26, label shadow.** `glass_nav.dart` + `glass_surface.dart`.
+   Touches every screen, no layout change.
+2. **Floating header capsule** (`ReviewedAppBar` + the four screens that use it). Biggest visible change; the segmented
+   control replaces the tab underline on Home only.
+3. **Fallback states** wired to the existing `glassSettings` + `MediaQuery` switches, with the values in 3.8. This is the
+   part that must not regress, so it lands with #1.
+4. **Micro-aurora** behind the shells on screens with no media (chats, calls, wallet, me). Without it the glass reads as a
+   grey slab.
+5. **Chat composer + input radii** (field 14 inside capsule 26), then button heights to 44.
+6. **Motion tokens**: press 90ms/0.985, numeric spring for the wallet balance, reduced-motion guard.
+
+Reels rail, feed cards, bubbles' geometry and every flow stay as they are. That is the whole point of a visual pass.
+
+---
+
+## 6. Open questions for Bidur
+
+1. Home tabs: segmented control inside the capsule (this direction) or keep the underlined tabs and only float the bar?
+2. Micro-aurora: acceptable on Chats/Calls/Wallet/Me, or keep those screens pure black and let the glass read as frosted
+   black only?
+3. Should the nav capsule keep five labels at 10px, or collapse to icons plus the selected label (current large-text
+   behaviour) at normal size too?
+
+---
+
+## Re-running the renders
+
+`docs/design/liquid-glass/build/` holds the generator (`main.mjs` writes the HTML, Chrome headless screenshots it).
+It reads icons from `app/assets/icons`, photos from `app/test/fixtures`, and expects `Inter` (variable, latin) as
+`assets/inter.woff2` plus `NotoSansDevanagari.ttf` next to the HTML. Nothing is installed into the app.

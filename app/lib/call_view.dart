@@ -2,7 +2,7 @@ import 'ph.dart';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'ui.dart' show t_, tf_;
+import 'ui.dart' show n_, t_, tf_;
 
 class CallTile extends StatelessWidget {
   const CallTile({super.key, required this.name, this.video, this.muted = false});
@@ -78,6 +78,11 @@ class CallView extends StatelessWidget {
     this.selfPreview,
     this.controlsBusy = false,
     this.onMinimize,
+    this.elapsed = Duration.zero,
+    this.speakerOn = false,
+    this.canFlip = false,
+    this.onFlipCamera,
+    this.onSpeaker,
   });
   final String title;
   final String status;
@@ -92,6 +97,21 @@ class CallView extends StatelessWidget {
   final VoidCallback onCamera;
   final VoidCallback onEnd;
   final VoidCallback? onMinimize;
+  final Duration elapsed;
+  final bool speakerOn;
+  final bool canFlip;
+  final VoidCallback? onFlipCamera;
+  final VoidCallback? onSpeaker;
+
+  /// mm:ss, or h:mm:ss past an hour, in the reader's digits.
+  String _clock(Duration value) {
+    String two(int v) => v.toString().padLeft(2, '0');
+    final minutes = value.inHours > 0 ? value.inMinutes.remainder(60) : value.inMinutes;
+    final text = value.inHours > 0
+        ? '${value.inHours}:${two(minutes)}:${two(value.inSeconds.remainder(60))}'
+        : '${two(minutes)}:${two(value.inSeconds.remainder(60))}';
+    return n_(text);
+  }
 
   /// A coloured dot for the current transport state, so the state reads before
   /// the sentence does.
@@ -182,6 +202,18 @@ class CallView extends StatelessWidget {
                             Text(tf_('{n} on the call', {'n': tiles.length}), style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600)),
                           ]),
                         ),
+                      if (elapsed.inSeconds > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Semantics(
+                            label: t_('Call duration'),
+                            child: Text(_clock(elapsed), style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -265,15 +297,18 @@ class CallView extends StatelessWidget {
                     color: Colors.white.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(40),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceEvenly,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
                       IconButton.filledTonal(
                         style: IconButton.styleFrom(
                           backgroundColor: muted ? Colors.white : Colors.white.withValues(alpha: 0.18),
                           foregroundColor: muted ? Colors.black : Colors.white,
                           disabledForegroundColor: Colors.white54,
-                          minimumSize: const Size(56, 56),
+                          minimumSize: const Size(52, 52),
                         ),
                         tooltip: t_(
                           muted ? 'Unmute microphone' : 'Mute microphone',
@@ -289,7 +324,7 @@ class CallView extends StatelessWidget {
                             ),
                             foregroundColor: Colors.white,
                             disabledForegroundColor: Colors.white54,
-                            minimumSize: const Size(56, 56),
+                            minimumSize: const Size(52, 52),
                           ),
                           tooltip: t_(
                             camOn ? 'Turn camera off' : 'Turn camera on',
@@ -297,10 +332,34 @@ class CallView extends StatelessWidget {
                           onPressed: failed || controlsBusy ? null : onCamera,
                           icon: PhIcon(camOn ? Ph.videocam : Ph.videocam_off),
                         ),
+                      if (onSpeaker != null)
+                        IconButton.filledTonal(
+                          style: IconButton.styleFrom(
+                            backgroundColor: speakerOn ? Colors.white : Colors.white.withValues(alpha: 0.18),
+                            foregroundColor: speakerOn ? Colors.black : Colors.white,
+                            disabledForegroundColor: Colors.white54,
+                            minimumSize: const Size(52, 52),
+                          ),
+                          tooltip: t_(speakerOn ? 'Use earpiece' : 'Use speaker'),
+                          onPressed: failed || controlsBusy ? null : onSpeaker,
+                          icon: PhIcon(speakerOn ? 'speaker-high' : 'speaker-slash'),
+                        ),
+                      if (video && canFlip && onFlipCamera != null)
+                        IconButton.filledTonal(
+                          style: IconButton.styleFrom(
+                            backgroundColor: Colors.white.withValues(alpha: 0.18),
+                            foregroundColor: Colors.white,
+                            disabledForegroundColor: Colors.white54,
+                            minimumSize: const Size(52, 52),
+                          ),
+                          tooltip: t_('Switch camera'),
+                          onPressed: failed || controlsBusy ? null : onFlipCamera,
+                          icon: const PhIcon('arrows-clockwise'),
+                        ),
                       IconButton.filled(
                         style: IconButton.styleFrom(
                           backgroundColor: const Color(0xFFE0243B),
-                          minimumSize: const Size(64, 64),
+                          minimumSize: const Size(56, 56),
                         ),
                         tooltip: t_('End call'),
                         onPressed: onEnd,

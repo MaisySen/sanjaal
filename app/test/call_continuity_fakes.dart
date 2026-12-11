@@ -116,6 +116,27 @@ class FakeCallConnection implements CallConnection {
     cameraEnabled = enabled;
   }
 
+  bool flippable = true, speakerSwitchable = true, failFlip = false, failSpeaker = false;
+  bool _speaker = false;
+  @override
+  bool get canFlipCamera => flippable;
+  @override
+  Future<void> flipCamera() async {
+    events.add('flipCamera');
+    if (failFlip) throw StateError('Synthetic camera switch failure');
+  }
+
+  @override
+  bool get speakerOn => _speaker;
+  @override
+  bool get canSwitchSpeaker => speakerSwitchable;
+  @override
+  Future<void> speaker(bool enabled) async {
+    events.add('speaker:$enabled');
+    if (failSpeaker) throw StateError('Synthetic speaker failure');
+    _speaker = enabled;
+  }
+
   @override
   Future<void> disconnect() async {
     events.add('disconnect');

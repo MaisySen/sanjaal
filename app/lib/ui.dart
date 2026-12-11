@@ -21,10 +21,10 @@ String ago(String iso) {
   if (t == null) return '';
   final d = DateTime.now().difference(t);
   if (d.inMinutes < 1) return t_('now');
-  if (d.inMinutes < 60) return '${d.inMinutes}m';
-  if (d.inHours < 24) return '${d.inHours}h';
-  if (d.inDays < 7) return '${d.inDays}d';
-  return '${t.day}/${t.month}/${t.year}';
+  if (d.inMinutes < 60) return n_('${d.inMinutes}m');
+  if (d.inHours < 24) return n_('${d.inHours}h');
+  if (d.inDays < 7) return n_('${d.inDays}d');
+  return n_('${t.day}/${t.month}/${t.year}');
 }
 
 String failureMessage(Object error, {String fallback = 'Something went wrong. Check the current state before trying again.'}) {
@@ -1110,12 +1110,24 @@ const _ne = <String, String>{
   'No gifts to show right now.': 'अहिले देखाउन उपहार छैनन्।',
   'Used for everything you see in the app.': 'एपमा देखिने सबै कुराको लागि प्रयोग हुन्छ।',
   'Your balance: {n} coins': 'तपाईंको ब्यालेन्स: {n} सिक्का',
+  'Call duration': 'कलको अवधि',
+  'Use speaker': 'स्पिकर प्रयोग गर्नुहोस्',
+  'Use earpiece': 'इयरपिस प्रयोग गर्नुहोस्',
 };
+
+const _neDigits = ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'];
+
+/// Counts, dates and times in the reader's digits: Devanagari in Nepali,
+/// ASCII everywhere else. Text without digits is returned unchanged.
+String n_(String value) {
+  if (prefs.lang != 'ne') return value;
+  return value.replaceAllMapped(RegExp('[0-9]'), (m) => _neDigits[int.parse(m[0]!)]);
+}
 
 /// Translates a template with {name} placeholders, then fills them in.
 String tf_(String en, Map<String, Object?> args) {
   var s = t_(en);
-  args.forEach((k, v) => s = s.replaceAll('{$k}', '$v'));
+  args.forEach((k, v) => s = s.replaceAll('{$k}', n_('$v')));
   return s;
 }
 

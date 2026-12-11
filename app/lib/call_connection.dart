@@ -33,6 +33,13 @@ abstract class CallConnection {
   Future<void> connect(String url, String token);
   Future<void> microphone(bool enabled);
   Future<void> camera(bool enabled);
+  /// False when this connection has no local camera to switch.
+  bool get canFlipCamera;
+  Future<void> flipCamera();
+  bool get speakerOn;
+  /// False when the platform routes audio itself (headsets keep priority).
+  bool get canSwitchSpeaker;
+  Future<void> speaker(bool enabled);
   Future<void> stopCapture();
   Future<void> disconnect();
   Future<void> dispose();
@@ -106,6 +113,41 @@ class NativeCallConnection implements CallConnection {
     final publication = await participant.setCameraEnabled(enabled);
     final track = publication?.track;
     if (track != null) _ownedTracks.add(track);
+  }
+
+  lk.LocalVideoTrack? _localVideo() {
+    for (final track in _ownedTracks) {
+      if (track is lk.LocalVideoTrack) return track;
+    }
+    final participant = room.localParticipant;
+    for (final publication in participant?.videoTrackPublications ?? const []) {
+      final track = publication.track;
+      if (track is lk.LocalVideoTrack) return track;
+    }
+    return null;
+  }
+
+  bool _front = true;
+  bool _speaker = lk.AudioManager.instance.isSpeakerOutputPreferred;
+  @override
+  bool get canFlipCamera => _localVideo() != null;
+  @override
+  Future<void> flipCamera() async {
+    final track = _localVideo();
+    if (track == null) throw StateError('No local camera track');
+    final next = _front ? lk.CameraPosition.back : lk.CameraPosition.front;
+    await track.setCameraPosition(next);
+    _front = !_front;
+  }
+
+  @override
+  bool get speakerOn => _speaker;
+  @override
+  bool get canSwitchSpeaker => lk.AudioManager.instance.canSwitchSpeakerphone;
+  @override
+  Future<void> speaker(bool enabled) async {
+    await lk.AudioManager.instance.setSpeakerOutputPreferred(enabled);
+    _speaker = enabled;
   }
 
   @override

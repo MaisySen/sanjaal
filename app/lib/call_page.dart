@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
@@ -34,6 +36,7 @@ class _CallPageState extends State<CallPage> {
   late final CallController call;
   late final bool ownsCall;
   bool _retired = false;
+  Timer? _ticker;
   @override
   void initState() {
     super.initState();
@@ -55,7 +58,23 @@ class _CallPageState extends State<CallPage> {
   }
 
   void _changed() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    _syncTicker();
+    setState(() {});
+  }
+
+  /// One-second repaint only while the call is actually connected, so the
+  /// duration is live and no timer runs during dialling or after the end.
+  void _syncTicker() {
+    final connected = call.presentation.status == 'Connected';
+    if (connected && _ticker == null) {
+      _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    } else if (!connected && _ticker != null) {
+      _ticker!.cancel();
+      _ticker = null;
+    }
   }
 
   void _end() {
@@ -87,6 +106,8 @@ class _CallPageState extends State<CallPage> {
 
   @override
   void dispose() {
+    _ticker?.cancel();
+    _ticker = null;
     call.removeListener(_changed);
     if (ownsCall) call.dispose();
     super.dispose();
@@ -127,6 +148,11 @@ class _CallPageState extends State<CallPage> {
         onCamera: () => call.changeMedia(camera: true),
         onMinimize: widget.onMinimize,
         onEnd: _end,
+        elapsed: call.elapsed,
+        speakerOn: call.speakerOn,
+        canFlip: call.canFlipCamera,
+        onFlipCamera: call.flipCamera,
+        onSpeaker: call.canSwitchSpeaker ? call.toggleSpeaker : null,
       ),
     );
   }

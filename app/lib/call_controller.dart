@@ -34,6 +34,8 @@ class CallController extends ChangeNotifier {
   String? _callId;
   bool _ended = false, _closed = false, _disposed = false;
   bool muted = false, camOn = false, failed = false, mediaBusy = false;
+  bool speakerOn = false;
+  DateTime? _connectedAt;
   bool _setupComplete = false;
   String status = 'Connecting...';
   final _mediaGuard = CallMediaGuard();
@@ -55,8 +57,26 @@ class CallController extends ChangeNotifier {
           previouslyConnected: _setupComplete,
         );
 
+  /// Connected time on this call, for the on-screen duration. Zero until the
+  /// room actually reports a connection, so it never counts dialling.
+  Duration get elapsed {
+    final since = _connectedAt;
+    if (since == null) return Duration.zero;
+    final value = DateTime.now().difference(since);
+    return value.isNegative ? Duration.zero : value;
+  }
+
+  bool get canFlipCamera => connection.canFlipCamera;
+  bool get canSwitchSpeaker => connection.canSwitchSpeaker;
+
   void _changed() {
     if (_disposed) return;
+    if (connection.transport == CallTransport.connected) {
+      _connectedAt ??= DateTime.now();
+      speakerOn = connection.speakerOn;
+    } else {
+      _connectedAt = null;
+    }
     if (_setupComplete && active && !mediaBusy) {
       final microphone = connection.microphoneEnabled;
       final camera = connection.cameraEnabled;
@@ -147,6 +167,41 @@ class CallController extends ChangeNotifier {
     } finally {
       if (identical(_mediaChange, pending)) _mediaChange = null;
     }
+  }
+
+  /// Switches front and back cameras. A native failure is terminal for the
+  /// same reason a media toggle failure is: the camera state is unknown.
+  Future<void> flipCamera() async {
+    if (!active || mediaBusy || failed || !connection.canFlipCamera) return;
+    mediaBusy = true;
+    _changed();
+    try {
+      await connection.flipCamera();
+    } catch (_) {
+      if (active) {
+        failed = true;
+        status = 'Media controls failed. Leave this call. Microphone or camera state could not be confirmed.';
+        _changed();
+      }
+      _endCall();
+    } finally {
+      mediaBusy = false;
+      _changed();
+    }
+  }
+
+  /// Speaker or earpiece. A routing failure leaves the call running: audio
+  /// still plays, so it is not treated as a lost microphone.
+  Future<void> toggleSpeaker() async {
+    if (!active || mediaBusy || failed || !connection.canSwitchSpeaker) return;
+    final next = !speakerOn;
+    try {
+      await connection.speaker(next);
+      if (active) speakerOn = connection.speakerOn;
+    } catch (_) {
+      // Keep the previous visible state; the platform keeps routing audio.
+    }
+    _changed();
   }
 
   Future<void> _changeMedia({required bool camera}) async {

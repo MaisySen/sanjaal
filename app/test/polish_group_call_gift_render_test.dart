@@ -184,6 +184,11 @@ void main() {
               CallTile(name: 'Bikash Thapa', muted: true, video: Image.memory(photo, fit: BoxFit.cover)),
             ],
             selfPreview: Image.memory(photo, fit: BoxFit.cover),
+            elapsed: const Duration(minutes: 12, seconds: 4),
+            speakerOn: true,
+            canFlip: true,
+            onFlipCamera: () {},
+            onSpeaker: () {},
             onMute: () {},
             onCamera: () {},
             onEnd: () {},
@@ -198,6 +203,9 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('2 on the call'), findsOneWidget);
     expect(find.text('You'), findsOneWidget);
+    expect(find.text('12:04'), findsOneWidget);
+    expect(find.byTooltip('Switch camera'), findsOneWidget);
+    expect(find.byTooltip('Use earpiece'), findsOneWidget);
     await shoot(tester, key, 'call_connected_dark');
     await tester.pumpWidget(const SizedBox());
   });

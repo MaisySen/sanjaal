@@ -1002,7 +1002,18 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
   }
 
   Future<void> _deliver(Map<String, dynamic> local) async {
-    if (!_canContact || local['pending'] != true) return;
+    if (local['pending'] != true) return;
+    // Never leave a bubble saying "Sending" for a message this screen will not
+    // send: mark it failed so the person sees an unconfirmed state they can act on.
+    if (!_canContact) {
+      if (mounted && _active && msgs.contains(local)) {
+        setState(() {
+          local['pending'] = false;
+          local['failed'] = true;
+        });
+      }
+      return;
+    }
     final cid = local['client_id'];
     final replyId = (local['reply_to'] as Map?)?['public_id'];
     try {

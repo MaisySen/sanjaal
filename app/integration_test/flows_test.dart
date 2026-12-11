@@ -27,6 +27,19 @@ Future<void> _until(WidgetTester t, Finder f, {int tries = 24}) async {
   throw TestFailure('Timed out waiting for $f. Scaffolds: $routes. Visible text: $texts. Tooltips: $tips');
 }
 
+/// Waits for a finder to clear, with a deadline taken from the app's own
+/// request budget (90 s) so a slow local API is not mistaken for a stuck state.
+Future<void> _untilGone(WidgetTester t, Finder f, {Duration limit = const Duration(seconds: 90)}) async {
+  final deadline = DateTime.now().add(limit);
+  while (f.evaluate().isNotEmpty && DateTime.now().isBefore(deadline)) {
+    await t.pump(const Duration(milliseconds: 250));
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+  }
+  if (f.evaluate().isEmpty) return;
+  final texts = find.byType(Text).evaluate().map((e) => (e.widget as Text).data ?? (e.widget as Text).textSpan?.toPlainText() ?? '').where((s) => s.isNotEmpty).take(25).toList();
+  throw TestFailure('Timed out after ${limit.inSeconds}s waiting for $f to clear; the app request budget is 90s. Visible text: $texts');
+}
+
 Future<void> _type(WidgetTester t, Finder f, String text) async {
   await t.tap(f);
   await t.pump(const Duration(milliseconds: 500));
@@ -225,10 +238,7 @@ void main() {
       await tester.pump();
       await tester.tap(find.byTooltip('Send message'));
       await _until(tester, find.text('Hello from the emulator run'));
-      for(var i=0;i<48 && find.text('Sending').evaluate().isNotEmpty;i++){
-        await tester.pump(const Duration(milliseconds:250));
-        await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:100)));
-      }
+      await _untilGone(tester, find.text('Sending'));
       expect(find.text('Sending'), findsNothing, reason:'A local outgoing bubble is not server-confirmed delivery.');
       expect(find.text('Delivery unconfirmed. Tap to retry.'), findsNothing);
       expect(find.text('Hello from the emulator run'), findsWidgets);

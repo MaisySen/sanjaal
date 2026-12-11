@@ -468,7 +468,8 @@ jobs:
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" emulator-shots
 
   ios:
-    if: github.ref != 'refs/heads/timing-connector-candidate' && github.ref != 'refs/heads/read-reduction-on-v43'
+    # Android-only working branches skip the macOS job; main, tags and release branches are unchanged.
+    if: github.ref != 'refs/heads/timing-connector-candidate' && github.ref != 'refs/heads/read-reduction-on-v43' && !startsWith(github.ref, 'refs/heads/polish-android')
     runs-on: macos-latest
     defaults:
       run:

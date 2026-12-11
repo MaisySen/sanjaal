@@ -33,7 +33,15 @@ class OnboardingPage extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Wrap(alignment:WrapAlignment.spaceBetween, crossAxisAlignment:WrapCrossAlignment.center, children:[
-                  TextButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const LanguageSettingsPage())),icon:const PhIcon('translate',size:20),label:Text(t_('Language'))),
+                  TextButton.icon(
+                    onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const LanguageSettingsPage())),
+                    icon:const PhIcon('translate',size:20),
+                    label: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(t_('Language')),
+                      const SizedBox(width: 6),
+                      Text(prefs.lang == 'ne' ? 'नेपाली' : 'English', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: colors.primary)),
+                    ]),
+                  ),
                   TextButton(onPressed: () => _continue(false), child: Text(t_('Sign in'))),
                 ]),
                 SizedBox(height: largeText ? 12 : 64),

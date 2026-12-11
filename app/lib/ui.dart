@@ -1,3 +1,5 @@
+import 'dart:ui' show PlatformDispatcher;
+
 import 'ph.dart';
 import 'api.dart';
 import 'photo_gallery.dart';
@@ -109,7 +111,9 @@ class AppPrefs extends ChangeNotifier {
       'system' => ThemeMode.system,
       _ => ThemeMode.dark,
     };
-    final nextLang = p.getString('lang') ?? 'en';
+    // First launch with no saved choice follows the device language, so a
+    // Nepali phone opens in Nepali instead of English.
+    final nextLang = p.getString('lang') ?? (PlatformDispatcher.instance.locale.languageCode == 'ne' ? 'ne' : 'en');
     final nextOnboarding = p.getBool('onboarded') ?? false;
     // Publish a complete snapshot only after every field was read successfully.
     mode = nextMode;
@@ -1093,6 +1097,19 @@ const _ne = <String, String>{
   'Voice call': 'भ्वाइस कल',
   'You have no chats yet. Start one from Chats.': 'तपाईंसँग अहिलेसम्म कुनै च्याट छैन। च्याटबाट सुरु गर्नुहोस्।',
   'You will stop getting its messages. Someone has to add you again to rejoin.': 'तपाईंले यसका सन्देश पाउन छाड्नुहुनेछ। फेरि जोडिन कसैले तपाईंलाई थप्नुपर्छ।',
+  'Group details could not be loaded. Try again.': 'समूहको विवरण लोड हुन सकेन। फेरि प्रयास गर्नुहोस्।',
+  'You': 'तपाईं',
+  'Search members': 'सदस्य खोज्नुहोस्',
+  'No members to show.': 'देखाउन सदस्य छैनन्।',
+  'Members': 'सदस्यहरू',
+  'Group photo': 'समूहको फोटो',
+  '{n} on the call': 'कलमा {n} जना',
+  'Microphone muted': 'माइक्रोफोन बन्द छ',
+  'A gift costs coins from your wallet.': 'उपहारको मूल्य तपाईंको वालेटका सिक्काबाट तिरिन्छ।',
+  'Not enough coins': 'पर्याप्त सिक्का छैन',
+  'No gifts to show right now.': 'अहिले देखाउन उपहार छैनन्।',
+  'Used for everything you see in the app.': 'एपमा देखिने सबै कुराको लागि प्रयोग हुन्छ।',
+  'Your balance: {n} coins': 'तपाईंको ब्यालेन्स: {n} सिक्का',
 };
 
 /// Translates a template with {name} placeholders, then fills them in.

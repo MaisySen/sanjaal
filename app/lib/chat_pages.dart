@@ -1354,7 +1354,10 @@ class _GroupInfoPageState extends State<GroupInfoPage> {
     if(dialog!=null && dialog.mounted && ModalRoute.of(dialog)?.isCurrent==true)Navigator.of(dialog).pop();
     setState((){members=[];title='';busy=false;});
   }
-  @override void dispose(){_session.removeListener(_accountChanged);super.dispose();}
+  final _memberQuery = TextEditingController();
+  bool _refreshing = false;
+  String? _membersError;
+  @override void dispose(){_memberQuery.dispose();_session.removeListener(_accountChanged);super.dispose();}
   late List<Map<String, dynamic>> members = ((widget.convo['members'] as List?) ?? const []).cast<Map<String, dynamic>>();
   bool busy = false;
   late String title = (widget.convo['title'] ?? 'Group').toString();
@@ -1406,6 +1409,36 @@ class _GroupInfoPageState extends State<GroupInfoPage> {
       if (mounted && _active && ModalRoute.of(context)?.isCurrent == true) { _say(t_(removeMembers ? 'Could not load group members. Try again.' : 'Could not load group ownership. Try again.')); }
     } finally {
       if (mounted && _active) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _refresh() async {
+    if (!_active || busy || _refreshing) return;
+    setState(() {
+      _refreshing = true;
+      _membersError = null;
+    });
+    try {
+      final groupId = widget.convo['public_id'] as String;
+      final value = await widget.session.call('GET', '/conversations/$groupId');
+      final current = GroupOwnershipSnapshot(
+        value is Map ? value['conversation'] : null,
+        groupId,
+        widget.session.user?['public_id'] ?? '',
+      );
+      if (!mounted || !_active || widget.convo['public_id'] != groupId) return;
+      setState(() {
+        title = current.title;
+        members = current.members;
+        isOwner = current.isOwner;
+      });
+      _publish();
+    } catch (_) {
+      if (mounted && _active) {
+        setState(() => _membersError = t_('Group details could not be loaded. Try again.'));
+      }
+    } finally {
+      if (mounted && _active) setState(() => _refreshing = false);
     }
   }
 
@@ -1523,54 +1556,163 @@ class _GroupInfoPageState extends State<GroupInfoPage> {
   @override
   Widget build(BuildContext context) {
     if(!_active)return Scaffold(appBar:ReviewedAppBar(title:Text(t_('Group info'))),body:Padding(padding:const EdgeInsets.all(20),child:Text(t_('This chat belongs to another signed-in session. Close it and sign in again to continue.'))));
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final session = widget.session;
+    final selfId = session.user?['public_id'];
+    final query = _memberQuery.text.trim().toLowerCase();
+    final shown = query.isEmpty
+        ? members
+        : members.where((m) => '${m['name'] ?? ''} ${m['username'] ?? ''}'.toLowerCase().contains(query)).toList();
+    final owners = members.where((m) => m['group_role'] == 'owner').toList();
+    final ownerId = owners.isEmpty ? null : owners.first['public_id'];
     return Scaffold(
       appBar: ReviewedAppBar(title: Text(t_('Group info'))),
-      body: ListView(children: [
-        const SizedBox(height: 16),
-        Center(child: CircleAvatar(radius: 44, backgroundColor: scheme.surfaceContainerHigh, child: PhIcon('users-three', size: 40, color: scheme.onSurfaceVariant))),
-        Padding(padding: const EdgeInsets.fromLTRB(16, 14, 16, 4), child: Text(title, textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700))),
-        Text(tf_('{n} members', {'n': members.length}), textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant)),
-        const SizedBox(height: 16),
-        if (isOwner)
-          ListTile(
-            leading: CircleAvatar(radius: 22, backgroundColor: scheme.surfaceContainerHigh, child: const PhIcon('note-pencil', size: 20)),
-            title: Text(t_('Rename group'), style: const TextStyle(fontWeight: FontWeight.w600)),
-            onTap: busy ? null : _rename,
-          ),
-        if (widget.session.groupMemberRemovalEnabled)
-          ListTile(
-            leading: CircleAvatar(radius: 22, backgroundColor: scheme.surfaceContainerHigh, child: const PhIcon('user-minus', size: 20)),
-            title: Text(t_('Manage members'), style: const TextStyle(fontWeight: FontWeight.w600)),
-            onTap: busy ? null : () => _ownership(removeMembers: true),
-          ),
-        if (widget.session.groupOwnershipEnabled)
-          ListTile(
-            leading: CircleAvatar(radius: 22, backgroundColor: scheme.surfaceContainerHigh, child: const PhIcon('users-three', size: 20)),
-            title: Text(t_('Group ownership'), style: const TextStyle(fontWeight: FontWeight.w600)),
-            onTap: busy ? null : _ownership,
-          ),
-        ListTile(
-          leading: CircleAvatar(radius: 22, backgroundColor: scheme.surfaceContainerHigh, child: const PhIcon('plus', size: 20)),
-          title: Text(t_('Add people'), style: const TextStyle(fontWeight: FontWeight.w600)),
-          onTap: busy ? null : _add,
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            const SizedBox(height: 6),
+            Center(child: _GroupPhoto(url: widget.convo['avatar_url'] as String?, members: members)),
+            Padding(padding: const EdgeInsets.fromLTRB(24, 10, 24, 4), child: Text(title, textAlign: TextAlign.center, style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700))),
+            Center(child: Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 6, children: [
+              Text(tf_('{n} members', {'n': members.length}), style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+              _GroupPill(label: t_(isOwner ? 'Owner' : 'Member'), tone: isOwner ? scheme.primary : scheme.onSurfaceVariant),
+            ])),
+            if (_membersError != null)
+              Padding(padding: const EdgeInsets.fromLTRB(20, 14, 12, 0), child: Semantics(liveRegion: true, child: Row(children: [
+                PhIcon('warning-circle', size: 18, color: scheme.error),
+                const SizedBox(width: 8),
+                Expanded(child: Text(_membersError!, style: theme.textTheme.bodySmall?.copyWith(color: scheme.error))),
+                TextButton(onPressed: busy || _refreshing ? null : _refresh, child: Text(t_('Try again'))),
+              ]))),
+            const SizedBox(height: 14),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Wrap(alignment: WrapAlignment.spaceEvenly, spacing: 4, runSpacing: 12, children: [
+              if (isOwner) _GroupAction(icon: 'note-pencil', label: t_('Rename group'), onTap: busy ? null : _rename),
+              if (widget.session.groupMemberRemovalEnabled) _GroupAction(icon: 'user-minus', label: t_('Manage members'), onTap: busy ? null : () => _ownership(removeMembers: true)),
+              if (widget.session.groupOwnershipEnabled) _GroupAction(icon: 'crown', label: t_('Group ownership'), onTap: busy ? null : _ownership),
+              _GroupAction(icon: 'user-plus', label: t_('Add people'), onTap: busy ? null : _add),
+            ])),
+            const SizedBox(height: 16),
+            Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 2), child: Row(children: [
+              Text(t_('Members'), style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: 0.2)),
+              const SizedBox(width: 8),
+              Text('${members.length}', style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+            ])),
+            if (members.length >= 8)
+              Padding(padding: const EdgeInsets.fromLTRB(16, 6, 16, 8), child: TextField(
+                controller: _memberQuery,
+                textInputAction: TextInputAction.search,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  prefixIcon: const PhIcon('magnifying-glass', size: 18),
+                  hintText: t_('Search members'),
+                  isDense: true,
+                  filled: true,
+                  fillColor: scheme.surfaceContainerHigh,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                ),
+              )),
+            if (shown.isEmpty)
+              Padding(padding: const EdgeInsets.fromLTRB(24, 20, 24, 20), child: Text(t_('No members to show.'), textAlign: TextAlign.center, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)))
+            else
+              for (final m in shown)
+                ListTile(
+                  visualDensity: VisualDensity.compact,
+                  leading: Avatar(user: m, radius: 20),
+                  title: Row(children: [
+                    Flexible(child: Text((m['name'] ?? '').toString().trim().isEmpty ? '@${m['username']}' : m['name'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600))),
+                    if (m['public_id'] == ownerId) ...[const SizedBox(width: 6), _GroupPill(label: t_('Owner'), tone: scheme.primary)],
+                    if (m['public_id'] == selfId) ...[const SizedBox(width: 6), _GroupPill(label: t_('You'), tone: scheme.onSurfaceVariant)],
+                  ]),
+                  subtitle: Text('@${m['username']}'),
+                  onTap: m['public_id'] == selfId ? null : () {if(!_active)return;Navigator.of(context).push(MaterialPageRoute(builder: (_) => UserProfilePage(session: session, username: m['username'].toString())));},
+                ),
+            const SizedBox(height: 6),
+            const Divider(height: 1),
+            ListTile(
+              leading: PhIcon('sign-out', color: scheme.error),
+              title: Text(t_('Leave group'), style: TextStyle(color: scheme.error, fontWeight: FontWeight.w600)),
+              onTap: busy ? null : _leave,
+            ),
+            const SizedBox(height: 32),
+          ],
         ),
-        for (final m in members)
-          ListTile(
-            leading: Avatar(user: m, radius: 22),
-            title: Text((m['name'] ?? '').toString().isEmpty ? '@${m['username']}' : m['name'].toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: Text('@${m['username']}'),
-            onTap: m['public_id'] == session.user?['public_id'] ? null : () {if(!_active)return;Navigator.of(context).push(MaterialPageRoute(builder: (_) => UserProfilePage(session: session, username: m['username'].toString())));},
-          ),
-        const SizedBox(height: 8),
-        ListTile(
-          leading: PhIcon('sign-out', color: scheme.error),
-          title: Text(t_('Leave group'), style: TextStyle(color: scheme.error, fontWeight: FontWeight.w600)),
-          onTap: busy ? null : _leave,
-        ),
-        const SizedBox(height: 96),
+      ),
+    );
+  }
+}
+
+/// Small role label beside a group name or member row.
+class _GroupPill extends StatelessWidget {
+  const _GroupPill({required this.label, required this.tone});
+  final String label;
+  final Color tone;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+    decoration: BoxDecoration(color: tone.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(8)),
+    child: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: tone)),
+  );
+}
+
+/// One quick action: circular glyph with its label underneath.
+class _GroupAction extends StatelessWidget {
+  const _GroupAction({required this.icon, required this.label, this.onTap});
+  final String icon;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 46, height: 46, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, color: scheme.surfaceContainerHigh), child: PhIcon(icon, size: 20, color: scheme.onSurface)),
+          const SizedBox(height: 4),
+          SizedBox(width: 70, child: Text(label, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, height: 1.15, fontWeight: FontWeight.w600, color: onTap == null ? scheme.outline : scheme.onSurfaceVariant))),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Group photo when the server has one, otherwise a mosaic of member photos.
+class _GroupPhoto extends StatelessWidget {
+  const _GroupPhoto({required this.url, required this.members});
+  final String? url;
+  final List<Map<String, dynamic>> members;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    const size = 88.0;
+    final hasPhoto = url != null && url!.isNotEmpty;
+    final Widget content = hasPhoto
+        ? Image.network(url!, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, _, _) => _mosaic(scheme))
+        : _mosaic(scheme);
+    return Semantics(label: t_('Group photo'), child: ClipOval(child: SizedBox(width: size, height: size, child: content)));
+  }
+
+  Widget _mosaic(ColorScheme scheme) {
+    if (members.length < 4) {
+      return Container(color: scheme.surfaceContainerHigh, alignment: Alignment.center, child: PhIcon('users-three', size: 34, color: scheme.onSurfaceVariant));
+    }
+    final four = members.take(4).toList();
+    return Container(
+      color: scheme.surfaceContainerHigh,
+      child: Column(children: [
+        Expanded(child: Row(children: [Expanded(child: _cell(four[0])), Expanded(child: _cell(four[1]))])),
+        Expanded(child: Row(children: [Expanded(child: _cell(four[2])), Expanded(child: _cell(four[3]))])),
       ]),
     );
   }
+
+  Widget _cell(Map<String, dynamic> m) => Center(child: Avatar(user: m, radius: 20));
 }

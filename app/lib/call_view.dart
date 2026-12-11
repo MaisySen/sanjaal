@@ -2,19 +2,20 @@ import 'ph.dart';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'ui.dart' show t_;
+import 'ui.dart' show t_, tf_;
 
 class CallTile extends StatelessWidget {
-  const CallTile({super.key, required this.name, this.video});
+  const CallTile({super.key, required this.name, this.video, this.muted = false});
   final String name;
   final Widget? video;
+  final bool muted;
 
   @override
   Widget build(BuildContext context) => Container(
     margin: const EdgeInsets.all(4),
     decoration: BoxDecoration(
-      color: Colors.grey.shade900,
-      borderRadius: BorderRadius.circular(20),
+      color: const Color(0xFF141416),
+      borderRadius: BorderRadius.circular(22),
     ),
     clipBehavior: Clip.antiAlias,
     child: Stack(
@@ -37,6 +38,24 @@ class CallTile extends StatelessWidget {
             child: Text(name, style: const TextStyle(color: Colors.white)),
           ),
         ),
+        if (muted)
+          Positioned(
+            right: 10,
+            top: 10,
+            child: Semantics(
+              label: t_('Microphone muted'),
+              child: Container(
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.5),
+                  shape: BoxShape.circle,
+                ),
+                child: const PhIcon('microphone-slash', size: 15, color: Colors.white),
+              ),
+            ),
+          ),
       ],
     ),
   );
@@ -74,8 +93,21 @@ class CallView extends StatelessWidget {
   final VoidCallback onEnd;
   final VoidCallback? onMinimize;
 
+  /// A coloured dot for the current transport state, so the state reads before
+  /// the sentence does.
+  Color _dot() {
+    if (failed) return const Color(0xFFFF5A5F);
+    final s = status.toLowerCase();
+    if (s.startsWith('connected')) return const Color(0xFF3BE276);
+    if (s.startsWith('reconnecting') || s.startsWith('connecting') || s.startsWith('waiting')) {
+      return const Color(0xFFFFC24B);
+    }
+    return Colors.white54;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
@@ -94,7 +126,7 @@ class CallView extends StatelessWidget {
                       onPressed: onEnd,
                     )
                   : null),
-        title: Text(title, style: const TextStyle(color: Colors.white)),
+        title: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
         iconTheme: const IconThemeData(color: Colors.white),
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
@@ -109,12 +141,48 @@ class CallView extends StatelessWidget {
               child: SingleChildScrollView(
                 key: const ValueKey('call-status-scroll'),
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    t_(status),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white70),
+                child: Center(
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Container(width: 8, height: 8, decoration: BoxDecoration(color: _dot(), shape: BoxShape.circle)),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                t_(status),
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white70),
+                              ),
+                            ),
+                          ),
+                        ]),
+                      ),
+                      if (tiles.length > 1)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            const PhIcon('users-three', size: 14, color: Colors.white70),
+                            const SizedBox(width: 6),
+                            Text(tf_('{n} on the call', {'n': tiles.length}), style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600)),
+                          ]),
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -123,11 +191,20 @@ class CallView extends StatelessWidget {
               child: Stack(
                 children: [
                   if (tiles.isEmpty)
-                    const Center(
-                      child: PhIcon(
-                        'user-fill',
-                        size: 80,
-                        color: Colors.white54,
+                    Center(
+                      child: Container(
+                        width: 132,
+                        height: 132,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withValues(alpha: 0.06),
+                        ),
+                        child: const PhIcon(
+                          'user-fill',
+                          size: 72,
+                          color: Colors.white54,
+                        ),
                       ),
                     )
                   else
@@ -150,13 +227,29 @@ class CallView extends StatelessWidget {
                       top: 14,
                       child: Semantics(
                         label: t_('Your camera preview'),
-                        child: SizedBox(
-                          height: 120,
-                          width: 90,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(14),
-                            child: selfPreview,
+                        child: Container(
+                          height: 128,
+                          width: 96,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1.5),
                           ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Stack(children: [
+                            Positioned.fill(child: selfPreview!),
+                            Positioned(
+                              left: 6,
+                              bottom: 6,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.5),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(t_('You'), style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+                              ),
+                            ),
+                          ]),
                         ),
                       ),
                     ),
@@ -165,7 +258,7 @@ class CallView extends StatelessWidget {
             ),
             SafeArea(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(32, 8, 32, 16),
+                padding: const EdgeInsets.fromLTRB(24, 10, 24, 18),
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   decoration: BoxDecoration(
@@ -177,9 +270,10 @@ class CallView extends StatelessWidget {
                     children: [
                       IconButton.filledTonal(
                         style: IconButton.styleFrom(
-                          backgroundColor: Colors.white.withValues(alpha: 0.18),
-                          foregroundColor: Colors.white,
+                          backgroundColor: muted ? Colors.white : Colors.white.withValues(alpha: 0.18),
+                          foregroundColor: muted ? Colors.black : Colors.white,
                           disabledForegroundColor: Colors.white54,
+                          minimumSize: const Size(56, 56),
                         ),
                         tooltip: t_(
                           muted ? 'Unmute microphone' : 'Mute microphone',
@@ -195,6 +289,7 @@ class CallView extends StatelessWidget {
                             ),
                             foregroundColor: Colors.white,
                             disabledForegroundColor: Colors.white54,
+                            minimumSize: const Size(56, 56),
                           ),
                           tooltip: t_(
                             camOn ? 'Turn camera off' : 'Turn camera on',
@@ -204,7 +299,8 @@ class CallView extends StatelessWidget {
                         ),
                       IconButton.filled(
                         style: IconButton.styleFrom(
-                          backgroundColor: Colors.red,
+                          backgroundColor: const Color(0xFFE0243B),
+                          minimumSize: const Size(64, 64),
                         ),
                         tooltip: t_('End call'),
                         onPressed: onEnd,

@@ -35,6 +35,13 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
       body: ListView(
         children: [
           if (saving) const LinearProgressIndicator(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+            child: Text(
+              t_('Used for everything you see in the app.'),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+            ),
+          ),
           if (prefs.languageSaveFailed)
             Padding(
               padding: const EdgeInsets.all(20),

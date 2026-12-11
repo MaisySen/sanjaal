@@ -3,6 +3,7 @@ import 'dart:async';
 import 'full_caption.dart';
 import 'glass/glass_sheet.dart';
 import 'glass/glass_app_bar.dart';
+import 'glass/glass_segment_bar.dart';
 import 'glass/glass_action.dart';
 import 'memory_video_preview.dart';
 import 'dart:typed_data';
@@ -131,26 +132,31 @@ class FeedPageState extends State<FeedPage> with SessionBoundState<FeedPage> {
         appBar: ReviewedAppBar(
           centerTitle: false,
           automaticallyImplyLeading: false,
-          toolbarHeight: MediaQuery.textScalerOf(context).scale(14) > 20 ? 64 : 56,
-          title: const FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Wordmark(size: 28)),
-          actions: [
-            IconButton(tooltip: t_('Post'), icon: const PhIcon('plus-square'), onPressed: onCompose),
-            IconButton(tooltip: t_('Search'), icon: const PhIcon('magnifying-glass'), onPressed: () => _open(discoveryEntry(session))),
-            IconButton(tooltip: t_('Notifications'), icon: const PhIcon('bell'), onPressed: () => _open(NotificationsPage(session: session))),
-          ],
-          bottom: TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.center,
-            dividerColor: Colors.transparent,
-            indicator: const PRSegmentIndicator(brandRed),
-            labelStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-            unselectedLabelStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-            labelPadding: const EdgeInsets.symmetric(horizontal: 14),
-            tabs: [for (final label in ['For you', 'Following']) Tab(
-              height: MediaQuery.textScalerOf(context).scale(14) > 20 ? MediaQuery.textScalerOf(context).scale(14) * 2.4 + 8 : 44,
-              child: Text(t_(label), textAlign: TextAlign.center, maxLines: 2),
-            )],
-          ),
+          // Wordmark row plus the segmented control, both inside the capsule.
+          toolbarHeight: MediaQuery.textScalerOf(context).scale(14) > 20 ? 120 : 100,
+          titleSpacing: 16,
+          title: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SizedBox(height: 48, child: Row(children: [
+              const Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Wordmark(size: 28))),
+              IconButton(tooltip: t_('Post'), icon: const PhIcon('plus-square'), onPressed: onCompose),
+              IconButton(tooltip: t_('Search'), icon: const PhIcon('magnifying-glass'), onPressed: () => _open(discoveryEntry(session))),
+              IconButton(tooltip: t_('Notifications'), icon: const PhIcon('bell'), onPressed: () => _open(NotificationsPage(session: session))),
+              const SizedBox(width: 4),
+            ])),
+            // Segmented control inside the capsule. Same DefaultTabController and
+            // the same two destinations; swipe and the controller still own the state.
+            Builder(builder: (context) {
+              final controller = DefaultTabController.of(context);
+              return AnimatedBuilder(
+                animation: controller,
+                builder: (context, _) => GlassSegmentBar(
+                  labels: [t_('For you'), t_('Following')],
+                  index: controller.index,
+                  onChanged: controller.animateTo,
+                ),
+              );
+            }),
+          ]),
         ),
         body: Builder(builder: (context) {
           _trackSubtab(context);

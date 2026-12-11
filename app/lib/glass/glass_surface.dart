@@ -4,6 +4,11 @@ import 'refractive_glass.dart';
 
 import 'package:material_ui/material_ui.dart';
 
+/// Solid fill used whenever glass is unavailable: reduced transparency, high
+/// contrast, or a device that cannot blur.
+Color _solidFill(ColorScheme scheme) =>
+    scheme.brightness == Brightness.dark ? const Color(0xFF0A0A0B) : const Color(0xFFFFFFFF);
+
 /// Reviewed material port from PR1. Tint and optical highlights are separate
 /// paint layers. Opaque controls can use the same shape without blur.
 class GlassSurface extends StatelessWidget {
@@ -17,12 +22,18 @@ class GlassSurface extends StatelessWidget {
     this.blur = 12,
     this.opaque = false,
     this.refractive = false,
+    this.singleRim = false,
+    this.atmosphere = false,
   });
   final Widget child;
   final double radius, blur;
   final double? opacity, minOpacity;
   final Color? tint;
   final bool opaque, refractive;
+  /// One hairline plus one catch light instead of outline + inner rim + highlight.
+  final bool singleRim;
+  /// Restrained accent atmosphere painted inside the surface, never on content.
+  final bool atmosphere;
   @override
   Widget build(BuildContext context) => ListenableBuilder(listenable: glassSettings, builder: (context, _) {
     final scheme = Theme.of(context).colorScheme;
@@ -36,14 +47,39 @@ class GlassSurface extends StatelessWidget {
     final effectiveOpacity = (opacity ?? floor + (.92 - floor) * glassSettings.transparency).clamp(floor, 1.0);
     final floating = radius > 0;
     final dark = scheme.brightness == Brightness.dark;
+    final contrast = MediaQuery.highContrastOf(context);
+    // Four-state fallback matrix: solid fill and a firmer hairline whenever
+    // glass is unavailable or the reader asked for more contrast.
+    final rimColor = reduced
+        ? (dark ? Colors.white.withValues(alpha: contrast ? .30 : .12) : Colors.black.withValues(alpha: contrast ? .30 : .10))
+        : (singleRim ? Colors.white.withValues(alpha: dark ? .14 : .75) : scheme.outlineVariant);
     final body = ClipRRect(
       borderRadius: shape,
       child: Stack(
         fit: StackFit.passthrough,
         children: [
+          if (atmosphere && !reduced && radius > 0)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      center: const Alignment(1, -1),
+                      radius: 1.4,
+                      colors: [
+                        scheme.primary.withValues(alpha: dark ? .16 : .10),
+                        const Color(0xFF4034BA).withValues(alpha: dark ? .07 : .04),
+                        scheme.primary.withValues(alpha: 0),
+                      ],
+                      stops: const [0, .45, 1],
+                    ),
+                  ),
+                ),
+              ),
+            ),
           Positioned.fill(
             child: reduced
-                ? ColoredBox(color: base)
+                ? ColoredBox(color: _solidFill(scheme))
                 : RefractiveGlass(
                     enabled: refractive,
                     radius: radius,
@@ -80,12 +116,12 @@ class GlassSurface extends StatelessWidget {
                   borderRadius: shape,
                   border: radius == 0
                       ? Border(bottom: BorderSide(color: scheme.outlineVariant.withValues(alpha: .7), width: .5))
-                      : Border.all(color: scheme.outlineVariant),
+                      : Border.all(color: rimColor, width: .5),
                 ),
               ),
             ),
           ),
-          if (!reduced && radius > 0)
+          if (!reduced && radius > 0 && !singleRim)
             Positioned.fill(
               child: IgnorePointer(
                 child: Padding(

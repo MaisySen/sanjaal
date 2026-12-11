@@ -15,6 +15,10 @@ class NavItem {
 
 /// Floating bar. Content scrolls under it (the Scaffold uses extendBody), the bar blurs
 /// what is behind it. With Reduce Transparency on, it falls back to a solid surface.
+///
+/// Only the selected tab shows its label, so the bar carries five icons and one
+/// word. Every tab keeps its accessible name, its button role and its selected
+/// state whether or not the label is drawn.
 class GlassNavBar extends StatelessWidget {
   const GlassNavBar({super.key, required this.items, required this.index, required this.onSelected, this.compact = false, this.immersive = false, this.onTouch});
   final List<NavItem> items;
@@ -22,32 +26,34 @@ class GlassNavBar extends StatelessWidget {
   final ValueChanged<int> onSelected;
   final bool compact, immersive;
   final VoidCallback? onTouch;
-  static double contentInset(BuildContext context) => (MediaQuery.textScalerOf(context).scale(14) > 20 ? 140 : 88) + MediaQuery.viewPaddingOf(context).bottom;
+
+  static bool _largeText(BuildContext context) => MediaQuery.textScalerOf(context).scale(12) > 15;
+
+  /// Height the capsule needs for icons plus the selected label at this text scale.
+  static double _barHeight(BuildContext context) => _largeText(context) ? 74 : 58;
+
+  /// Space content must leave so nothing hides behind the floating bar: the
+  /// capsule, its 8 px lift, a 16 px gap, and the system bottom inset.
+  static double contentInset(BuildContext context) =>
+      _barHeight(context) + 8 + 16 + MediaQuery.viewPaddingOf(context).bottom;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(listenable: glassSettings, builder: (context, _) {
     final parentTheme = Theme.of(context);
     final scheme = immersive ? parentTheme.colorScheme.copyWith(brightness: Brightness.dark, primary: const Color(0xFFFF5468), surface: const Color(0xFF101114), onSurface: Colors.white, onSurfaceVariant: Colors.white70, surfaceContainerHighest: Colors.white, outlineVariant: Colors.white24) : parentTheme.colorScheme;
-    final largeText = MediaQuery.textScalerOf(context).scale(14) > 20;
-    final largeBadge = largeText && items.any((item) => item.badge > 0);
-    final collapsed = compact && !MediaQuery.of(context).accessibleNavigation && MediaQuery.textScalerOf(context).scale(14) < 20;
-    // Labels hide only when the capsule is collapsed or large text already shows the
-    // current tab's label below the icons; before this they never rendered at all.
-    final itemCompact = collapsed || largeText;
+    final largeText = _largeText(context);
+    final collapsed = compact && !MediaQuery.of(context).accessibleNavigation && !largeText;
     final bar = AnimatedContainer(
       duration: largeText || MediaQuery.of(context).disableAnimations ? Duration.zero : kMotionMicro,
-      height: collapsed ? 52 : (largeBadge ? 116 : largeText ? 92 : 62),
+      height: collapsed ? 50 : _barHeight(context),
       decoration: BoxDecoration(
         color: scheme.surface.withValues(alpha: scheme.brightness == Brightness.dark ? .38 : .30),
-        borderRadius: BorderRadius.circular(32),
-        border: Border.all(color: (scheme.brightness == Brightness.dark ? Colors.white : Colors.white).withValues(alpha: scheme.brightness == Brightness.dark ? .14 : .55), width: .8),
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: Colors.white.withValues(alpha: scheme.brightness == Brightness.dark ? .14 : .55), width: .5),
       ),
-      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Flexible(child: SizedBox(height: largeBadge ? 76 : largeText ? 52 : (collapsed ? 50 : 60), child: Row(children: [
-          for (var i = 0; i < items.length; i++)
-            Expanded(child: _Item(item: items[i], compact: itemCompact, selected: i == index, onTap: () => onSelected(i))),
-        ]))),
-        if (largeText) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(items[index].label, maxLines: 1, style: TextStyle(fontSize: 12, height: 1.1, color: scheme.primary, fontWeight: FontWeight.w700))),
+      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Row(children: [
+        for (var i = 0; i < items.length; i++)
+          Expanded(child: _Item(item: items[i], compact: collapsed, selected: i == index, onTap: () => onSelected(i))),
       ])),
     );
     return Theme(data: parentTheme.copyWith(colorScheme: scheme), child: SafeArea(
@@ -65,8 +71,8 @@ class GlassNavBar extends StatelessWidget {
         child: Padding(
         padding: EdgeInsets.fromLTRB(margin, 0, margin, 8),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(32),
-          child: GlassSurface(refractive: true, radius: 32, blur: 22, minOpacity: .10, opacity: .22 + .26 * glassSettings.transparency, child: bar),
+          borderRadius: BorderRadius.circular(26),
+          child: GlassSurface(refractive: true, radius: 26, blur: 30, minOpacity: .10, opacity: .22 + .26 * glassSettings.transparency, singleRim: true, atmosphere: true, child: bar),
         ),
       ));
       }),
@@ -91,14 +97,12 @@ class _Item extends StatelessWidget {
       PhIcon(selected ? item.selectedIcon : item.icon, size: 26, color: color),
     ]);
     if (item.badge > 0) {
-      final label = Text(item.badge > 99 ? '99+' : '${item.badge}');
-      icon = MediaQuery.textScalerOf(context).scale(14) > 20
-          ? Stack(clipBehavior: Clip.none, children: [icon,
-              Positioned(top: -30, left: -30, right: -30,
-                child: Center(child: Badge(label: label))),
-            ])
-          : Badge(label: label, child: icon);
+      final label = Text(item.badge > 99 ? '99+' : '${item.badge}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700));
+      icon = Stack(clipBehavior: Clip.none, children: [icon,
+        Positioned(top: -6, right: -10, child: Badge(label: label)),
+      ]);
     }
+    final showLabel = selected && !compact;
     return Tooltip(message: item.label, child: Semantics(
       button: true,
       selected: selected,
@@ -129,8 +133,8 @@ class _Item extends StatelessWidget {
                 width: 4, height: 4,
                 decoration: BoxDecoration(shape: BoxShape.circle, color: selected ? scheme.primary : Colors.transparent),
               ),
-              if (!compact) const SizedBox(height: 2),
-              if (!compact) FittedBox(fit: BoxFit.scaleDown, child: Text(item.label, textAlign: TextAlign.center, maxLines: 1, softWrap: false, style: TextStyle(fontSize: 10, height: 1.1, fontWeight: selected ? FontWeight.w700 : FontWeight.w500, color: color))),
+              if (showLabel) const SizedBox(height: 3),
+              if (showLabel) FittedBox(fit: BoxFit.scaleDown, child: Text(item.label, textAlign: TextAlign.center, maxLines: 1, softWrap: false, style: TextStyle(fontSize: 12, height: 1.1, fontWeight: FontWeight.w700, color: color))),
             ]))),
           ),
         ),

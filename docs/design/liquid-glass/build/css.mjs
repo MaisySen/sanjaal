@@ -17,6 +17,23 @@ body{width:393px;height:852px;overflow:hidden;font-family:Inter,sans-serif;-webk
 .av{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:#fff;font-weight:700;flex:0 0 auto}
 .ne{font-family:NotoDev,Inter,sans-serif}
 
+/* contrast / reduced-transparency fallback */
+.fallback .glass{background:#0A0A0B;backdrop-filter:none;-webkit-backdrop-filter:none;border:.5px solid rgba(255,255,255,.30);box-shadow:none}
+.fallback.light .glass{background:#fff;border-color:rgba(0,0,0,.30)}
+.fallback .glass::before{background:none}
+.fallback .glass::after{background:none}
+.fallback .nav-flat{background:#0A0A0B;backdrop-filter:none;-webkit-backdrop-filter:none;border:.8px solid rgba(255,255,255,.30);box-shadow:none}
+.fallback.light .nav-flat{background:#fff;border-color:rgba(0,0,0,.30)}
+.fallback .hdr-flat{background:#0A0A0B;backdrop-filter:none;-webkit-backdrop-filter:none}
+.fallback.light .hdr-flat{background:#fff}
+.fallback .composer-glass .field{background:rgba(0,0,0,.45)}
+
+/* success toast (how the app confirms: a floating snackbar) */
+.toast{position:absolute;left:16px;right:16px;bottom:96px;z-index:70;border-radius:14px;padding:13px 16px;
+  display:flex;align-items:center;gap:10px;font-size:calc(14px*var(--fs));font-weight:600;
+  background:var(--ink);color:var(--bg);box-shadow:0 10px 28px rgba(0,0,0,.45)}
+.light .toast{box-shadow:0 10px 28px rgba(0,0,0,.18)}
+
 /* status bar */
 .statusbar{position:absolute;top:0;left:0;right:0;height:44px;display:flex;align-items:center;justify-content:space-between;
   padding:0 24px;z-index:60;color:var(--ink)}
@@ -44,23 +61,21 @@ body{width:393px;height:852px;overflow:hidden;font-family:Inter,sans-serif;-webk
 .tab.on::after{content:'';position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:28px;height:3px;border-radius:999px;background:var(--red)}
 
 /* AFTER: floating glass shells */
-.aurora{position:absolute;inset:0;z-index:0;pointer-events:none;
-  background:
-   radial-gradient(115% 52% at 82% -6%, rgba(200,26,52,.62) 0%, rgba(200,26,52,.16) 34%, rgba(179,18,43,0) 64%),
-   radial-gradient(95% 48% at 2% 6%, rgba(64,52,186,.34) 0%, rgba(64,52,186,0) 58%),
-   radial-gradient(130% 44% at 46% 106%, rgba(196,24,50,.40) 0%, rgba(196,24,50,.10) 42%, rgba(0,0,0,0) 68%)}
-.light .aurora{background:
-   radial-gradient(115% 52% at 82% -6%, rgba(200,26,52,.26) 0%, rgba(200,26,52,.07) 34%, rgba(179,18,43,0) 64%),
-   radial-gradient(95% 48% at 2% 6%, rgba(64,52,186,.14) 0%, rgba(64,52,186,0) 58%),
-   radial-gradient(130% 44% at 46% 106%, rgba(196,24,50,.16) 0%, rgba(196,24,50,.05) 42%, rgba(255,255,255,0) 68%)}
+.aurora{display:none}
 .glass{background:var(--glassbg);backdrop-filter:blur(30px) saturate(1.8);-webkit-backdrop-filter:blur(30px) saturate(1.8);
   border:.5px solid var(--glassline);position:relative;overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.28)}
 .glass::before{content:'';position:absolute;left:14%;right:14%;top:0;height:1px;
   background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.62),rgba(255,255,255,0))}
 .light .glass::before{background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.95),rgba(255,255,255,0))}
 .glass::after{content:'';position:absolute;inset:0;pointer-events:none;
-  background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0) 42%,rgba(0,0,0,.06))}
-.light .glass::after{background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 42%,rgba(0,0,0,.02))}
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgba(255,84,104,.18) 0%, rgba(255,84,104,.05) 38%, rgba(255,84,104,0) 70%),
+    radial-gradient(120% 140% at 0% 0%, rgba(64,52,186,.10) 0%, rgba(64,52,186,0) 60%),
+    linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0) 42%,rgba(0,0,0,.06))}
+.light .glass::after{background:
+    radial-gradient(120% 140% at 100% 0%, rgba(179,18,43,.10) 0%, rgba(179,18,43,.03) 38%, rgba(179,18,43,0) 70%),
+    radial-gradient(120% 140% at 0% 0%, rgba(64,52,186,.05) 0%, rgba(64,52,186,0) 60%),
+    linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 42%,rgba(0,0,0,.02))}
 .hdr-float{position:absolute;top:52px;left:12px;right:12px;z-index:40;border-radius:26px;padding:6px 6px 8px}
 .hdr-float .bar{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 2px 0 12px;position:relative;z-index:2}
 .hdr-float .wordmark{font-size:calc(25px*var(--fs));letter-spacing:-1.4px}
@@ -112,12 +127,14 @@ body{width:393px;height:852px;overflow:hidden;font-family:Inter,sans-serif;-webk
   box-shadow:inset 0 1px 0 rgba(255,255,255,.10),inset 0 0 0 1px rgba(255,255,255,.06),0 14px 34px rgba(0,0,0,.5)}
 .light .nav-flat{background:rgba(255,255,255,.62);border-color:rgba(0,0,0,.08);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 10px 26px rgba(0,0,0,.14)}
-.nav-glass{border-radius:26px;height:60px;width:calc(100% - 32px);
+.nav-glass{border-radius:26px;height:58px;width:calc(100% - 32px);
   box-shadow:0 20px 44px rgba(0,0,0,.45),inset 0 .5px 0 rgba(255,255,255,.22)}
 .navitem{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--ink2);position:relative}
 .navitem .navicon{position:relative;display:flex;line-height:0}
 .navitem .dot{width:4px;height:4px;border-radius:50%;background:transparent;margin-top:1px}
-.navitem .navlabel{font-size:calc(10px*var(--fs));font-weight:500}
+.navitem .navlabel{font-size:calc(12px*var(--fs));font-weight:700;line-height:1.1;margin-top:1px}
+.before .navitem .navlabel{font-size:calc(10px*var(--fs));font-weight:500}
+.before .nav{height:62px;border-radius:32px}
 .navitem.on{color:var(--ink)}
 .navitem.on .navlabel{font-weight:700}
 .navitem.on .dot{background:var(--red)}
@@ -192,6 +209,9 @@ body{width:393px;height:852px;overflow:hidden;font-family:Inter,sans-serif;-webk
 .giftcell .gn{font-size:calc(12px*var(--fs));font-weight:600;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .giftcell .gc{font-size:calc(12px*var(--fs));font-weight:700;color:var(--ink2);margin-top:3px;display:flex;align-items:center;justify-content:center;gap:4px}
 .bigtext{--fs:1.3}
+.bigtext .nav{height:74px}
+.bigtext .nav-glass{height:74px}
+.bigtext .media{height:300px !important}
 .bigtext .hdr-float .bar{height:auto;min-height:44px;padding-top:5px;padding-bottom:5px}
 .bigtext .hdr-flat .bar{height:auto;min-height:56px;padding-top:6px;padding-bottom:6px}
 .bigtext .nav{height:auto;min-height:62px;padding-top:7px;padding-bottom:7px}

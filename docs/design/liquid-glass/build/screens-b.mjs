@@ -1,4 +1,4 @@
-import { icon, avatar, nav, headerFlat, headerFloat } from './parts.mjs';
+import { icon, avatar, nav, headerFlat, headerFloat, toast } from './parts.mjs';
 
 // -------------------------------------------------------------- WALLET ----
 export function wallet(v, { state = 'normal' } = {}) {
@@ -109,7 +109,12 @@ export function calls(v, { state = 'normal' } = {}) {
     ['A', 2, 'Aayush Shrestha', 'Voice call · 1h ago', 'phone', 'phone-outgoing'],
     ['P', 3, 'Prakriti Rai', 'Missed voice call · Yesterday', 'phone', 'phone-x-fill'],
     ['B', 4, 'Bikash Thapa', 'Video call · Mon', 'video-camera', 'phone-incoming']];
-  const body = state === 'empty'
+  const body = state === 'success'
+    ? `<div style="padding-top:4px">${rows.map(([l, i, n, s2, ic, dir]) => `<div class="row flat">
+        ${avatar(l, i, 44)}<div class="grow"><div class="rt">${n}</div>
+        <div class="rs" style="display:flex;align-items:center;gap:5px">${icon(dir, 13)}<span>${s2}</span></div></div>
+        <span class="btn" style="width:40px;height:40px">${icon(ic, 22)}</span></div>`).join('')}</div>${toast('Call connected')}`
+    : state === 'empty'
     ? `<div class="empty"><div class="ic">${icon('phone', 30)}</div><div class="et">No calls yet</div>
        <div class="eh">Start a call from any chat.</div></div>`
     : state === 'error'

@@ -2,9 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { css } from './css.mjs';
 
-// Icons come from the app itself: ../../../../app/assets/icons relative to this file,
-// or set ICON_DIR when running the generator from somewhere else.
-const ICON_DIR = process.env.ICON_DIR || new URL('../../../../app/assets/icons', import.meta.url).pathname;
+const ICON_DIR = '/tmp/sanjaal/app/assets/icons';
 
 export const icon = (name, size = 24) => {
   const svg = fs.readFileSync(path.join(ICON_DIR, `${name}.svg`), 'utf8')
@@ -34,17 +32,22 @@ const NAV = [
   ['user-circle', 'user-circle-fill', 'Me', 0],
 ];
 
+// Only the selected tab shows its label; every tab keeps its accessible name
+// (title attribute stands in for Semantics in the render).
 export const nav = (v, active, unread = 4) => `
 <div class="navwrap">
   <div class="nav ${v === 'after' ? 'glass nav-glass' : 'nav-flat'}">
     ${NAV.map((it, i) => `
-      <div class="navitem ${i === active ? 'on' : ''}">
+      <div class="navitem ${i === active ? 'on' : ''}" role="tab" aria-selected="${i === active}" aria-label="${it[2]}" title="${it[2]}">
         <div class="navicon">${icon(i === active ? it[1] : it[0], 26)}${it[3] && unread ? `<span class="badge">${unread}</span>` : ''}</div>
         <span class="dot"></span>
-        <span class="navlabel">${it[2]}</span>
+        ${(v === 'before' || i === active) ? `<span class="navlabel">${it[2]}</span>` : ''}
       </div>`).join('')}
   </div>
 </div>`;
+
+export const toast = (text, iconName = 'check-circle') => `
+<div class="toast">${icon(iconName, 18)}<span>${text}</span></div>`;
 
 // ---- headers -------------------------------------------------------------
 export const headerFlat = ({ left = '', center = '', right = '', tabs = '', height = 56 }) => `
@@ -66,8 +69,8 @@ export const headerFloat = ({ left = '', right = '', seg = '', pad = '6px 6px 8p
   ${seg}
 </div>`;
 
-export const frame = ({ v, theme = 'dark', big = false, body, aurora = true, extraClass = '' }) => `<!doctype html>
+export const frame = ({ v, theme = 'dark', big = false, mode = 'normal', body, aurora = false, extraClass = '' }) => `<!doctype html>
 <html data-v="${v}"><head><meta charset="utf-8"><style>${css}</style></head>
-<body class="${theme} ${v} ${big ? 'bigtext' : ''} ${extraClass}">
+<body class="${theme} ${v} ${big ? 'bigtext' : ''} ${mode === 'fallback' ? 'fallback' : ''} ${extraClass}">
 <div class="phone">${v === 'after' && aurora ? '<div class="aurora"></div>' : ''}${statusbar()}${body}<div class="homebar"></div></div>
 </body></html>`;

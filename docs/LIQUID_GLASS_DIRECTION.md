@@ -6,6 +6,26 @@ Branch: `design-pass-liquid-glass`, cut from `polish-android-1` (`df1fbc6`). iOS
 
 Renders: `docs/design/liquid-glass/renders/` (1x copies). The 2x set goes to Bidur for review first.
 
+
+## 0. Implemented on this branch
+
+The shell work is in the app now, on `design-pass-liquid-glass`, unmerged and unreleased:
+
+| File | Change |
+|---|---|
+| `app/lib/glass/glass_app_bar.dart` | `ReviewedAppBar` is transparent and draws one floating capsule (`GlassHeaderShell`, radius 24, inset 8) inside the app bar band. No screen call site changed. |
+| `app/lib/glass/glass_surface.dart` | New `singleRim` (one hairline plus one catch light instead of outline + inner rim + highlight) and `atmosphere` (restrained accent radial painted inside the surface, never on content). Four-state fallback: solid `#0A0A0B` / `#FFFFFF`, `0.5pt` hairline at `.12`, or `.30` when contrast is raised. |
+| `app/lib/glass/glass_segment_bar.dart` | New segmented control for the Home sub-tabs: track 10, thumb 8, 13px labels, button role and selected state per option. |
+| `app/lib/feed_page.dart` | Home header is the wordmark row plus that segmented control, both inside the capsule, driven by the same `DefaultTabController`. The underlined `TabBar` is gone from Home only. |
+| `app/lib/glass_nav.dart` | Five icons, label only on the selected tab at 12px (no 10px labels anywhere). Capsule radius 32 → 26, blur 22 → 30, single rim, in-shell atmosphere. `contentInset` now derives from the real bar height (58 normal, 74 large text) plus its lift and gap, which is the large-text clipping fix. Every tab keeps its `Semantics` label, button role and selected state. |
+
+Honest caveats on the implementation:
+
+- **Not compiled or run.** There is no Flutter or Dart toolchain in this environment, so nothing here has been built, analysed or tested. It needs a build and a device pass before it goes near main.
+- **The capsule sits in the app bar band.** Content does not scroll under the glass yet; making that true needs `extendBodyBehindAppBar` plus matching top insets in every list, which is a layout change I would not make untested.
+- **Reels, feed cards, bubbles and every flow are untouched.** The action rail keeps its items, order and touch targets.
+- The contrast fallback follows the existing `glassSettings.reduced`, `MediaQuery.highContrastOf` and `disableAnimations` switches rather than adding a new preference.
+
 ---
 
 ## 1. What the Liquid Glass spec is, and how far it applies
@@ -177,31 +197,23 @@ colour is the micro-aurora, built from the accent plus one indigo, both under 35
 
 ## 4. Render set and coverage
 
-47 renders at 2x (393 × 852 logical), plus 1x copies in `renders/`. All copy, names and photos come from the repo's own
-test fixtures; no invented product claims.
+66 renders at 2x (393 x 852 logical); 1x copies in `renders/`. Copy, names and photos come from the repo's own test fixtures.
 
 | Group | Files |
 |---|---|
-| Five tabs, dark, before/after | `home`, `reels`, `chats`, `wallet`, `me` |
-| Chat thread, dark, before/after | `chat` |
-| Group info, calls, gifts, onboarding (Nepali), dark, before/after | `groupinfo`, `calls`, `gifts`, `onboarding` |
-| Light: before/after | `home`, `me`, `onboarding` |
-| Light: after only | `reels`, `chats`, `chat`, `wallet`, `groupinfo`, `calls`, `gifts` |
-| Large text (1.3×), after | dark: `home`, `chat`, `me`, `onboarding`; light: `home`, `onboarding` |
-| States, dark, after | `home` loading / empty / error, `calls` empty / error, `gifts` loading / error, `wallet` error |
+| Before, dark (the build before this pass) | 10: home, reels, chats, chat, wallet, me, group info, calls, gifts, Nepali onboarding |
+| After, dark, new shells | the same 10 |
+| After, light, new shells | the same 10 |
+| After, large text (1.3x) | dark: home, chat, me, onboarding; light: home, onboarding |
+| States, each in three modes (normal, large text, contrast fallback) | home loading / empty / error / success, calls empty / error / success, gifts loading / error, wallet error |
 
-**Covered**: all five tabs, group info, calls, gifts, Nepali onboarding; light and dark; normal and 1.3× text; the
-loading, empty and error states those four screens actually have.
+Success is rendered the way the app actually confirms: a floating snackbar over the screen (`Post published`, `Call connected`). Gifts and wallet have no success screen of their own, so their success state is the loaded screen and nothing was invented for them.
 
-**Not covered, plainly**: no success toast or post-success screen (the app's success surfaces are snackbars, which a static
-render cannot show honestly); states only for home, calls, gifts and wallet, not for every screen; light mode for states
-not rendered; Nepali only on onboarding; no Reels playback/motion; no iOS renders (iOS is paused); nothing run on a
-device or emulator, so these are design renders, not screenshots of the build; no tablet, foldable, RTL or 2× text; no
-accessibility-tree or contrast-audit pass yet.
+**Covered**: all five tabs, group info, calls, gifts, Nepali onboarding; dark and light; normal and 1.3x text; loading, empty, error and success where the screen has them; each of those states also in large text and in the contrast / reduced-transparency fallback.
 
----
+**Not covered, plainly**: nothing has been built or run on a device, so these are design renders, not screenshots of the build; no iOS (paused); no tablet, foldable, RTL or 2x text; no Reels playback or motion; Nepali only on onboarding; no accessibility-tree or measured contrast audit (the fallback values are designed, not measured); the fallback set is dark only.
 
-## 5. What to implement first
+## 5. What to implement first (status)
 
 Ordered by visible gain per unit of risk, all inside the existing glass widgets:
 
@@ -216,11 +228,15 @@ Ordered by visible gain per unit of risk, all inside the existing glass widgets:
 5. **Chat composer + input radii** (field 14 inside capsule 26), then button heights to 44.
 6. **Motion tokens**: press 90ms/0.985, numeric spring for the wallet balance, reduced-motion guard.
 
-Reels rail, feed cards, bubbles' geometry and every flow stay as they are. That is the whole point of a visual pass.
+Items 1 to 5 are written on this branch. Item 6 (motion tokens) and the remaining polish are not done. Reels rail, feed cards, bubble geometry and every flow stay as they are; that is the whole point of a visual pass.
 
 ---
 
-## 6. Open questions for Bidur
+## 6. Answered by Bidur on 12 Dec, 1:37 AM
+
+Segmented control inside the capsule (done). Aurora restrained and behind the shell only, not a glow on content (done, painted inside the surface). Five tabs as icons with the selected label only, accessible names on every tab, no 10px labels (done). Large-text and contrast fallbacks carried through the state previews (done). Large-text nav inset fixed (done).
+
+## 7. Open questions for Bidur
 
 1. Home tabs: segmented control inside the capsule (this direction) or keep the underlined tabs and only float the bar?
 2. Micro-aurora: acceptable on Chats/Calls/Wallet/Me, or keep those screens pure black and let the glass read as frosted

@@ -1,4 +1,4 @@
-import { icon, avatar, nav, headerFlat, headerFloat } from './parts.mjs';
+import { icon, avatar, nav, headerFlat, headerFloat, toast } from './parts.mjs';
 
 const W = 393;
 
@@ -73,7 +73,8 @@ export function home(v, { state = 'normal', theme = 'dark' } = {}) {
   const body = state === 'normal' ? stories() + post()
     : state === 'loading' ? stories() + skeletons()
       : state === 'empty' ? stories() + emptyHome()
-        : stories() + errorHome();
+        : state === 'success' ? stories() + post() + toast('Post published')
+          : stories() + errorHome();
   return `${hdr}<div style="position:absolute;top:${top}px;left:0;right:0;bottom:0;overflow:hidden">${body}</div>${nav(v, 0)}`;
 }
 

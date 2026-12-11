@@ -7,12 +7,16 @@ import 'package:flutter/services.dart' show MethodChannel, MissingPluginExceptio
 /// it, and never receives a phone number, so there is nothing to leak to a
 /// group member and nothing to keep.
 class ContactPicker {
-  const ContactPicker();
-  static const channel = MethodChannel('au.fintex.sanjaal/contact-picker');
+  const ContactPicker({this.channel});
+  /// Overridable so a test can prove the unavailable path with a channel no
+  /// platform registers.
+  final MethodChannel? channel;
+  static const defaultChannel = MethodChannel('au.fintex.sanjaal/contact-picker');
+  MethodChannel get _channel => channel ?? defaultChannel;
 
   Future<ContactPickResult> pick() async {
     try {
-      final value = await channel.invokeMethod<String>('pick').timeout(const Duration(minutes: 2));
+      final value = await _channel.invokeMethod<String>('pick').timeout(const Duration(minutes: 2));
       final name = value?.trim() ?? '';
       if (name.isEmpty) return const ContactPickResult.dismissed();
       return ContactPickResult.picked(name);

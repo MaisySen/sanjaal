@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { css } from './css.mjs';
 
-const ICON_DIR = '/tmp/sanjaal/app/assets/icons';
+// Icons come from the app itself: ../../../../app/assets/icons relative to this file,
+// or set ICON_DIR when running the generator from somewhere else.
+const ICON_DIR = process.env.ICON_DIR || new URL('../../../../app/assets/icons', import.meta.url).pathname;
 
 export const icon = (name, size = 24) => {
   const svg = fs.readFileSync(path.join(ICON_DIR, `${name}.svg`), 'utf8')

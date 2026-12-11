@@ -6,7 +6,8 @@ import { wallet, me, groupinfo, calls, gifts, onboarding } from './screens-b.mjs
 const OUT = '/tmp/render/out2';
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
-fs.cpSync('/tmp/render/assets', `${OUT}/assets`, { recursive: true });
+// Photos, Inter and NotoSansDevanagari come from ASSETS_DIR (default: /tmp/render/assets).
+fs.cpSync(process.env.ASSETS_DIR || '/tmp/render/assets', `${OUT}/assets`, { recursive: true });
 
 const S = { home, reels, chats, chat, wallet, me, groupinfo, calls, gifts, onboarding };
 const jobs = [];

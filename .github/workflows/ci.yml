@@ -469,7 +469,7 @@ jobs:
 
   ios:
     # Android-only working branches skip the macOS job; main, tags and release branches are unchanged.
-    if: github.ref != 'refs/heads/timing-connector-candidate' && github.ref != 'refs/heads/read-reduction-on-v43' && !startsWith(github.ref, 'refs/heads/polish-android')
+    if: github.ref != 'refs/heads/timing-connector-candidate' && github.ref != 'refs/heads/read-reduction-on-v43' && !startsWith(github.ref, 'refs/heads/polish-android') && !startsWith(github.ref, 'refs/heads/design-pass')
     runs-on: macos-latest
     defaults:
       run:

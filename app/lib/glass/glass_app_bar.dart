@@ -44,7 +44,8 @@ class ReviewedAppBar extends AppBar {
           bottom: bottom,
           centerTitle: centerTitle,
           toolbarHeight: toolbarHeight,
-          automaticallyImplyLeading: automaticallyImplyLeading,
+          // AppBar's own default is true; keep the wrapper nullable and pass it through.
+          automaticallyImplyLeading: automaticallyImplyLeading ?? true,
           titleSpacing: titleSpacing,
           backgroundColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,

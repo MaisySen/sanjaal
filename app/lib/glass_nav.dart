@@ -29,13 +29,21 @@ class GlassNavBar extends StatelessWidget {
 
   static bool _largeText(BuildContext context) => MediaQuery.textScalerOf(context).scale(12) > 15;
 
-  /// Height the capsule needs for icons plus the selected label at this text scale.
-  static double _barHeight(BuildContext context) => _largeText(context) ? 74 : 58;
+  /// Band above the icons that holds a badge at large text, so the badge never
+  /// sits on top of its own icon.
+  static const double _badgeBand = 30;
+
+  /// Height the capsule needs for icons plus the selected label at this text scale,
+  /// and for the badge band when large text carries a badge.
+  static double _barHeight(BuildContext context, {bool badgeBand = false}) =>
+      (_largeText(context) ? 74.0 : 58.0) + (badgeBand ? _badgeBand : 0);
 
   /// Space content must leave so nothing hides behind the floating bar: the
-  /// capsule, its 8 px lift, a 16 px gap, and the system bottom inset.
+  /// capsule, its 8 px lift, a 16 px gap, and the system bottom inset. At large
+  /// text it reserves the badge band too, since an unread count can appear at any
+  /// time without the page rebuilding its padding.
   static double contentInset(BuildContext context) =>
-      _barHeight(context) + 8 + 16 + MediaQuery.viewPaddingOf(context).bottom;
+      _barHeight(context, badgeBand: _largeText(context)) + 8 + 16 + MediaQuery.viewPaddingOf(context).bottom;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(listenable: glassSettings, builder: (context, _) {
@@ -43,9 +51,12 @@ class GlassNavBar extends StatelessWidget {
     final scheme = immersive ? parentTheme.colorScheme.copyWith(brightness: Brightness.dark, primary: const Color(0xFFFF5468), surface: const Color(0xFF101114), onSurface: Colors.white, onSurfaceVariant: Colors.white70, surfaceContainerHighest: Colors.white, outlineVariant: Colors.white24) : parentTheme.colorScheme;
     final largeText = _largeText(context);
     final collapsed = compact && !MediaQuery.of(context).accessibleNavigation && !largeText;
+    // Large text gives the badge its own band above the icons; at normal text it
+    // keeps Material's corner placement on the icon.
+    final badgeBand = largeText && items.any((item) => item.badge > 0);
     final bar = AnimatedContainer(
       duration: largeText || MediaQuery.of(context).disableAnimations ? Duration.zero : kMotionMicro,
-      height: collapsed ? 50 : _barHeight(context),
+      height: collapsed ? 50 : _barHeight(context, badgeBand: badgeBand),
       decoration: BoxDecoration(
         color: scheme.surface.withValues(alpha: scheme.brightness == Brightness.dark ? .38 : .30),
         borderRadius: BorderRadius.circular(26),
@@ -53,7 +64,7 @@ class GlassNavBar extends StatelessWidget {
       ),
       child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Row(children: [
         for (var i = 0; i < items.length; i++)
-          Expanded(child: _Item(item: items[i], compact: collapsed, selected: i == index, onTap: () => onSelected(i))),
+          Expanded(child: _Item(item: items[i], compact: collapsed, badgeBand: badgeBand, selected: i == index, onTap: () => onSelected(i))),
       ])),
     );
     return Theme(data: parentTheme.copyWith(colorScheme: scheme), child: SafeArea(
@@ -81,8 +92,8 @@ class GlassNavBar extends StatelessWidget {
 }
 
 class _Item extends StatelessWidget {
-  const _Item({required this.item, required this.selected, required this.onTap, required this.compact});
-  final bool compact;
+  const _Item({required this.item, required this.selected, required this.onTap, required this.compact, required this.badgeBand});
+  final bool compact, badgeBand;
   final NavItem item;
   final bool selected;
   final VoidCallback onTap;
@@ -96,10 +107,12 @@ class _Item extends StatelessWidget {
       Transform.translate(offset: const Offset(0, 1), child: Opacity(opacity: .45, child: PhIcon(selected ? item.selectedIcon : item.icon, size: 26, color: scheme.brightness == Brightness.light ? Colors.white : Colors.black))),
       PhIcon(selected ? item.selectedIcon : item.icon, size: 26, color: color),
     ]);
-    if (item.badge > 0) {
-      final label = Text(item.badge > 99 ? '99+' : '${item.badge}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700));
+    final badgeLabel = item.badge > 0
+        ? Text(item.badge > 99 ? '99+' : '${item.badge}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))
+        : null;
+    if (badgeLabel != null && !badgeBand) {
       icon = Stack(clipBehavior: Clip.none, children: [icon,
-        Positioned(top: -6, right: -10, child: Badge(label: label)),
+        Positioned(top: -6, right: -10, child: Badge(label: badgeLabel)),
       ]);
     }
     final showLabel = selected && !compact;
@@ -125,6 +138,7 @@ class _Item extends StatelessWidget {
             // The bar height animates between collapsed and expanded while the label row is
             // already laid out, so the content scales down for those frames instead of overflowing.
             child: SizedBox.expand(child: FittedBox(fit: BoxFit.scaleDown, child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+              if (badgeBand) SizedBox(height: GlassNavBar._badgeBand, child: Center(child: badgeLabel == null ? const SizedBox.shrink() : Badge(label: badgeLabel))),
               icon,
               const SizedBox(height: 3),
               AnimatedContainer(

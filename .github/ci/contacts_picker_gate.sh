@@ -27,6 +27,9 @@ else
 fi
 
 # 2. Exactly one synthetic contact, seeded only in this disposable emulator.
+# The whole insert goes to the device as one quoted command: `adb shell` re-splits
+# its arguments on the device, so an unquoted display name would arrive as three
+# words and the name row would be dropped, leaving a number-only contact.
 adb shell content insert --uri content://com.android.contacts/raw_contacts \
   --bind account_type:s: --bind account_name:s: >/dev/null 2>&1
 RAW=$(adb shell content query --uri content://com.android.contacts/raw_contacts --projection _id 2>/dev/null | tail -1 | sed 's/.*_id=\([0-9]*\).*/\1/')
@@ -34,12 +37,17 @@ if [ -z "$RAW" ]; then
   echo "::error title=contacts seed::could not seed the synthetic contact"
   rc=1
 else
-  adb shell content insert --uri content://com.android.contacts/data \
-    --bind raw_contact_id:i:"$RAW" --bind mimetype:s:vnd.android.cursor.item/name \
-    --bind data1:s:"$NAME" >/dev/null 2>&1
-  adb shell content insert --uri content://com.android.contacts/data \
-    --bind raw_contact_id:i:"$RAW" --bind mimetype:s:vnd.android.cursor.item/phone_v2 \
-    --bind data1:s:"$NUMBER" >/dev/null 2>&1
+  adb shell "content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$RAW --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:'$NAME'"
+  adb shell "content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$RAW --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:'$NUMBER'"
+fi
+
+SEEDED=$(adb shell content query --uri content://com.android.contacts/data --projection data1 \
+  --where "mimetype='vnd.android.cursor.item/name'" 2>/dev/null)
+echo "--- seeded contact names ---"
+echo "$SEEDED"
+if ! echo "$SEEDED" | grep -q "$NAME"; then
+  echo "::error title=contacts seed::the synthetic contact has no display name in the provider"
+  rc=1
 fi
 
 echo "--- contacts packages on this emulator ---"
@@ -56,6 +64,7 @@ picker_open() {
 drive() {
   # $1 target file, $2 interaction (tap|back)
   adb logcat -c >/dev/null 2>&1
+  rm -f /tmp/picker_never_opened_tap /tmp/picker_never_opened_back /tmp/contact_never_tapped
   # Only this app's own Flutter log, so system provider chatter cannot mask an app leak.
   adb logcat -s flutter > "/tmp/contacts_logcat_$2.txt" 2>/dev/null &
   LOGPID=$!
@@ -87,8 +96,15 @@ drive() {
         sleep 2
       done
       if [ $tapped -eq 0 ]; then
+        # Fallback: the picker may render the row by number only. The assertion on
+        # the value the app receives stays strict either way.
+        adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+        adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+        if python3 ../.github/ci/tap_ui_text.py "$NUMBER" /tmp/ui.xml; then tapped=1; fi
+      fi
+      if [ $tapped -eq 0 ]; then
         echo "the synthetic contact never appeared in the picker" > "/tmp/contact_never_tapped"
-        grep -o 'text="[^"]*"' /tmp/ui.xml 2>/dev/null | head -20
+        grep -oE '(text|content-desc)="[^"]*"' /tmp/ui.xml 2>/dev/null | head -20 | sed 's/%/%25/g' | while read -r l; do echo "::error title=contacts ui::$l"; done
       fi
     else
       adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1

@@ -1,4 +1,5 @@
 import 'fade_in_image.dart';
+import 'contacts_picker.dart';
 import 'group_ownership_page.dart';
 import 'media_visibility.dart';
 import 'glass/glass_sheet.dart';
@@ -1344,10 +1345,14 @@ class _ChatPageState extends State<ChatPage> with MediaVisibility<ChatPage> {
 
 /// Group membership, owner-only rename, invitations and leaving.
 class GroupInfoPage extends StatefulWidget {
-  const GroupInfoPage({super.key, required this.session, required this.convo, this.onChanged});
+  const GroupInfoPage({super.key, required this.session, required this.convo, this.onChanged, this.pickContact});
   final Session session;
   final Map<String, dynamic> convo;
   final ValueChanged<Map<String, dynamic>>? onChanged;
+  /// The system contact picker, injectable for tests. Returns only a chosen
+  /// display name; matching it to an account stays off until the server side
+  /// has consent, no contact logs, rate limits and anti-enumeration.
+  final Future<ContactPickResult> Function()? pickContact;
   @override
   State<GroupInfoPage> createState() => _GroupInfoPageState();
 }
@@ -1456,23 +1461,64 @@ class _GroupInfoPageState extends State<GroupInfoPage> {
   Future<void> _add() async {
     if(!_active || busy)return;
     final ctrl = TextEditingController();
+    final picked = <String>[];
+    String? pickProblem;
+    bool picking = false;
+    final picker = widget.pickContact ?? const ContactPicker().pick;
     final names = await showDialog<List<String>>(
       context: context,
-      builder: (c) {_dialog=c;return AlertDialog(
-        title: Text(t_('Add people')),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          TextField(controller: ctrl, autofocus: true, decoration: InputDecoration(hintText: t_('Usernames, separated by commas'))),
-          const SizedBox(height: 12),
-          Text(t_('New members see messages from when they join, not earlier ones.'), style: Theme.of(context).textTheme.bodySmall),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: Text(t_('Cancel'))),
-          FilledButton(
-            onPressed: () => Navigator.pop(c, [for (final n in ctrl.text.split(RegExp(r'[,\s]+'))) if (n.trim().isNotEmpty) n.trim().replaceFirst('@', '')]),
-            child: Text(t_('Add')),
-          ),
-        ],
-      );},
+      builder: (c) {_dialog=c;return StatefulBuilder(builder: (c, setDialog) {
+        Future<void> pick() async {
+          if (picking) return;
+          setDialog(() { picking = true; pickProblem = null; });
+          final result = await picker();
+          if (!c.mounted) return;
+          setDialog(() {
+            picking = false;
+            if (result.unavailable) {
+              pickProblem = t_('Contacts are not available on this device. Add people by username instead.');
+            } else if (result.name != null && !picked.contains(result.name)) {
+              picked.add(result.name!);
+            }
+          });
+        }
+        return AlertDialog(
+          title: Text(t_('Add people')),
+          content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            OutlinedButton.icon(
+              onPressed: picking ? null : pick,
+              icon: const PhIcon('user-plus', size: 18),
+              label: Text(t_('Add from contacts')),
+            ),
+            if (picking) const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: LinearProgressIndicator()),
+            if (pickProblem != null) Padding(padding: const EdgeInsets.only(top: 10), child: Semantics(liveRegion: true, child: Text(pickProblem!, style: TextStyle(color: Theme.of(context).colorScheme.error)))),
+            if (picked.isNotEmpty) Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                for (final name in picked)
+                  Row(children: [
+                    const PhIcon('user-circle', size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(name)),
+                    IconButton(tooltip: t_('Remove'), onPressed: () => setDialog(() => picked.remove(name)), icon: const PhIcon('x', size: 16)),
+                  ]),
+                Text(t_('Matching a contact to an account is not available yet, so nothing was sent. Ask them for their username and add it below.'), style: Theme.of(context).textTheme.bodySmall),
+              ]),
+            ),
+            const SizedBox(height: 14),
+            TextField(controller: ctrl, autofocus: false, decoration: InputDecoration(hintText: t_('Usernames, separated by commas'))),
+            const SizedBox(height: 12),
+            Text(t_('New members see messages from when they join, not earlier ones.'), style: Theme.of(context).textTheme.bodySmall),
+          ])),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: Text(t_('Cancel'))),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, [for (final n in ctrl.text.split(RegExp(r'[,\s]+'))) if (n.trim().isNotEmpty) n.trim().replaceFirst('@', '')]),
+              child: Text(t_('Add')),
+            ),
+          ],
+        );
+      });},
     );
     _dialog=null;
     if (!mounted || !_active)return;

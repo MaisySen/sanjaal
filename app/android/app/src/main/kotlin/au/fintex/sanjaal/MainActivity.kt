@@ -17,6 +17,7 @@ import io.flutter.plugin.common.MethodChannel
 /** Play-owned flexible updates only. No APK downloads, silent installs or forced restart. */
 class MainActivity : FlutterActivity() {
     private val updates by lazy { AppUpdateManagerFactory.create(this) }
+    private val contactPicker by lazy { ContactPickerChannel(this) }
     private var sink: EventChannel.EventSink? = null
     private var pendingConsent: MethodChannel.Result? = null
     private val requestUpdate = 8932
@@ -34,6 +35,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
         DeviceAccessChannel(this).register(engine.dartExecutor.binaryMessenger)
+        contactPicker.register(engine.dartExecutor.binaryMessenger)
         VideoPosterChannel(this).register(engine.dartExecutor.binaryMessenger)
         engine.platformViewsController.registry.registerViewFactory("au.fintex.sanjaal/memory-video", MemoryVideoFactory(engine.dartExecutor.binaryMessenger))
         EventChannel(engine.dartExecutor.binaryMessenger, "au.fintex.sanjaal/updates/events")
@@ -87,6 +89,7 @@ class MainActivity : FlutterActivity() {
     }
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        contactPicker.onActivityResult(requestCode, resultCode, data)
         if (requestCode == requestUpdate) finishConsent(when (resultCode) {
             Activity.RESULT_OK -> "ACCEPTED"
             Activity.RESULT_CANCELED -> "CANCELED"

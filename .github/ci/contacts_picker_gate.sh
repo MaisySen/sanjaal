@@ -41,10 +41,12 @@ else
   adb shell "content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:$RAW --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:'$NUMBER'"
 fi
 
-SEEDED=$(adb shell content query --uri content://com.android.contacts/data --projection data1 \
-  --where "mimetype='vnd.android.cursor.item/name'" 2>/dev/null)
-echo "--- seeded contact names ---"
-echo "$SEEDED"
+# Dump every data row rather than filtering with --where: adb re-splits the
+# argument on the device, so a quoted WHERE clause arrives mangled and the query
+# silently returns nothing even when the row is there.
+SEEDED=$(adb shell content query --uri content://com.android.contacts/data --projection data1 2>&1)
+echo "--- seeded contact rows ---"
+echo "$SEEDED" | head -10
 if ! echo "$SEEDED" | grep -q "$NAME"; then
   echo "::error title=contacts seed::the synthetic contact has no display name in the provider"
   rc=1

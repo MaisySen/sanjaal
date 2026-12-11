@@ -21,11 +21,11 @@ class ContactPicker {
       if (name.isEmpty) return const ContactPickResult.dismissed();
       return ContactPickResult.picked(name);
     } on MissingPluginException {
-      return const ContactPickResult.unavailable();
-    } on PlatformException {
-      return const ContactPickResult.unavailable();
+      return const ContactPickResult.unavailable('no platform picker channel');
+    } on PlatformException catch (e) {
+      return ContactPickResult.unavailable('${e.code}: ${e.message}');
     } on TimeoutException {
-      return const ContactPickResult.unavailable();
+      return const ContactPickResult.unavailable('the picker never answered in 2 minutes');
     }
   }
 }
@@ -33,11 +33,14 @@ class ContactPicker {
 /// One pick attempt: a chosen name, a dismissed picker, or a device that cannot
 /// show one. Nothing here carries a phone number.
 class ContactPickResult {
-  const ContactPickResult._(this.name, this.dismissed, this.unavailable);
-  const ContactPickResult.picked(String name) : this._(name, false, false);
-  const ContactPickResult.dismissed() : this._(null, true, false);
-  const ContactPickResult.unavailable() : this._(null, false, true);
+  const ContactPickResult._(this.name, this.dismissed, this.unavailable, this.error);
+  const ContactPickResult.picked(String name) : this._(name, false, false, null);
+  const ContactPickResult.dismissed() : this._(null, true, false, null);
+  const ContactPickResult.unavailable([String? reason]) : this._(null, false, true, reason);
   final String? name;
   final bool dismissed;
   final bool unavailable;
+
+  /// Why the picker could not be used. Diagnostic only: never contact data.
+  final String? error;
 }

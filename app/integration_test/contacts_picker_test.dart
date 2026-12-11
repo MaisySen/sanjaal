@@ -17,7 +17,8 @@ void main() {
     await tester.runAsync(() async {
       picked = await const ContactPicker().pick();
     });
-    expect(picked.unavailable, isFalse, reason: 'the emulator must expose the real system picker');
+    expect(picked.unavailable, isFalse,
+        reason: 'the system picker must open on this emulator (${picked.error})');
     expect(picked.dismissed, isFalse, reason: 'the gate script selects the synthetic contact');
     expect(picked.name, syntheticName);
   });

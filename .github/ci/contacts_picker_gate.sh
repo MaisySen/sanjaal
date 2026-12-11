@@ -42,27 +42,57 @@ else
     --bind data1:s:"$NUMBER" >/dev/null 2>&1
 fi
 
+echo "--- contacts packages on this emulator ---"
+adb shell pm list packages 2>/dev/null | grep -i contact || echo "none"
+
+# The system picker must actually be in front before we tap or press back, so a
+# cancel case can never pass (or fail) on an app that never left its own screen.
+picker_open() {
+  adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | grep -qi contact && return 0
+  adb shell dumpsys activity activities 2>/dev/null | grep -E 'mResumedActivity' | grep -qi contact && return 0
+  return 1
+}
+
 drive() {
   # $1 target file, $2 interaction (tap|back)
   adb logcat -c >/dev/null 2>&1
   # Only this app's own Flutter log, so system provider chatter cannot mask an app leak.
   adb logcat -s flutter > "/tmp/contacts_logcat_$2.txt" 2>/dev/null &
   LOGPID=$!
+  rm -f "/tmp/picker_never_opened_$2"
   (
-    sleep 10
+    opened=0
     i=0
-    while [ $i -lt 30 ]; do
-      if [ "$2" = "tap" ]; then
-        adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-        adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
-        if python3 ../.github/ci/tap_ui_text.py "$NAME" /tmp/ui.xml; then break; fi
-      else
-        adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1
-        break
-      fi
+    while [ $i -lt 45 ]; do
+      if picker_open; then opened=1; break; fi
       i=$((i + 1))
       sleep 2
     done
+    if [ $opened -eq 0 ]; then
+      echo "the system contact picker never came to the front" > "/tmp/picker_never_opened_$2"
+      adb shell dumpsys activity activities 2>/dev/null | grep -E 'mResumedActivity' | head -3
+      exit 0
+    fi
+    echo "system contact picker is in front"
+    adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus' | head -2
+    if [ "$2" = "tap" ]; then
+      rm -f "/tmp/contact_never_tapped"
+      i=0
+      tapped=0
+      while [ $i -lt 20 ]; do
+        adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+        adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+        if python3 ../.github/ci/tap_ui_text.py "$NAME" /tmp/ui.xml; then tapped=1; break; fi
+        i=$((i + 1))
+        sleep 2
+      done
+      if [ $tapped -eq 0 ]; then
+        echo "the synthetic contact never appeared in the picker" > "/tmp/contact_never_tapped"
+        grep -o 'text="[^"]*"' /tmp/ui.xml 2>/dev/null | head -20
+      fi
+    else
+      adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1
+    fi
   ) &
   DRIVER=$!
   timeout 300 flutter drive --driver=test_driver/integration_test.dart \
@@ -75,6 +105,14 @@ drive() {
     rc=$code
     grep -E "Expected|Actual|EXCEPTION|\[E\]" "/tmp/drive_contacts_$2.log" | head -8 | sed 's/%/%25/g' |
       while read -r l; do echo "::error title=contacts $2::$l"; done
+  fi
+  if [ -f "/tmp/contact_never_tapped" ]; then
+    echo "::error title=contacts tap::the synthetic contact never appeared in the picker"
+    rc=1
+  fi
+  if [ -f "/tmp/picker_never_opened_$2" ]; then
+    echo "::error title=contacts $2::the system contact picker never opened, so this case proves nothing"
+    rc=1
   fi
   if grep -q "$NAME" "/tmp/contacts_logcat_$2.txt" 2>/dev/null || grep -q "$NUMBER" "/tmp/contacts_logcat_$2.txt" 2>/dev/null; then
     echo "::error title=contacts logcat::$2 flow wrote the synthetic contact to the log"

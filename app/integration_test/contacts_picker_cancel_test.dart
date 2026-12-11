@@ -12,8 +12,9 @@ void main() {
     await tester.runAsync(() async {
       picked = await const ContactPicker().pick();
     });
-    expect(picked.unavailable, isFalse, reason: 'the emulator must expose the real system picker');
-    expect(picked.dismissed, isTrue, reason: 'the gate script presses back');
+    expect(picked.unavailable, isFalse,
+        reason: 'the system picker must be open before back is pressed (${picked.error})');
+    expect(picked.dismissed, isTrue, reason: 'back on an open picker returns nothing');
     expect(picked.name, isNull);
   });
 }

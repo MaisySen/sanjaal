@@ -1,0 +1,259 @@
+// Design verification harness for the v4 glass bar over scrolling content.
+// Runs on a real Android emulator with a 320x844 screen at 1.8x text and
+// synthetic HTTP only: no live account, no live API, nothing uploaded.
+//
+// It answers three questions the renders cannot:
+//   1. what the capsule and badge do while rows scroll hard behind them,
+//   2. what the blur costs in frame time, measured with and without it,
+//   3. the real badge-to-rim clearance at 1.8x on a 320 dp device.
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sanjaal/api.dart';
+import 'package:sanjaal/chat_pages.dart';
+import 'package:sanjaal/glass/glass_settings.dart';
+import 'package:sanjaal/glass/glass_surface.dart';
+import 'package:sanjaal/glass_nav.dart';
+import 'package:sanjaal/main.dart';
+import 'package:sanjaal/ph.dart';
+
+/// Unread count the mock serves; the test changes it to prove the badge updates.
+int unreadNow = 12;
+
+Future<Directory> _outDir() async {
+  Directory base;
+  try {
+    base = (await getExternalStorageDirectory())!;
+  } catch (_) {
+    base = await getApplicationDocumentsDirectory();
+  }
+  final d = Directory('${base.path}/design_verify');
+  if (!d.existsSync()) d.createSync(recursive: true);
+  return d;
+}
+
+String _ms(double v) => v.toStringAsFixed(2);
+
+List<double> _sorted(List<double> v) {
+  final c = [...v]..sort();
+  return c;
+}
+
+double _pct(List<double> sorted, double p) {
+  if (sorted.isEmpty) return 0;
+  final i = ((sorted.length - 1) * p).round();
+  return sorted[i];
+}
+
+String _stats(String label, List<double> values) {
+  if (values.isEmpty) return '$label frames=0';
+  final s = _sorted(values);
+  final jank = s.where((v) => v > 16.7).length;
+  final worst = s.last;
+  return '$label frames=${s.length} p50=${_ms(_pct(s, .5))}ms p90=${_ms(_pct(s, .9))}ms '
+      'p99=${_ms(_pct(s, .99))}ms max=${_ms(worst)}ms over16.7=$jank';
+}
+
+Future<void> _shot(WidgetTester t, GlobalKey key, String name) async {
+  await t.runAsync(() async {
+    final boundary = key.currentContext!.findRenderObject() as RenderRepaintBoundary;
+    final image = await boundary.toImage(pixelRatio: 2);
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    final dir = await _outDir();
+    File('${dir.path}/$name.png').writeAsBytesSync(data!.buffer.asUint8List());
+    // ignore: avoid_print
+    print('DESIGN_VERIFY shot $name ${dir.path}/$name.png ${image.width}x${image.height}');
+  });
+}
+
+Future<void> _settle(WidgetTester t, {int rounds = 8}) async {
+  for (var i = 0; i < rounds; i++) {
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+    await t.pump(const Duration(milliseconds: 100));
+  }
+}
+
+Future<void> _until(WidgetTester t, Finder f, {int tries = 40}) async {
+  for (var i = 0; i < tries && f.evaluate().isEmpty; i++) {
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await t.pump(const Duration(milliseconds: 100));
+  }
+  if (f.evaluate().isEmpty) {
+    final texts = find
+        .byType(Text)
+        .evaluate()
+        .map((e) => (e.widget as Text).data ?? '')
+        .where((s) => s.isNotEmpty)
+        .take(20)
+        .toList();
+    throw TestFailure('Timed out waiting for $f; visible text: $texts');
+  }
+}
+
+http.Response _json(Object data) => http.Response(jsonEncode(data), 200,
+    headers: {'content-type': 'application/json'});
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('v4 bar over scrolling chats at 320dp 1.8x', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final rootKey = GlobalKey();
+    final blurBuild = <double>[];
+    final blurRaster = <double>[];
+    final flatBuild = <double>[];
+    final flatRaster = <double>[];
+    var collecting = blurBuild;
+
+    void onTimings(List<FrameTiming> list) {
+      for (final f in list) {
+        collecting.add(f.buildDuration.inMicroseconds / 1000);
+        (identical(collecting, blurBuild) ? blurRaster : flatRaster)
+            .add(f.rasterDuration.inMicroseconds / 1000);
+      }
+    }
+
+    await http.runWithClient(() async {
+      final s = Session();
+      await t.runAsync(() => s.login('fixture', 'not-a-password'));
+      await t.pumpWidget(RepaintBoundary(
+        key: rootKey,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: buildTheme(Brightness.light, fontFamily: 'Roboto'),
+          home: HomeShell(session: s),
+        ),
+      ));
+      await _settle(t, rounds: 12);
+
+      final scaler = MediaQuery.textScalerOf(t.element(find.byType(GlassNavBar)));
+      final highContrast = MediaQuery.highContrastOf(t.element(find.byType(GlassNavBar)));
+      final view = t.view.physicalSize / t.view.devicePixelRatio;
+      // ignore: avoid_print
+      print('DESIGN_VERIFY device ${view.width.toStringAsFixed(0)}x${view.height.toStringAsFixed(0)}dp '
+          'scale=${scaler.scale(12)} highContrast=$highContrast reduced=${glassSettings.reduced}');
+
+      // Chats, with 12 unread on the bar.
+      await t.tap(find.byTooltip('Chats'));
+      await _settle(t, rounds: 10);
+      await _until(t, find.byType(ChatsPage));
+      await _settle(t, rounds: 10);
+
+      final badge = t.getRect(find.byType(Badge));
+      final capsule = t.getRect(find
+          .descendant(of: find.byType(GlassNavBar), matching: find.byType(GlassSurface))
+          .first);
+      final bar = t.getRect(find.byType(GlassNavBar));
+      final chatsIcon = t.getRect(find.byWidgetPredicate((w) => w is PhIcon && w.icon == 'chat-circle').last);
+      // ignore: avoid_print
+      print('DESIGN_VERIFY badge12 badge=${badge.width.toStringAsFixed(1)}x${badge.height.toStringAsFixed(1)} '
+          'top=${badge.top.toStringAsFixed(1)} bottom=${badge.bottom.toStringAsFixed(1)} '
+          'capsuleTop=${capsule.top.toStringAsFixed(1)} capsuleLeft=${capsule.left.toStringAsFixed(1)} '
+          'capsuleRight=${capsule.right.toStringAsFixed(1)} capsuleBottom=${capsule.bottom.toStringAsFixed(1)} '
+          'barHeight=${bar.height.toStringAsFixed(1)} '
+          'rimClearanceTop=${(badge.top - capsule.top).toStringAsFixed(1)} '
+          'badgeToIconGap=${(chatsIcon.top - badge.bottom).toStringAsFixed(1)} '
+          'badgeOverlapsIcon=${badge.overlaps(chatsIcon)}');
+      await _shot(t, rootKey, 'chats-expanded-badge12');
+
+      final list = find.descendant(of: find.byType(ChatsPage), matching: find.byType(Scrollable)).first;
+
+      // Hard scroll with the blur on.
+      WidgetsBinding.instance.addTimingsCallback(onTimings);
+      for (var i = 0; i < 8; i++) {
+        await t.fling(list, const Offset(0, -700), 3000);
+        await t.pump(const Duration(milliseconds: 90));
+      }
+      await t.pump(const Duration(milliseconds: 300));
+      await _shot(t, rootKey, 'chats-scrolling-compact-badge12');
+      final compactBar = t.getRect(find.byType(GlassNavBar));
+      // ignore: avoid_print
+      print('DESIGN_VERIFY scrolling barHeight=${compactBar.height.toStringAsFixed(1)} '
+          'badge=${t.getRect(find.byType(Badge)).top.toStringAsFixed(1)}..${t.getRect(find.byType(Badge)).bottom.toStringAsFixed(1)}');
+      WidgetsBinding.instance.removeTimingsCallback(onTimings);
+
+      // The count changes while the list is scrolled: 12 -> 7 on a foreground return.
+      unreadNow = 7;
+      WidgetsBinding.instance.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await t.pump(const Duration(milliseconds: 120));
+      WidgetsBinding.instance.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await _settle(t, rounds: 14);
+      final badge7 = t.getRect(find.byType(Badge));
+      // ignore: avoid_print
+      print('DESIGN_VERIFY badge7 size=${badge7.width.toStringAsFixed(1)}x${badge7.height.toStringAsFixed(1)} '
+          'top=${badge7.top.toStringAsFixed(1)} bottom=${badge7.bottom.toStringAsFixed(1)} '
+          'label=${t.widget<Text>(find.text('7')).data}');
+      await _shot(t, rootKey, 'chats-badge7-after-change');
+
+      // Same scroll with Reduce transparency on: the blur is the only difference.
+      collecting = flatBuild;
+      await glassSettings.setReduced(true);
+      await _settle(t, rounds: 8);
+      WidgetsBinding.instance.addTimingsCallback(onTimings);
+      for (var i = 0; i < 8; i++) {
+        await t.fling(list, const Offset(0, 700), 3000);
+        await t.pump(const Duration(milliseconds: 90));
+      }
+      await t.pump(const Duration(milliseconds: 300));
+      WidgetsBinding.instance.removeTimingsCallback(onTimings);
+      await _shot(t, rootKey, 'chats-reduced-transparency');
+      await glassSettings.setReduced(false);
+      await _settle(t, rounds: 6);
+
+      // ignore: avoid_print
+      print('DESIGN_VERIFY blur ${_stats('build', blurBuild)} | ${_stats('raster', blurRaster)}');
+      // ignore: avoid_print
+      print('DESIGN_VERIFY noBlur ${_stats('build', flatBuild)} | ${_stats('raster', flatRaster)}');
+
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 1));
+    }, () => MockClient((r) async {
+      final p = r.url.path;
+      if (p.endsWith('/oauth/token')) return _json({'access_token': 'x', 'expires_in': 3600, 'refresh_token': 'r'});
+      if (p.endsWith('/auth/me')) {
+        return _json({
+          'features': {'polls': true},
+          'user': {'public_id': 'me', 'name': 'Fixture member', 'username': 'fixture'}
+        });
+      }
+      if (p.endsWith('/notifications/summary')) return _json({'unread_messages': unreadNow, 'unread_notifications': 3});
+      if (p.endsWith('/home')) {
+        return _json({
+          'feed': {'data': [], 'next_cursor': null},
+          'stories': {'data': []},
+          'unread_messages': unreadNow,
+        });
+      }
+      if (p.endsWith('/conversations')) {
+        return _json({
+          'data': [
+            for (var i = 0; i < 40; i++)
+              {
+                'public_id': 'c$i',
+                'type': i % 5 == 0 ? 'group' : 'direct',
+                'title': 'Fixture chat $i',
+                'unread': i < 12 ? 1 : 0,
+                'last_message': {'kind': 'text', 'body': 'Row $i scrolls behind the bar', 'created_at': '2026-12-12T00:00:00Z'},
+              }
+          ],
+          'next_cursor': null,
+        });
+      }
+      if (p.endsWith('/wallet')) return _json({'balance': 0, 'entries': [], 'topup': {}});
+      if (p.endsWith('/users/fixture')) {
+        return _json({'user': {'public_id': 'me', 'username': 'fixture', 'name': 'Fixture member'}});
+      }
+      return _json({'data': [], 'next_cursor': null, 'unread_messages': unreadNow});
+    }));
+  });
+}

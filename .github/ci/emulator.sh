@@ -6,6 +6,26 @@ printf 'Native IME setup: '
 adb shell settings get secure default_input_method
 adb shell ime list -s
 adb shell settings get secure show_ime_with_hard_keyboard
+# Gradle resolves the Flutter plugin's classpath from Maven Central, which answers
+# 429 under load. Resolve it once here with the same bounded retry the app and
+# bundle jobs already use (30s then 60s), so a rate-limited first drive cannot
+# kill the job. Only a 429 is retried; any other build failure fails at once.
+attempt=1
+code=0
+while [ $attempt -le 3 ]; do
+  flutter build apk --debug --no-pub > /tmp/gradle_warmup.log 2>&1
+  code=$?
+  if [ $code -eq 0 ]; then break; fi
+  if ! grep -q "status code 429" /tmp/gradle_warmup.log || [ $attempt -eq 3 ]; then break; fi
+  echo "Maven 429 while resolving Gradle plugins, waiting $((attempt*30))s before retrying"
+  sleep $((attempt*30))
+  attempt=$((attempt+1))
+done
+if [ $code -ne 0 ]; then
+  tail -40 /tmp/gradle_warmup.log | cut -c1-280 | sed 's/%/%25/g' | while read -r l; do echo "::error title=gradle warmup::$l"; done
+  exit $code
+fi
+
 rc=0
 for t in ${NATIVE_FLOW_TARGETS:-smoke signed_in flows native_media upload_retry}; do
   extra=""

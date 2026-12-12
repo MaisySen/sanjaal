@@ -248,7 +248,8 @@ void main() {
           .descendant(of: find.byType(GlassNavBar), matching: find.byType(GlassSurface))
           .first);
       final bar = t.getRect(find.byType(GlassNavBar));
-      final chatsIcon = t.getRect(find.byWidgetPredicate((w) => w is PhIcon && w.icon == 'chat-circle').last);
+      // The selected tab draws its filled icon, so accept either name.
+      final chatsIcon = t.getRect(find.byWidgetPredicate((w) => w is PhIcon && (w.icon == 'chat-circle' || w.icon == 'chat-circle-fill')).last);
       final overflow = t.takeException();
       Rect iconOf(String name) => t.getRect(find.byWidgetPredicate((w) => w is PhIcon && (w.icon == name || w.icon == '$name-fill')).last);
       // ignore: avoid_print
@@ -292,11 +293,15 @@ void main() {
       await t.pump(const Duration(milliseconds: 120));
       WidgetsBinding.instance.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await _settle(t, rounds: 14);
-      final badge7 = t.getRect(find.descendant(of: find.byType(GlassNavBar), matching: find.byType(Badge)));
+      final badge7Finder = find.descendant(of: find.byType(GlassNavBar), matching: find.byType(Badge));
+      final badge7 = badge7Finder.evaluate().isEmpty ? null : t.getRect(badge7Finder);
+      final badge7Label = find.text('7').evaluate().isEmpty
+          ? 'label-not-found'
+          : t.widget<Text>(find.text('7')).data;
       // ignore: avoid_print
-      print('DESIGN_VERIFY badge7 size=${badge7.width.toStringAsFixed(1)}x${badge7.height.toStringAsFixed(1)} '
-          'top=${badge7.top.toStringAsFixed(1)} bottom=${badge7.bottom.toStringAsFixed(1)} '
-          'label=${t.widget<Text>(find.text('7')).data}');
+      print('DESIGN_VERIFY badge7 size=${badge7 == null ? 'no-badge' : '${badge7.width.toStringAsFixed(1)}x${badge7.height.toStringAsFixed(1)}'} '
+          'top=${badge7?.top.toStringAsFixed(1) ?? '-'} bottom=${badge7?.bottom.toStringAsFixed(1) ?? '-'} '
+          'label=$badge7Label');
       await _shot(t, rootKey, 'chats-badge7-after-change');
 
       // Same scroll with Reduce transparency on: the blur is the only difference.

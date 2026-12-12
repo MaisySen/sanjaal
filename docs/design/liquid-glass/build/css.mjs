@@ -127,9 +127,9 @@ body{width:393px;height:852px;overflow:hidden;font-family:Inter,sans-serif;-webk
 
 /* nav */
 .navwrap{position:absolute;left:0;right:0;bottom:0;z-index:50;display:flex;justify-content:center;padding-bottom:26px}
-.nav{width:calc(100% - 28px);height:62px;border-radius:32px;display:flex;align-items:center;padding:0 6px}
+.nav{width:calc(100% - 28px);height:58px;border-radius:32px;display:flex;align-items:center;padding:0 6px}
 /* badge room: 10px headroom at normal text, a 30px band above the icons at large text */
-.after .nav.hasbadge{height:78px}
+.after .nav.hasbadge{height:74px}
 .nav-flat{background:rgba(0,0,0,.38);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);
   border:.8px solid rgba(255,255,255,.14);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.10),inset 0 0 0 1px rgba(255,255,255,.06),0 14px 34px rgba(0,0,0,.5)}

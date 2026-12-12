@@ -88,7 +88,7 @@ export function groupinfo(v) {
   const members = [['S', 1, 'Sneha Gurung', 'sneha'], ['A', 2, 'Aayush Shrestha', 'aayush'], ['P', 3, 'Prakriti Rai', 'prakriti'], ['B', 4, 'Bikash Thapa', 'bikash'], ['R', 5, 'Ramesh Karki', 'ramesh']];
   const action = (iconName, label) => `<div style="display:flex;align-items:center;gap:12px;padding:12px 14px;font-size:calc(15px*var(--fs));font-weight:600;color:var(--ink)">${icon(iconName, 20)}<span>${label}</span></div>`;
   return `${hdr}<div style="position:absolute;top:${top}px;left:0;right:0;bottom:0;overflow:hidden">
-    <div style="display:flex;flex-direction:column;align-items:center;padding:16px 0 6px">
+    <div style="display:flex;flex-direction:column;align-items:center;padding:16px 24px 6px;text-align:center">
       <div style="width:84px;height:84px;border-radius:50%;background:var(--card3);display:flex;align-items:center;justify-content:center;color:var(--ink2)">${icon('users-three', 38)}</div>
       <div class="h2" style="margin-top:10px">Patan Photographers</div>
       <div class="small" style="margin-top:2px">6 members</div>

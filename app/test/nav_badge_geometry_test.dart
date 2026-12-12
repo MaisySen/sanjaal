@@ -28,9 +28,9 @@ void main() {Directory('test/renders/sanjaal-populated-review').createSync(recur
         expect(badge.overlaps(chats),isFalse,reason:'Badge must not hide its own Chats icon');
         expect(badge.overlaps(reels),isFalse);
         expect(badge.bottom,lessThanOrEqualTo(chats.top));
-        final mq=MediaQuery.of(t.element(find.text(count>99?'99+':'$count')));
-        expect(mq.textScaler.scale(12),closeTo(12*scale,.01));
       }
+      final badgeText=MediaQuery.of(t.element(find.text(count>99?'99+':'$count')));
+      expect(badgeText.textScaler.scale(12),closeTo(12*(scale>1.3?1.3:scale),.01),reason:'the count is clamped at 1.3x, so it stops growing past it');
       final gestures=find.descendant(of:find.byType(GlassNavBar),matching:find.byType(GestureDetector));
       final rects=<Rect>[];
       for(final e in gestures.evaluate()) {

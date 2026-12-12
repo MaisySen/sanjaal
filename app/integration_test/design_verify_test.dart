@@ -103,10 +103,20 @@ Future<void> _until(WidgetTester t, Finder f, {int tries = 40}) async {
 http.Response _json(Object data) => http.Response(jsonEncode(data), 200,
     headers: {'content-type': 'application/json'});
 
-/// The design agent's expected bar heights, measured against the real widget.
-/// Any disagreement is printed plainly rather than smoothed over.
+/// The design agent's expected geometry, measured against the real widget.
+/// Each line prints PASS or MISMATCH and the five glyph tops, so a shared
+/// baseline is a number rather than a claim.
 Future<void> _matrix(WidgetTester t) async {
-  Future<void> one(String label, double width, double scale, int badge, double expectCapsule) async {
+  Future<void> one(
+    String label,
+    double width,
+    double scale,
+    int badge,
+    int selected,
+    double expectCapsule,
+    double? expectIconTop,
+    double? expectBadgeTop,
+  ) async {
     t.view.physicalSize = Size(width, 844);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -127,42 +137,59 @@ Future<void> _matrix(WidgetTester t) async {
             const NavItem('Wallet', 'wallet', 'wallet-fill'),
             const NavItem('Me', 'user-circle', 'user-circle-fill'),
           ],
-          index: 0,
+          index: selected,
           onSelected: (_) {},
         ),
       ),
     ));
     await t.pumpAndSettle();
+    final overflow = t.takeException();
     final capsule = t.getRect(find
         .descendant(of: find.byType(GlassNavBar), matching: find.byType(GlassSurface))
         .first);
-    final ok = (capsule.height - expectCapsule).abs() < 0.6;
-    // Every tab's icon, so a row that does not share one baseline is visible.
     Rect iconOf(String name) => t.getRect(find.byWidgetPredicate((w) => w is PhIcon && (w.icon == name || w.icon == '$name-fill')).last);
-    final baseline = ' homeTop=${(iconOf('house').top - capsule.top).toStringAsFixed(1)}'
-        ' reelsTop=${(iconOf('play-circle').top - capsule.top).toStringAsFixed(1)}'
-        ' chatsTop=${(iconOf('chat-circle').top - capsule.top).toStringAsFixed(1)}'
-        ' walletTop=${(iconOf('wallet').top - capsule.top).toStringAsFixed(1)}'
-        ' meTop=${(iconOf('user-circle').top - capsule.top).toStringAsFixed(1)}';
-    var extra = '';
+    final tops = <String, double>{
+      'home': iconOf('house').top - capsule.top,
+      'reels': iconOf('play-circle').top - capsule.top,
+      'chats': iconOf('chat-circle').top - capsule.top,
+      'wallet': iconOf('wallet').top - capsule.top,
+      'me': iconOf('user-circle').top - capsule.top,
+    };
+    final heights = tops.values.toList();
+    final spread = heights.reduce((a, b) => a > b ? a : b) - heights.reduce((a, b) => a < b ? a : b);
+    final baselineOk = spread < 0.6;
+    final heightOk = (capsule.height - expectCapsule).abs() < 0.6;
+    var badgeNote = '';
+    var badgeOk = true;
     if (badge > 0) {
       final b = t.getRect(find.byType(Badge));
-      final icon = t.getRect(find.byWidgetPredicate((w) => w is PhIcon && w.icon == 'chat-circle').last);
-      extra = ' badge=${b.width.toStringAsFixed(1)}x${b.height.toStringAsFixed(1)} '
-          'rimTop=${(b.top - capsule.top).toStringAsFixed(1)} '
-          'bandCentreDelta=${(b.center.dy - (capsule.top + (scale > 1.25 ? 17 : 0))).toStringAsFixed(1)} '
-          'gapToIcon=${(icon.top - b.bottom).toStringAsFixed(1)}';
+      final rim = b.top - capsule.top;
+      badgeOk = expectBadgeTop == null || (rim - expectBadgeTop).abs() < 1.2;
+      badgeNote = ' badgeTop=${rim.toStringAsFixed(1)} expectedBadgeTop=${expectBadgeTop ?? '-'} '
+          'pill=${b.width.toStringAsFixed(1)}x${b.height.toStringAsFixed(1)} '
+          'pillBottom=${(b.bottom - capsule.top).toStringAsFixed(1)}';
     }
+    final iconOk = expectIconTop == null || (heights.every((v) => (v - expectIconTop).abs() < 1.2));
     // ignore: avoid_print
     print('DESIGN_VERIFY matrix $label capsule=${capsule.height.toStringAsFixed(1)} '
-        'expected=$expectCapsule ${ok ? 'PASS' : 'MISMATCH'}$extra$baseline');
+        'expected=$expectCapsule ${heightOk ? 'PASS' : 'MISMATCH'} '
+        'icons home=${tops['home']!.toStringAsFixed(1)} reels=${tops['reels']!.toStringAsFixed(1)} '
+        'chats=${tops['chats']!.toStringAsFixed(1)} wallet=${tops['wallet']!.toStringAsFixed(1)} '
+        'me=${tops['me']!.toStringAsFixed(1)} spread=${spread.toStringAsFixed(1)} '
+        'baseline=${baselineOk ? 'PASS' : 'MISMATCH'} '
+        'iconsVsExpected=${expectIconTop ?? '-'} ${iconOk ? 'PASS' : 'MISMATCH'}'
+        '$badgeNote badgeTopCheck=${badgeOk ? 'PASS' : 'MISMATCH'} '
+        'overflow=${overflow == null ? 'none' : overflow.toString().split('\n').first}');
     await t.pumpWidget(const SizedBox());
   }
 
-  await one('320x844 scale1.8 badge12', 320, 1.8, 12, 108);
-  await one('393x844 scale1.0 badge12', 393, 1.0, 12, 74);
-  await one('393x844 scale1.0 badge0', 393, 1.0, 0, 58);
-  await one('320x844 scale1.8 badge0', 320, 1.8, 0, 74);
+  // Expected values from the design agent for the reserved-label-slot build.
+  await one('393x844 scale1.0 badge12 sel0', 393, 1.0, 12, 0, 74, 12.4, 8.4);
+  await one('393x844 scale1.0 badge12 sel2', 393, 1.0, 12, 2, 74, 12.4, 8.4);
+  await one('320x844 scale1.8 badge12 sel0', 320, 1.8, 12, 0, 108, 40.6, 13.2);
+  await one('320x844 scale1.8 badge12 sel2', 320, 1.8, 12, 2, 108, 40.6, 13.2);
+  await one('320x844 scale1.8 badge0 sel0', 320, 1.8, 0, 0, 74, 40.6, null);
+  await one('393x844 scale1.0 badge0 sel0', 393, 1.0, 0, 0, 58, 12.4, null);
 }
 
 void main() {
@@ -221,6 +248,16 @@ void main() {
           .first);
       final bar = t.getRect(find.byType(GlassNavBar));
       final chatsIcon = t.getRect(find.byWidgetPredicate((w) => w is PhIcon && w.icon == 'chat-circle').last);
+      final overflow = t.takeException();
+      Rect iconOf(String name) => t.getRect(find.byWidgetPredicate((w) => w is PhIcon && (w.icon == name || w.icon == '$name-fill')).last);
+      // ignore: avoid_print
+      print('DESIGN_VERIFY deviceIcons capsuleTop=${capsule.top.toStringAsFixed(1)} '
+          'home=${(iconOf('house').top - capsule.top).toStringAsFixed(1)} '
+          'reels=${(iconOf('play-circle').top - capsule.top).toStringAsFixed(1)} '
+          'chats=${(iconOf('chat-circle').top - capsule.top).toStringAsFixed(1)} '
+          'wallet=${(iconOf('wallet').top - capsule.top).toStringAsFixed(1)} '
+          'me=${(iconOf('user-circle').top - capsule.top).toStringAsFixed(1)} '
+          'overflow=${overflow == null ? 'none' : overflow.toString().split('\n').first}');
       // ignore: avoid_print
       print('DESIGN_VERIFY badge12 badge=${badge.width.toStringAsFixed(1)}x${badge.height.toStringAsFixed(1)} '
           'top=${badge.top.toStringAsFixed(1)} bottom=${badge.bottom.toStringAsFixed(1)} '

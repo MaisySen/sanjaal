@@ -69,11 +69,11 @@ next pass; nothing here changes a gesture or a transition that did not already e
   `1 px` stroke at `.30` alpha, no blur and no atmosphere. The renders show the bar still reads as a bar,
   the selected tab is still obvious and no label or badge is lost.
 
-**Device check not done.** There is no Flutter, Dart or Android toolchain in this environment, so none of
-this has been built or run. The renders prove the geometry and the fallback values; they do not prove the
-blur cost, the scroll performance or the real badge metrics on a 320 dp phone. What to run: a debug build
-on the 320 x 844 profile at 1.8x font scale with 12 unread, scroll Chats hard, then flip Reduce
-transparency and Increase contrast in system settings and repeat.
+**Device check, partly run.** The nav metrics below were measured on a device harness on 13 Dec. Still
+missing: blur-on versus blur-off frame stats, the count-change and reduce-transparency states, and a
+high-contrast pass. There is no Flutter, Dart or Android toolchain in this environment, so nothing was
+built here. The renders prove the geometry and the fallback values; they do not prove blur cost or scroll
+cost.
 
 ---
 
@@ -288,14 +288,58 @@ Items 1 to 5 are written on this branch. Item 6 (motion tokens) and the remainin
 
 Segmented control inside the capsule. Aurora restrained and behind the shell only, not a glow on content. Five tabs as icons with the selected label only, an accessible name on every tab, no 10px labels. Large-text and contrast fallbacks carried through the state previews. Large-text nav inset fixed. All of it is done on this branch.
 
-## 7. Nav fixes added 13 Dec
+## 7. Nav fixes added 13 Dec, and the measured numbers
 
-Two commits on top of `16c9e75`, both in `app/lib/glass_nav.dart`:
+Three commits on top of `16c9e75`, as they stand on origin (the local rebuild produced different SHAs;
+the trees are byte-identical):
 
-- `3bb2e16`, cherry-picked from the build agent's `ci/design-baseline-fix` (`0a64aa4`): each item column is laid out at the item's own width and the label scales inside its reserved slot. At 1.8x the selected tab's wide label used to widen the column, and the outer FittedBox then shrank the whole column, icon included, so the selected glyph rendered 20.9 instead of 26 and sat 2.5 dp lower. Their device harness measures all five at 41.1 with 12 unread, badge top 13.6. Their harness commits were not taken.
-- `d06f0a7`, mine: the two 3 dp gaps in the item column become 2 dp. The column was 49.2 dp (26 icon + 3 + 4 dot + 3 + 13.2 label slot) inside a 48 dp box, so the FittedBox still trimmed about 2 per cent at 393 normal text with no unread, and the glyphs measured 24.8 instead of 26.0. Uniform, so the baseline held, but it was the last place the bar scaled the row. The column is now 47.2 dp and fits with 0.8 dp to spare. Arithmetic from the widget tree only: no build or device measurement here, and the observed 24.8 implies about 1 dp of content height the tree does not account for.
+- `a31d30d` (`0a64aa4` on the build agent's `ci/design-baseline-fix`), cherry-picked: each item column is
+  laid out at the item's own width and the label scales inside its reserved slot. At 1.8x the selected
+  tab's wide label used to widen the column, and the outer FittedBox then shrank the whole column, icon
+  included, so the selected glyph rendered 20.9 instead of 26 and sat 2.5 dp lower. Before the gap change
+  their harness measured all five at 41.1 with 12 unread and the badge top at 13.6. Their harness commits
+  were not taken.
+- `85df3fb`, the two 3 dp gaps in the item column become 2 dp. The column was 49.2 dp (26 icon + 3 + 4 dot
+  + 3 + 13.2 label slot) inside a 48 dp box, so the FittedBox still trimmed the row at 393 normal text with
+  no unread and the glyphs measured 24.8 instead of 26.0. The column is now 47.2 dp and fits with 0.8 dp to
+  spare.
+- `6d5731e`, this document.
 
-A correction to what was reported on 12 Dec at 11:17: "icons read level in the 393 pair and the 1.8x pair" was true at 393 and too generous at 1.8x, where the spread was 3.4 before `3bb2e16`.
+Measured on device after both fixes:
+
+| Case | Before | After |
+|---|---|---|
+| 393 normal, glyph height, all five, every matrix config | 24.8 | **26.0** |
+| 1.8x with 12 unread, glyph height, all five | 41.1 | **42.1** |
+| 1.8x with 12 unread, badge top | 13.6 | **14.6** |
+
+The 2 dp change was right: at 393 normal the row is no longer scaled at all, so nothing was hiding in the
+widget tree and the earlier guess of about 1 dp of unaccounted content height was wrong. At 1.8x the row
+still scales, but uniformly, and the higher readings are the column being 2 dp shorter.
+
+**The compact bar, measured for the first time.** At 393 x 844, normal text, after a real scroll:
+`barHeight` 66.0, capsule 50.0, five glyphs on one line at 5.5 in the harness's units (where a 26 dp glyph
+reads 12.4), no overflow. The collapsing state is sound. It is also a normal-text state only: `largeText`
+is `scale(12) > 15`, which is 21.6 at 1.8x, so the bar never collapses at large text and the compact state
+is never exercised at scale.
+
+**Decided: the badge leaves the compact fit.** At compact the badge shrank from 24.4 x 21.0 to
+17.1 x 13.2 and its top edge sat 2.2 dp below the capsule rim. The cause was not the placement, which is the
+conventional corner seat, but the column's `FittedBox`: the badge rode the same fit as the icon, so the pill
+and the count inside it lost 30 per cent. A count nobody can read is not information, and the unread number
+is the one thing on that bar that changes, so the badge now sits outside the fit in its own layer:
+`Stack(fit: StackFit.expand)` around the fitted column, with the badge a `Positioned` sibling at `top: 0`
+and `right: (itemWidth - 26) / 2 - 4`. The item box starts 5 dp inside the capsule rim and the icon's top
+edge is that same line, so the pill's top edge lands 5 dp below the rim while it still overlaps the icon's
+top-right corner, and its right edge stays 4 dp past the icon at any item width. The 50 dp capsule and the
+compaction are unchanged. Expanded keeps the corner seat on the icon exactly as measured (badge top 8.4).
+
+What to measure on the harness, at compact and at expanded, so the numbers exist rather than the intent:
+pill width and height, the count's text size, and the clearance from the pill's top edge to the capsule
+rim. Expected from the widget tree, unmeasured: at both states the pill is 24.4 x 21.0 with 11 px text,
+because the text-scale clamp is 1.3 and normal text is 1.0; clearance 5.0 dp at compact (item padding) and
+8.4 dp at expanded, the figure already measured. A screenshot of the compact bar before and after the
+change belongs with those numbers: the HTML generator draws a 16 dp badge, so it cannot show this.
 
 ## Re-running the renders
 

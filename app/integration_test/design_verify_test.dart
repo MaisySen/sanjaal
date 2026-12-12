@@ -242,7 +242,8 @@ void main() {
       await _until(t, find.byType(ChatsPage));
       await _settle(t, rounds: 10);
 
-      final badge = t.getRect(find.byType(Badge));
+      final badgeFinder = find.descendant(of: find.byType(GlassNavBar), matching: find.byType(Badge));
+      final badge = t.getRect(badgeFinder);
       final capsule = t.getRect(find
           .descendant(of: find.byType(GlassNavBar), matching: find.byType(GlassSurface))
           .first);
@@ -282,7 +283,7 @@ void main() {
       final compactBar = t.getRect(find.byType(GlassNavBar));
       // ignore: avoid_print
       print('DESIGN_VERIFY scrolling barHeight=${compactBar.height.toStringAsFixed(1)} '
-          'badge=${t.getRect(find.byType(Badge)).top.toStringAsFixed(1)}..${t.getRect(find.byType(Badge)).bottom.toStringAsFixed(1)}');
+          'badge=${t.getRect(find.descendant(of: find.byType(GlassNavBar), matching: find.byType(Badge))).top.toStringAsFixed(1)}..${t.getRect(find.descendant(of: find.byType(GlassNavBar), matching: find.byType(Badge))).bottom.toStringAsFixed(1)}');
       WidgetsBinding.instance.removeTimingsCallback(onTimings);
 
       // The count changes while the list is scrolled: 12 -> 7 on a foreground return.
@@ -291,7 +292,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 120));
       WidgetsBinding.instance.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await _settle(t, rounds: 14);
-      final badge7 = t.getRect(find.byType(Badge));
+      final badge7 = t.getRect(find.descendant(of: find.byType(GlassNavBar), matching: find.byType(Badge)));
       // ignore: avoid_print
       print('DESIGN_VERIFY badge7 size=${badge7.width.toStringAsFixed(1)}x${badge7.height.toStringAsFixed(1)} '
           'top=${badge7.top.toStringAsFixed(1)} bottom=${badge7.bottom.toStringAsFixed(1)} '

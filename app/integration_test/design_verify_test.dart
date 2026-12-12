@@ -83,6 +83,25 @@ Finder _verticalList(WidgetTester t) {
   return all.at(best);
 }
 
+// Pill size, the count's text style and rendered box, and the clearance from
+// the pill's top edge to the capsule rim, so the design side gets readings
+// rather than arithmetic.
+String _badgeNote(WidgetTester t, Rect capsule) {
+  final bf = find.descendant(of: find.byType(GlassNavBar), matching: find.byType(Badge));
+  if (bf.evaluate().isEmpty) return 'badge=none';
+  final b = t.getRect(bf);
+  final count = find.descendant(of: bf, matching: find.byType(Text));
+  var countNote = 'count=none';
+  if (count.evaluate().isNotEmpty) {
+    final w = count.evaluate().first.widget as Text;
+    final box = count.evaluate().first.renderObject;
+    final size = box is RenderBox ? '${box.size.width.toStringAsFixed(1)}x${box.size.height.toStringAsFixed(1)}' : '?';
+    countNote = 'countFont=${w.style?.fontSize?.toStringAsFixed(1) ?? '-'} countBox=$size';
+  }
+  return 'pill=${b.width.toStringAsFixed(1)}x${b.height.toStringAsFixed(1)} '
+      'rim=${(b.top - capsule.top).toStringAsFixed(1)} $countNote';
+}
+
 Future<void> _shot(WidgetTester t, GlobalKey key, String name) async {
   await t.runAsync(() async {
     final boundary = key.currentContext!.findRenderObject() as RenderRepaintBoundary;
@@ -201,7 +220,8 @@ Future<void> _matrix(WidgetTester t) async {
       badgeOk = expectBadgeTop == null || (rim - expectBadgeTop).abs() < 1.2;
       badgeNote = ' badgeTop=${rim.toStringAsFixed(1)} expectedBadgeTop=${expectBadgeTop ?? '-'} '
           'pill=${b.width.toStringAsFixed(1)}x${b.height.toStringAsFixed(1)} '
-          'pillBottom=${(b.bottom - capsule.top).toStringAsFixed(1)}';
+          'pillBottom=${(b.bottom - capsule.top).toStringAsFixed(1)} '
+          '${_badgeNote(t, capsule)}';
     }
     final iconOk = expectIconTop == null || (heights.every((v) => (v - expectIconTop).abs() < 1.2));
     // ignore: avoid_print
@@ -415,7 +435,9 @@ void main() {
           'chats=${(chatsGlyph.top - compactCapsule.top).toStringAsFixed(1)} '
           'wallet=${(compactIcon('wallet').top - compactCapsule.top).toStringAsFixed(1)} '
           'me=${(compactIcon('user-circle').top - compactCapsule.top).toStringAsFixed(1)} '
-          'badge=${compactBadge == null ? 'none' : '${compactBadge.width.toStringAsFixed(1)}x${compactBadge.height.toStringAsFixed(1)} top=${compactBadge.top.toStringAsFixed(1)} rim=${(compactBadge.top - compactCapsule.top).toStringAsFixed(1)} overlapsIcon=${compactBadge.overlaps(chatsGlyph)}'} '
+          '${_badgeNote(t, compactCapsule)} '
+          'badgeTop=${compactBadge == null ? '-' : compactBadge.top.toStringAsFixed(1)} '
+          'overlapsIcon=${compactBadge == null ? '-' : compactBadge.overlaps(chatsGlyph)} '
           'overflow=${compactOverflow == null ? 'none' : compactOverflow.toString().split('\n').first}');
       await _shot(t, rootKey, 'compact-393-normal-scrolled-badge12');
       expect(compactBarRect.height < 100, isTrue,

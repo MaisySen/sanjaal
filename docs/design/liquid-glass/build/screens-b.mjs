@@ -33,7 +33,14 @@ export function wallet(v, { state = 'normal' } = {}) {
 }
 
 // ------------------------------------------------------------------ ME ----
-export function me(v, { state = 'normal' } = {}) {
+export function me(v, { state = 'normal', fs = 1 } = {}) {
+  // Mirrors ProfileHeader: past ~1.36x the app moves the three counts out of the
+  // avatar row into a wrapping row of their own, so no label can collide.
+  const large = fs > 1.357;
+  const statCells = [['84', 'Posts'], ['1.2k', 'Followers'], ['318', 'Following']]
+    .map(([n, l]) => `<span style="display:flex;flex-direction:column;align-items:center;gap:2px"><b style="font-size:calc(17px*var(--fs));font-weight:700;letter-spacing:-.3px">${n}</b><span style="font-size:calc(12px*var(--fs));color:var(--ink2);white-space:nowrap">${l}</span></span>`).join('');
+  const statsInline = large ? '' : `<div style="display:flex;flex:1;justify-content:space-around">${statCells}</div>`;
+  const statsWrap = large ? `<div style="display:flex;flex-wrap:wrap;justify-content:space-around;gap:8px 16px;margin-top:12px">${statCells}</div>` : '';
   const hdr = v === 'before'
     ? headerFlat({ center: '<span class="title19">@maya</span>',
       right: `<span class="btn">${icon('plus', 22)}</span><span class="btn">${icon('bell', 22)}<span class="badge" style="top:4px;right:2px">3</span></span><span class="btn">${icon('gear', 22)}</span>` })
@@ -60,10 +67,9 @@ export function me(v, { state = 'normal' } = {}) {
       <div style="display:flex;align-items:center;gap:20px">
         <div style="width:88px;height:88px;border-radius:50%;padding:2.5px;background:linear-gradient(150deg,var(--red),var(--accent));display:flex">
           <span style="border-radius:50%;padding:2px;background:var(--bg);display:flex">${avatar('M', 4, 79)}</span></div>
-        <div style="display:flex;flex:1;justify-content:space-around">
-          ${[['84', 'Posts'], ['1.2k', 'Followers'], ['318', 'Following']].map(([n, l]) => `<span style="display:flex;flex-direction:column;align-items:center;gap:2px"><b style="font-size:calc(17px*var(--fs));font-weight:700;letter-spacing:-.3px">${n}</b><span style="font-size:calc(12px*var(--fs));color:var(--ink2)">${l}</span></span>`).join('')}
-        </div>
+        ${statsInline}
       </div>
+      ${statsWrap}
       <div class="h2" style="margin-top:12px">Maya Shrestha</div>
       <div style="font-size:calc(13.5px*var(--fs));color:var(--ink2);margin-top:1px">@maya</div>
       <div style="font-size:calc(14px*var(--fs));line-height:1.38;margin-top:6px;letter-spacing:-.1px">Kathmandu · Fixture account for design renders.</div>

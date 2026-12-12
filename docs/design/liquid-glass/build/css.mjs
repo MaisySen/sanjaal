@@ -128,18 +128,21 @@ body{width:393px;height:852px;overflow:hidden;font-family:Inter,sans-serif;-webk
 /* nav */
 .navwrap{position:absolute;left:0;right:0;bottom:0;z-index:50;display:flex;justify-content:center;padding-bottom:26px}
 .nav{width:calc(100% - 28px);height:62px;border-radius:32px;display:flex;align-items:center;padding:0 6px}
+/* badge room: 10px headroom at normal text, a 30px band above the icons at large text */
+.after .nav.hasbadge{height:78px}
 .nav-flat{background:rgba(0,0,0,.38);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);
   border:.8px solid rgba(255,255,255,.14);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.10),inset 0 0 0 1px rgba(255,255,255,.06),0 14px 34px rgba(0,0,0,.5)}
 .light .nav-flat{background:rgba(255,255,255,.62);border-color:rgba(0,0,0,.08);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 10px 26px rgba(0,0,0,.14)}
-.bigtext .nav.hasbadge{height:104px}
+.bigtext.after .nav.hasbadge{height:108px}
 .nav-glass{width:calc(100% - 32px);
   box-shadow:0 20px 44px rgba(0,0,0,.45),inset 0 .5px 0 rgba(255,255,255,.22)}
 .navitem{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--ink2);position:relative}
 .navitem .navicon{position:relative;display:flex;line-height:0}
-.bigtext .hasbadge .navicon{padding-top:30px}
-.bigtext .hasbadge .badge{top:-26px;right:-9px}
+.bigtext.after .hasbadge .navicon{padding-top:34px}
+.bigtext.after .hasbadge .badge{top:calc((34px - 16px*min(var(--fs),1.3))/2);left:50%;right:auto;transform:translateX(-50%)}
+.after .badge{top:-4px;right:-10px;min-width:calc(16px*min(var(--fs),1.3));height:calc(16px*min(var(--fs),1.3));font-size:calc(10px*min(var(--fs),1.3))}
 .navitem .dot{width:4px;height:4px;border-radius:50%;background:transparent;margin-top:1px}
 .navitem .navlabel{font-size:min(calc(12px*var(--fs)),17px);font-weight:700;line-height:1.1;margin-top:1px}
 .before .navitem .navlabel{font-size:calc(10px*var(--fs));font-weight:500}

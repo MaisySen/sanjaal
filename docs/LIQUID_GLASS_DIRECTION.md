@@ -53,14 +53,18 @@ next pass; nothing here changes a gesture or a transition that did not already e
 - The bar keeps `extendBody: true`, so content scrolls under it and the blur samples that content. The
   proof renders show rows passing behind the capsule in normal, large-text, reduced-transparency and
   increased-contrast states.
-- Badge headroom is conditional, not always on: at large text the bar reserves a 30 dp band above the
-  icons whenever any tab has a count (`_badgeBand`), which pushes the icon row down and keeps the badge
-  inside the rounded capsule. At normal text the badge still rides the icon corner and the capsule does
-  not grow, so a single unread count does not change the bar height in the common case. The 320 x 844
-  case at 1.8x type with a two-digit badge is rendered as `proof-chats-320x844-1_8x-*`.
-- `contentInset` is computed from `_barHeight` at large text (74 dp plus the 30 dp band) plus the bar's
-  8 dp lift, a 16 dp gap and the system inset, so a badge appearing while the list is scrolled cannot
-  hide the last row, and the list does not jump when the count changes.
+- Badge room is conditional on a count existing, not on text size alone. At normal text the capsule gains
+  16 dp of headroom (`_badgeHeadroom`) and the badge keeps its seat on the icon's top-right corner, which
+  puts its top edge 8-9 dp below the capsule rim instead of across it. At large text the badge gets its own
+  34 dp band above the icon (`_badgeBand`) and is centred in it, so it has margin above and below at any
+  scale. The count itself stops scaling at 1.3x (`_badgeScaleCap`): letting it scale to 1.8x made the pill
+  fill the whole band, which is what made it read as clipped. No badge means no extra height.
+- `contentInset` is computed from `_barHeight` with badge room always included plus the bar's 8 dp lift, a
+  16 dp gap and the system inset, so a badge appearing while the list is scrolled cannot hide the last row
+  and the list does not jump when the count changes.
+- **Preview set note.** The 83 before/after preview renders under `renders/` predate this badge change and
+  still show the old seat. The 14 `proof-*` renders are current. Regenerate the preview set in one pass
+  before showing those to anyone.
 - Fallbacks: reduced transparency and increased contrast both swap the capsule for a solid fill with a
   `1 px` stroke at `.30` alpha, no blur and no atmosphere. The renders show the bar still reads as a bar,
   the selected tab is still obvious and no label or badge is lost.

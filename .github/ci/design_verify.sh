@@ -53,6 +53,7 @@ run_phase() {
   adb shell am force-stop au.fintex.sanjaal
   timeout 900 flutter drive --driver=test_driver/integration_test.dart \
     --target=integration_test/design_verify_test.dart --no-pub \
+    --keep-app-running \
     --dart-define=DESIGN_PHASE="$phase" > "$log" 2>&1
   code=$?
   grep -E 'DESIGN_VERIFY' "$log" || echo "::error title=design verify $phase::no DESIGN_VERIFY lines were printed"

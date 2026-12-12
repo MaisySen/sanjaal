@@ -64,6 +64,25 @@ String _stats(String label, List<double> values) {
       'p99=${_ms(_pct(s, .99))}ms max=${_ms(worst)}ms over16.7=$jank';
 }
 
+// The bar compacts on a UserScrollNotification, so the fling has to land on the
+// page's vertical list. Taking the first Scrollable picked a horizontal one and
+// nothing scrolled, which is why the compact bar never appeared.
+Finder _verticalList(WidgetTester t) {
+  final all = find.descendant(of: find.byType(ChatsPage), matching: find.byType(Scrollable));
+  var best = -1;
+  var bestExtent = -1.0;
+  for (var i = 0; i < all.evaluate().length; i++) {
+    final st = t.state<ScrollableState>(all.at(i));
+    if (st.position.axis != Axis.vertical) continue;
+    if (st.position.maxScrollExtent > bestExtent) {
+      bestExtent = st.position.maxScrollExtent;
+      best = i;
+    }
+  }
+  if (best < 0) throw StateError('ChatsPage has no vertical scrollable');
+  return all.at(best);
+}
+
 Future<void> _shot(WidgetTester t, GlobalKey key, String name) async {
   await t.runAsync(() async {
     final boundary = key.currentContext!.findRenderObject() as RenderRepaintBoundary;
@@ -287,7 +306,10 @@ void main() {
           'badgeOverlapsIcon=${badge.overlaps(chatsIcon)}');
       await _shot(t, rootKey, 'chats-expanded-badge12');
 
-      final list = find.descendant(of: find.byType(ChatsPage), matching: find.byType(Scrollable)).first;
+      final list = _verticalList(t);
+      final scrollPos = t.state<ScrollableState>(list).position;
+      final scrollBefore = scrollPos.pixels;
+      final scrollMax = scrollPos.maxScrollExtent;
 
       // Hard scroll with the blur on.
       WidgetsBinding.instance.addTimingsCallback(onTimings);
@@ -298,9 +320,12 @@ void main() {
       await t.pump(const Duration(milliseconds: 300));
       await _shot(t, rootKey, 'chats-scrolling-compact-badge12');
       final compactBar = t.getRect(find.byType(GlassNavBar));
+      final scrollAfter = scrollPos.pixels;
+      final scrolled = (scrollAfter - scrollBefore).abs() > 1;
       // ignore: avoid_print
       print('DESIGN_VERIFY scrolling barHeight=${compactBar.height.toStringAsFixed(1)} '
-          'badge=${t.getRect(find.descendant(of: find.byType(GlassNavBar), matching: find.byType(Badge))).top.toStringAsFixed(1)}..${t.getRect(find.descendant(of: find.byType(GlassNavBar), matching: find.byType(Badge))).bottom.toStringAsFixed(1)}');
+          'badge=${t.getRect(find.descendant(of: find.byType(GlassNavBar), matching: find.byType(Badge))).top.toStringAsFixed(1)}..${t.getRect(find.descendant(of: find.byType(GlassNavBar), matching: find.byType(Badge))).bottom.toStringAsFixed(1)} '
+          'scrolled=$scrolled offset=${scrollBefore.toStringAsFixed(1)}..${scrollAfter.toStringAsFixed(1)} max=${scrollMax.toStringAsFixed(1)}');
       WidgetsBinding.instance.removeTimingsCallback(onTimings);
 
       // The count-change state is measured by the matrix above: pausing the app
@@ -325,6 +350,13 @@ void main() {
       print('DESIGN_VERIFY blur ${_stats('build', blurBuild)} | ${_stats('raster', blurRaster)}');
       // ignore: avoid_print
       print('DESIGN_VERIFY noBlur ${_stats('build', flatBuild)} | ${_stats('raster', flatRaster)}');
+
+      // Checked last on purpose: a bar measured without a scroll is not a
+      // measurement of the bar over scrolling content, but the frame stats
+      // above are still worth having when this fails.
+      expect(scrolled, isTrue,
+          reason: 'the chats list never scrolled (offset ${scrollBefore.toStringAsFixed(1)} of ${scrollMax.toStringAsFixed(1)}), '
+              'so the bar was measured over a still page');
 
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 1));

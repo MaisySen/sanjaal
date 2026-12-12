@@ -4,7 +4,7 @@ Design direction and renders only. No app code changed, no dependencies added, n
 Branch: `design-pass-liquid-glass`, cut from `polish-android-1` (`df1fbc6`). iOS untouched (paused), Wallet stays on hold,
 0.5.19 stays internal-only.
 
-Renders: `docs/design/liquid-glass/renders/` (1x copies). The 2x set goes to Bidur for review first.
+Renders: `docs/design/liquid-glass/renders/`, 103 files at 2x (786 x 1704 px for a 393 x 852 screen), plus the 320 x 844 at 1.8x set and the proof set.
 
 
 ## 0. Implemented on this branch
@@ -99,6 +99,8 @@ how they are wired. Nothing in the spec requires a Flutter package, and no packa
 ## 2. Reference list, verified
 
 Every link was opened and read. Nothing in the list is a Flutter package; the React entries are reference only.
+
+Re-checked 13 Dec 2026: all 18 returned 200 and none is archived. Star counts read off the repo pages that day: ui-ux-pro-max-skill 162.8k, awesome-design-md 139.4k, hallmark 69.6k, impeccable 125.6k. `recordmee.com` and `skill.lounchpad.com` render with JavaScript and returned only their titles, so the pricing in those two rows was not re-verified in that pass; their identity was.
 
 | # | Link | What it actually is | For Sanjaal |
 |---|---|---|---|
@@ -246,14 +248,15 @@ colour is the micro-aurora, built from the accent plus one indigo, both under 35
 
 ## 4. Render set and coverage
 
-66 renders at 2x (393 x 852 logical); 1x copies in `renders/`. Copy, names and photos come from the repo's own test fixtures.
+103 renders in `renders/`, every one at 2x: 786 x 1704 px for a 393 x 852 screen, 640 x 1688 for the 320 x 844 at 1.8x set, plus the proof set that puts the bar over scrolling content. Copy, names and photos come from the repo's own test fixtures.
 
 | Group | Files |
 |---|---|
 | Before, dark (the build before this pass) | 10: home, reels, chats, chat, wallet, me, group info, calls, gifts, Nepali onboarding |
 | After, dark, new shells | the same 10 |
 | After, light, new shells | the same 10 |
-| After, large text (1.3x) | dark: home, chat, me, onboarding; light: home, onboarding |
+| After, large text (1.3x and 1.8x) | dark: home, chat, me, onboarding; light: home, onboarding; plus every screen at 320 x 844 with 1.8x type |
+| Proof set | the bar over scrolling rows, badge at 1.8x, reduced-transparency and increased-contrast fallbacks |
 | States, each in three modes (normal, large text, contrast fallback) | home loading / empty / error / success, calls empty / error / success, gifts loading / error, wallet error |
 
 Success is rendered the way the app actually confirms: a floating snackbar over the screen (`Post published`, `Call connected`). Gifts and wallet have no success screen of their own, so their success state is the loaded screen and nothing was invented for them.
@@ -281,19 +284,18 @@ Items 1 to 5 are written on this branch. Item 6 (motion tokens) and the remainin
 
 ---
 
-## 6. Answered by Bidur on 12 Dec, 1:37 AM
+## 6. What Bidur decided on 12 Dec, 1:37 AM
 
-Segmented control inside the capsule (done). Aurora restrained and behind the shell only, not a glow on content (done, painted inside the surface). Five tabs as icons with the selected label only, accessible names on every tab, no 10px labels (done). Large-text and contrast fallbacks carried through the state previews (done). Large-text nav inset fixed (done).
+Segmented control inside the capsule. Aurora restrained and behind the shell only, not a glow on content. Five tabs as icons with the selected label only, an accessible name on every tab, no 10px labels. Large-text and contrast fallbacks carried through the state previews. Large-text nav inset fixed. All of it is done on this branch.
 
-## 7. Open questions for Bidur
+## 7. Nav fixes added 13 Dec
 
-1. Home tabs: segmented control inside the capsule (this direction) or keep the underlined tabs and only float the bar?
-2. Micro-aurora: acceptable on Chats/Calls/Wallet/Me, or keep those screens pure black and let the glass read as frosted
-   black only?
-3. Should the nav capsule keep five labels at 10px, or collapse to icons plus the selected label (current large-text
-   behaviour) at normal size too?
+Two commits on top of `16c9e75`, both in `app/lib/glass_nav.dart`:
 
----
+- `3bb2e16`, cherry-picked from the build agent's `ci/design-baseline-fix` (`0a64aa4`): each item column is laid out at the item's own width and the label scales inside its reserved slot. At 1.8x the selected tab's wide label used to widen the column, and the outer FittedBox then shrank the whole column, icon included, so the selected glyph rendered 20.9 instead of 26 and sat 2.5 dp lower. Their device harness measures all five at 41.1 with 12 unread, badge top 13.6. Their harness commits were not taken.
+- `d06f0a7`, mine: the two 3 dp gaps in the item column become 2 dp. The column was 49.2 dp (26 icon + 3 + 4 dot + 3 + 13.2 label slot) inside a 48 dp box, so the FittedBox still trimmed about 2 per cent at 393 normal text with no unread, and the glyphs measured 24.8 instead of 26.0. Uniform, so the baseline held, but it was the last place the bar scaled the row. The column is now 47.2 dp and fits with 0.8 dp to spare. Arithmetic from the widget tree only: no build or device measurement here, and the observed 24.8 implies about 1 dp of content height the tree does not account for.
+
+A correction to what was reported on 12 Dec at 11:17: "icons read level in the 393 pair and the 1.8x pair" was true at 393 and too generous at 1.8x, where the spread was 3.4 before `3bb2e16`.
 
 ## Re-running the renders
 

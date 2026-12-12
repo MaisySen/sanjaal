@@ -451,6 +451,9 @@ jobs:
         run: |
           set -e
           mkdir -p /tmp/dv && cp -r app/build/screenshots/design_verify/* /tmp/dv/ 2>/dev/null || true
+          # The phase logs land here too: the tool buffers its own output, so the
+          # job's tail never shows why a phase ended. This makes the reason readable.
+          cp /tmp/design_verify_*.log /tmp/dv/ 2>/dev/null || true
           cd /tmp/dv
           ls -la
           git init -q -b design-verify-shots

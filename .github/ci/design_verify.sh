@@ -49,6 +49,12 @@ run_phase() {
   grep -E 'DESIGN_VERIFY' "$log" || echo "::error title=design verify $phase::no DESIGN_VERIFY lines were printed"
   pull_shots "$phase" "$log"
   if [ $code -ne 0 ]; then
+    # The tool's own messages are block-buffered into the log, so its tail is
+    # startup chatter and never the reason. Print the exception lines as well,
+    # and the whole log goes to the shots branch for a full read.
+    grep -nE 'EXCEPTION|Exception|StateError|Bad state|Test failed|failed to|Timed out|timed out|DriverError|Could not find' "$log" \
+      | tail -25 | cut -c1-280 | sed 's/%/%25/g' \
+      | while read -r l; do echo "::error title=design verify $phase reason::$l"; done
     tail -40 "$log" | cut -c1-280 | sed 's/%/%25/g' | while read -r l; do echo "::error title=design verify $phase::$l"; done
     rc=1
   fi

@@ -55,7 +55,7 @@ next pass; nothing here changes a gesture or a transition that did not already e
   increased-contrast states.
 - Badge room is conditional on a count existing, not on text size alone. At normal text the capsule gains
   16 dp of headroom (`_badgeHeadroom`) and the badge keeps its seat on the icon's top-right corner, which
-  puts its top edge 8-9 dp below the capsule rim instead of across it. At large text the badge gets its own
+  puts its top edge 9.4 dp below the capsule rim at 393 normal (14.6 at 1.8x) instead of across it. At large text the badge gets its own
   34 dp band above the icon (`_badgeBand`) and is centred in it, so it has margin above and below at any
   scale. The count itself stops scaling at 1.3x (`_badgeScaleCap`): letting it scale to 1.8x made the pill
   fill the whole band, which is what made it read as clipped. No badge means no extra height.
@@ -317,29 +317,42 @@ The 2 dp change was right: at 393 normal the row is no longer scaled at all, so 
 widget tree and the earlier guess of about 1 dp of unaccounted content height was wrong. At 1.8x the row
 still scales, but uniformly, and the higher readings are the column being 2 dp shorter.
 
-**The compact bar, measured for the first time.** At 393 x 844, normal text, after a real scroll:
+**The compact bar, measured for the first time** (run 48993305422, 393 x 844, normal text, after a real scroll):
 `barHeight` 66.0, capsule 50.0, five glyphs on one line at 5.5 in the harness's units (where a 26 dp glyph
 reads 12.4), no overflow. The collapsing state is sound. It is also a normal-text state only: `largeText`
 is `scale(12) > 15`, which is 21.6 at 1.8x, so the bar never collapses at large text and the compact state
 is never exercised at scale.
 
-**Decided: the badge leaves the compact fit.** At compact the badge shrank from 24.4 x 21.0 to
-17.1 x 13.2 and its top edge sat 2.2 dp below the capsule rim. The cause was not the placement, which is the
-conventional corner seat, but the column's `FittedBox`: the badge rode the same fit as the icon, so the pill
-and the count inside it lost 30 per cent. A count nobody can read is not information, and the unread number
-is the one thing on that bar that changes, so the badge now sits outside the fit in its own layer:
-`Stack(fit: StackFit.expand)` around the fitted column, with the badge a `Positioned` sibling at `top: 0`
-and `right: (itemWidth - 26) / 2 - 4`. The item box starts 5 dp inside the capsule rim and the icon's top
-edge is that same line, so the pill's top edge lands 5 dp below the rim while it still overlaps the icon's
-top-right corner, and its right edge stays 4 dp past the icon at any item width. The 50 dp capsule and the
-compaction are unchanged. Expanded keeps the corner seat on the icon exactly as measured (badge top 8.4).
+**Decided: the badge leaves the compact fit.** At compact the badge rode the same `FittedBox` as the icon,
+so the pill and the count inside it shrank together: 17.1 x 13.2, with its top edge 2.2 dp below the rim.
+The cause was the fit, not the corner seat. The badge now sits outside the fit in its own layer,
+`Stack(fit: StackFit.expand)` around the fitted column, the badge a `Positioned` sibling at `top: 0` and
+`right: (itemWidth - 26) / 2 - 4`. The item box starts 5 dp inside the rim and the icon's top edge is that
+same line, so the pill clears the rim while still overlapping the icon's top-right corner, and its right
+edge stays 4 dp past the icon at any item width. The 50 dp capsule and the compaction are unchanged.
 
-What to measure on the harness, at compact and at expanded, so the numbers exist rather than the intent:
-pill width and height, the count's text size, and the clearance from the pill's top edge to the capsule
-rim. Expected from the widget tree, unmeasured: at both states the pill is 24.4 x 21.0 with 11 px text,
-because the text-scale clamp is 1.3 and normal text is 1.0; clearance 5.0 dp at compact (item padding) and
-8.4 dp at expanded, the figure already measured. A screenshot of the compact bar before and after the
-change belongs with those numbers: the HTML generator draws a 16 dp badge, so it cannot show this.
+Measured on device, run 48993305422 at 758900d, one build:
+
+| Config | Capsule | Pill | Count font | Clearance to rim |
+|---|---|---|---|---|
+| 393 normal, expanded | 74.0 | 20.7 x 16.0 | 11.0 | 9.4 |
+| 393 normal, compact | 50.0 | 20.7 x 16.0 | 11.0 | 5.5 |
+| 320 at 1.8x, expanded | 108.0 | 24.4 x 21.0 | 11.0 | 14.6 |
+
+Before the change the compact pill was 17.1 x 13.2 with 2.2 dp of clearance, so at 393 normal the compact
+pill now matches the expanded pill and the clearance went from 2.2 to 5.5. The pill is not one size: it
+tracks text scale up to the 1.3 clamp, so 24.4 x 21.0 belongs to 1.8x only and 20.7 x 16.0 is the 393
+normal size in both states. The count font is 11.0 everywhere.
+
+My expectations were low and are recorded that way rather than rounded away: 5.0 dp of clearance against
+5.5 measured, 8.4 against 9.4, 13.2 against 14.6, and 24.4 x 21.0 at every scale against 20.7 x 16.0 at
+393 normal. The harness is the fact.
+
+No regression: all six matrix lines are identical to run 48987845373 apart from the new reading fields.
+
+**Blur cost is not established and is not quoted.** This run's frame figures point the other way on the
+same code path, so emulator run-to-run variance exceeds the effect. No frame-time number belongs in this
+document until a measurement separates the two.
 
 ## Re-running the renders
 

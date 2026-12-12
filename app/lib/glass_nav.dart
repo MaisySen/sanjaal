@@ -159,8 +159,16 @@ class _Item extends StatelessWidget {
                 width: 4, height: 4,
                 decoration: BoxDecoration(shape: BoxShape.circle, color: selected ? scheme.primary : Colors.transparent),
               ),
-              if (showLabel) const SizedBox(height: 3),
-              if (showLabel) FittedBox(fit: BoxFit.scaleDown, child: Text(item.label, textAlign: TextAlign.center, maxLines: 1, softWrap: false, style: TextStyle(fontSize: 12, height: 1.1, fontWeight: FontWeight.w700, color: color))),
+              // Every tab reserves the label slot, selected or not, so all five icons
+              // sit on one baseline and a badge lands at the same height on any tab.
+              // Only the selected tab draws text into it.
+              const SizedBox(height: 3),
+              SizedBox(
+                height: MediaQuery.textScalerOf(context).scale(12) * 1.1,
+                child: showLabel
+                    ? FittedBox(fit: BoxFit.scaleDown, child: Text(item.label, textAlign: TextAlign.center, maxLines: 1, softWrap: false, style: TextStyle(fontSize: 12, height: 1.1, fontWeight: FontWeight.w700, color: color)))
+                    : const SizedBox.shrink(),
+              ),
             ]))),
           ),
         ),

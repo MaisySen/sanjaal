@@ -41,7 +41,9 @@ export const nav = (v, active, unread = 4) => `
       <div class="navitem ${i === active ? 'on' : ''}" role="tab" aria-selected="${i === active}" aria-label="${it[2]}" title="${it[2]}">
         <div class="navicon">${icon(i === active ? it[1] : it[0], 26)}${it[3] && unread ? `<span class="badge">${unread}</span>` : ''}</div>
         <span class="dot"></span>
-        ${(v === 'before' || i === active) ? `<span class="navlabel">${it[2]}</span>` : ''}
+        ${v === 'before'
+          ? (i === active ? `<span class="navlabel">${it[2]}</span>` : '')
+          : `<span class="navlabel">${i === active ? it[2] : '&nbsp;'}</span>`}
       </div>`).join('')}
   </div>
 </div>`;

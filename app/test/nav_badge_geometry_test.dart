@@ -29,7 +29,9 @@ void main() {Directory('test/renders/sanjaal-populated-review').createSync(recur
         expect(badge.overlaps(reels),isFalse);
         expect(badge.bottom,lessThanOrEqualTo(chats.top));
         final mq=MediaQuery.of(t.element(find.text(count>99?'99+':'$count')));
-        expect(mq.textScaler.scale(12),closeTo(12*scale,.01));
+        // 945af60 clamps the count at 1.3x so the pill keeps its margin inside
+        // the band; the label must reach that cap and no further.
+        expect(mq.textScaler.scale(12),closeTo(12*(scale>1.3?1.3:scale),.01));
       }
       final gestures=find.descendant(of:find.byType(GlassNavBar),matching:find.byType(GestureDetector));
       final rects=<Rect>[];

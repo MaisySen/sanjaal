@@ -155,7 +155,7 @@ class _Item extends StatelessWidget {
             child: LayoutBuilder(builder: (context, itemBox) => SizedBox.expand(child: FittedBox(fit: BoxFit.scaleDown, child: SizedBox(width: itemBox.maxWidth, child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
               if (badgeBand) SizedBox(height: GlassNavBar._badgeBand, child: Center(child: badge ?? const SizedBox.shrink())),
               icon,
-              const SizedBox(height: 3),
+              const SizedBox(height: 2),
               AnimatedContainer(
                 duration: SanjaalMotion.of(context, SanjaalMotion.micro),
                 curve: SanjaalMotion.standard,
@@ -165,7 +165,7 @@ class _Item extends StatelessWidget {
               // Every tab reserves the label slot, selected or not, so all five icons
               // sit on one baseline and a badge lands at the same height on any tab.
               // Only the selected tab draws text into it.
-              const SizedBox(height: 3),
+              const SizedBox(height: 2),
               // The slot takes the item's full width and scales the label inside
               // itself. Without the width the column is as wide as the label, and
               // at 1.8x a wide word made the outer FittedBox shrink the whole

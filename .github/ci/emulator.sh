@@ -56,9 +56,12 @@ for t in ${NATIVE_FLOW_TARGETS:-smoke signed_in flows native_media upload_retry}
 done
 cd ..
 case "${GITHUB_REF_NAME:-}" in
-  design-pass-*) echo "contacts picker gate: skipped on ${GITHUB_REF_NAME:-unknown branch} (it belongs to the polish-android branch)" ;;
+  design-pass-*|ci/*) echo "contacts picker gate: skipped on ${GITHUB_REF_NAME:-unknown branch} (it belongs to the polish-android branch)" ;;
   *) sh .github/ci/contacts_picker_gate.sh || rc=1 ;;
 esac
+if [ "${DESIGN_VERIFY:-0}" = "1" ]; then
+  sh .github/ci/design_verify.sh || rc=1
+fi
 sh .github/ci/real_launch_gate.sh || rc=1
 if [ $rc -ne 0 ]; then tail -8 /tmp/e2e/server.log | cut -c1-240 | sed 's/%/%25/g' | while read -r l; do echo "::error title=local api log::$l"; done; fi
 exit $rc

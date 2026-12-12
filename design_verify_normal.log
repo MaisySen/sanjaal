@@ -1,0 +1,64 @@
+Running Gradle task 'assembleDebug'...                          
+WARNING: Your app uses the following plugins that apply Kotlin Gradle Plugin (KGP): flutter_web_auth_2, flutter_webrtc, livekit_client, photo_manager, record_android
+Future versions of Flutter will fail to build if your app uses plugins that apply KGP.
+
+Please check the changelogs of these plugins and upgrade to a version that supports Built-in Kotlin.
+If no such version exists, report the issue to the plugin. If necessary, here is a guide on filing
+an issue against a plugin: https://docs.flutter.dev/release/breaking-changes/migrate-to-built-in-kotlin/for-app-developers#report-incompatible-kotlin-gradle-plugin-usage-to-plugin-authors
+
+If you are a plugin author, please migrate your plugin to Built-in Kotlin using this guide: https://docs.flutter.dev/release/breaking-changes/migrate-to-built-in-kotlin/for-plugin-authors
+Running Gradle task 'assembleDebug'...                             47.0s
+✓ Built build/app/outputs/flutter-apk/app-debug.apk
+Installing build/app/outputs/flutter-apk/app-debug.apk...        1,258ms
+I/flutter ( 9618): The Dart VM service is listening on http://127.0.0.1:35225/2rcoobKKgvo=/
+D/FlutterRenderer( 9618): Width is zero. 0,0
+D/FlutterRenderer( 9618): Width is zero. 0,0
+D/FlutterJNI( 9618): Sending viewport metrics to the engine.
+D/FlutterJNI( 9618): Sending viewport metrics to the engine.
+VMServiceFlutterDriver: Connecting to Flutter application at http://127.0.0.1:39677/p4sHTgTI-f0=/
+VMServiceFlutterDriver: Isolate found with number: 6733332366339267
+VMServiceFlutterDriver: Isolate 6733332366339267 is runnable.
+VMServiceFlutterDriver: Isolate is paused at start.
+VMServiceFlutterDriver: Attempting to resume isolate
+I/flutter ( 9618): 00:00 +0: bar heights against the design expectations
+VMServiceFlutterDriver: Connected to Flutter application.
+I/Choreographer( 9618): Skipped 30 frames!  The application may be doing too much work on its main thread.
+D/FlutterJNI( 9618): Sending viewport metrics to the engine.
+I/flutter ( 9618): DESIGN_VERIFY matrix 393x844 scale1.0 badge12 sel0 capsule=74.0 expected=74.0 PASS icons home=13.4 reels=13.4 chats=13.4 wallet=13.4 me=13.4 spread=0.0 baseline=PASS iconsVsExpected=12.4 PASS badgeTop=9.4 expectedBadgeTop=8.4 pill=20.7x16.0 pillBottom=25.4 badgeTopCheck=PASS overflow=none itemBoxes=73.0@0.5,73.0@0.5,73.0@0.5,73.0@0.5,73.0@0.5 glyphWidths=26.0,26.0,26.0,26.0,26.0
+I/flutter ( 9618): DESIGN_VERIFY matrix 393x844 scale1.0 badge12 sel2 capsule=74.0 expected=74.0 PASS icons home=13.4 reels=13.4 chats=13.4 wallet=13.4 me=13.4 spread=0.0 baseline=PASS iconsVsExpected=12.4 PASS badgeTop=9.4 expectedBadgeTop=8.4 pill=20.7x16.0 pillBottom=25.4 badgeTopCheck=PASS overflow=none itemBoxes=73.0@0.5,73.0@0.5,73.0@0.5,73.0@0.5,73.0@0.5 glyphWidths=26.0,26.0,26.0,26.0,26.0
+I/flutter ( 9618): DESIGN_VERIFY matrix 320x844 scale1.8 badge12 sel0 capsule=108.0 expected=108.0 PASS icons home=42.1 reels=42.1 chats=42.1 wallet=42.1 me=42.1 spread=0.0 baseline=PASS iconsVsExpected=40.6 MISMATCH badgeTop=14.6 expectedBadgeTop=13.2 pill=24.4x21.0 pillBottom=35.6 badgeTopCheck=MISMATCH overflow=none itemBoxes=107.0@0.5,107.0@0.5,107.0@0.5,107.0@0.5,107.0@0.5 glyphWidths=26.0,26.0,26.0,26.0,26.0
+I/flutter ( 9618): DESIGN_VERIFY matrix 320x844 scale1.8 badge12 sel2 capsule=108.0 expected=108.0 PASS icons home=42.1 reels=42.1 chats=42.1 wallet=42.1 me=42.1 spread=0.0 baseline=PASS iconsVsExpected=40.6 MISMATCH badgeTop=14.6 expectedBadgeTop=13.2 pill=24.4x21.0 pillBottom=35.6 badgeTopCheck=MISMATCH overflow=none itemBoxes=107.0@0.5,107.0@0.5,107.0@0.5,107.0@0.5,107.0@0.5 glyphWidths=26.0,26.0,26.0,26.0,26.0
+I/flutter ( 9618): DESIGN_VERIFY matrix 320x844 scale1.8 badge0 sel0 capsule=74.0 expected=74.0 PASS icons home=8.1 reels=8.1 chats=8.1 wallet=8.1 me=8.1 spread=0.0 baseline=PASS iconsVsExpected=40.6 MISMATCH badgeTopCheck=PASS overflow=none itemBoxes=73.0@0.5,73.0@0.5,73.0@0.5,73.0@0.5,73.0@0.5 glyphWidths=26.0,26.0,26.0,26.0,26.0
+I/flutter ( 9618): DESIGN_VERIFY matrix 393x844 scale1.0 badge0 sel0 capsule=58.0 expected=58.0 PASS icons home=5.5 reels=5.5 chats=5.5 wallet=5.5 me=5.5 spread=0.0 baseline=PASS iconsVsExpected=12.4 MISMATCH badgeTopCheck=PASS overflow=none itemBoxes=57.0@0.5,57.0@0.5,57.0@0.5,57.0@0.5,57.0@0.5 glyphWidths=26.0,26.0,26.0,26.0,26.0
+I/flutter ( 9618): 00:02 +1: v4 bar over scrolling chats at 320dp 1.8x
+D/ProfileInstaller( 9618): Installing profile for au.fintex.sanjaal
+D/CompatibilityChangeReporter( 9618): Compat change id reported: 183155436; UID 10197; state: ENABLED
+D/EGL_emulation( 9618): app_time_stats: avg=251.98ms min=2.47ms max=1516.67ms count=10
+I/FirebaseApp( 9618): Device unlocked: initializing all Firebase APIs for app [DEFAULT]
+D/TrafficStats( 9618): tagSocket(131) with statsTag=0x8001, statsUid=-1
+D/FlutterJNI( 9618): Sending viewport metrics to the engine.
+D/EGL_emulation( 9618): app_time_stats: avg=174.41ms min=144.93ms max=263.22ms count=6
+I/flutter ( 9618): DESIGN_VERIFY device 320x844dp scale=21.6 highContrast=false reduced=false
+D/EGL_emulation( 9618): app_time_stats: avg=159.14ms min=148.61ms max=212.27ms count=7
+VMServiceFlutterDriver: request_data message is taking a long time to complete...
+D/EGL_emulation( 9618): app_time_stats: avg=134.28ms min=20.98ms max=171.11ms count=8
+D/EGL_emulation( 9618): app_time_stats: avg=149.91ms min=147.64ms max=151.80ms count=7
+I/flutter ( 9618): DESIGN_VERIFY deviceIcons capsuleTop=720.0 home=42.1 reels=42.1 chats=42.1 wallet=42.1 me=42.1 overflow=none
+I/flutter ( 9618): DESIGN_VERIFY badge12 badge=24.4x21.0 top=734.6 bottom=755.6 capsuleTop=720.0 capsuleLeft=14.0 capsuleRight=306.0 capsuleBottom=828.0 barHeight=124.0 rimClearanceTop=14.6 badgeToIconGap=6.5 badgeOverlapsIcon=false
+I/flutter ( 9618): DESIGN_VERIFY shot chats-expanded-badge12 /storage/emulated/0/Android/data/au.fintex.sanjaal/files/design_verify/chats-expanded-badge12.png 640x1688
+D/EGL_emulation( 9618): app_time_stats: avg=220.39ms min=148.63ms max=643.13ms count=7
+D/EGL_emulation( 9618): app_time_stats: avg=15.64ms min=6.88ms max=49.64ms count=55
+D/EGL_emulation( 9618): app_time_stats: avg=19.63ms min=7.38ms max=317.37ms count=57
+I/flutter ( 9618): DESIGN_VERIFY shot chats-scrolling-compact-badge12 /storage/emulated/0/Android/data/au.fintex.sanjaal/files/design_verify/chats-scrolling-compact-badge12.png 640x1688
+I/flutter ( 9618): DESIGN_VERIFY scrolling barHeight=124.0 badge=734.6..755.6
+D/EGL_emulation( 9618): app_time_stats: avg=172.37ms min=149.05ms max=277.69ms count=6
+D/EGL_emulation( 9618): app_time_stats: avg=21.86ms min=7.19ms max=151.93ms count=42
+D/EGL_emulation( 9618): app_time_stats: avg=15.97ms min=7.04ms max=48.76ms count=55
+I/flutter ( 9618): DESIGN_VERIFY shot chats-reduced-transparency /storage/emulated/0/Android/data/au.fintex.sanjaal/files/design_verify/chats-reduced-transparency.png 640x1688
+D/EGL_emulation( 9618): app_time_stats: avg=54.28ms min=15.40ms max=316.24ms count=19
+I/flutter ( 9618): DESIGN_VERIFY blur build frames=112 p50=0.70ms p90=1.31ms p99=3.54ms max=5.08ms over16.7=0 | raster frames=112 p50=12.89ms p90=17.34ms p99=19.95ms max=43.18ms over16.7=24
+I/flutter ( 9618): DESIGN_VERIFY noBlur build frames=112 p50=0.58ms p90=0.80ms p99=3.21ms max=3.56ms over16.7=0 | raster frames=112 p50=10.71ms p90=16.77ms p99=17.95ms max=23.80ms over16.7=13
+D/EGL_emulation( 9618): app_time_stats: avg=274.04ms min=18.91ms max=1023.79ms count=6
+I/flutter ( 9618): 00:16 +2: (tearDownAll)
+I/flutter ( 9618): 00:16 +3: All tests passed!
+All tests passed.

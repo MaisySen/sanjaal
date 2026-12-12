@@ -1,0 +1,71 @@
+#!/bin/sh
+# Device verification for the v4 glass bar over scrolling content.
+# 320x844 at 1.8x text, hard scroll over the bar, blur on and off, then a high
+# contrast pass. Synthetic fixture only: no account, no live API, nothing sent.
+set -u
+cd app
+OUT=build/screenshots/design_verify
+mkdir -p "$OUT"
+rc=0
+
+apply_device() {
+  adb shell wm size 320x844
+  adb shell wm density 160
+  adb shell settings put system font_scale 1.8
+  adb shell am force-stop au.fintex.sanjaal
+}
+
+restore_device() {
+  adb shell wm size reset
+  adb shell wm density reset
+  adb shell settings put system font_scale 1.0
+  adb shell settings put secure high_text_contrast_enabled 0
+  adb shell am force-stop au.fintex.sanjaal
+}
+
+pull_shots() {
+  phase=$1
+  log=$2
+  # The line is "I/flutter ( 9841): DESIGN_VERIFY shot <name> <path>", so take the
+  # two fields after the marker rather than the first two of the whole line.
+  grep -o 'DESIGN_VERIFY shot [^ ]* [^ ]*' "$log" 2>/dev/null | while read -r _ _ name path; do
+    case "$path" in
+      /sdcard/*|/storage/*)
+        adb pull "$path" "$OUT/${phase}-${name}.png" >/dev/null 2>&1 || echo "::warning title=design verify::could not pull $path" ;;
+      *)
+        adb exec-out run-as au.fintex.sanjaal cat "$path" > "$OUT/${phase}-${name}.png" 2>/dev/null || echo "::warning title=design verify::could not read $path" ;;
+    esac
+  done
+}
+
+run_phase() {
+  phase=$1
+  log=/tmp/design_verify_$phase.log
+  adb shell am force-stop au.fintex.sanjaal
+  timeout 900 flutter drive --driver=test_driver/integration_test.dart \
+    --target=integration_test/design_verify_test.dart --no-pub \
+    --dart-define=DESIGN_PHASE="$phase" > "$log" 2>&1
+  code=$?
+  grep -E 'DESIGN_VERIFY' "$log" || echo "::error title=design verify $phase::no DESIGN_VERIFY lines were printed"
+  pull_shots "$phase" "$log"
+  if [ $code -ne 0 ]; then
+    tail -40 "$log" | cut -c1-280 | sed 's/%/%25/g' | while read -r l; do echo "::error title=design verify $phase::$l"; done
+    rc=1
+  fi
+}
+
+apply_device
+adb shell settings put secure high_text_contrast_enabled 0
+run_phase normal
+
+# The contrast pass is opt-in: the emulator job has a 40 minute ceiling and the
+# native flows already take about 19, so one harness phase is the default.
+if [ "${DESIGN_VERIFY_CONTRAST:-0}" = "1" ]; then
+  adb shell settings put secure high_text_contrast_enabled 1
+  adb shell am force-stop au.fintex.sanjaal
+  run_phase contrast
+fi
+
+restore_device
+ls -la "$OUT" 2>/dev/null || true
+exit $rc

@@ -438,11 +438,26 @@ jobs:
           curl -s -o /dev/null -w "unauthenticated /me status %{http_code}\n" http://127.0.0.1:8000/api/v1/auth/me -H 'Accept: application/json'
       - name: Smoke test on emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # CI-only: the design verification harness runs after the native flows.
+          DESIGN_VERIFY: '1'
         with:
           api-level: 34
           arch: x86_64
           target: google_apis
           script: sh .github/ci/emulator.sh
+      - name: Publish design verification screenshots
+        if: always()
+        run: |
+          set -e
+          mkdir -p /tmp/dv && cp -r app/build/screenshots/design_verify/* /tmp/dv/ 2>/dev/null || true
+          cd /tmp/dv
+          ls -la
+          git init -q -b design-verify-shots
+          git config user.name ci
+          git config user.email ci@users.noreply.github.com
+          git add -A && git commit -qm "Design verification screenshots for ${GITHUB_SHA}" || exit 0
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" design-verify-shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -469,7 +484,7 @@ jobs:
 
   ios:
     # Android-only working branches skip the macOS job; main, tags and release branches are unchanged.
-    if: github.ref != 'refs/heads/timing-connector-candidate' && github.ref != 'refs/heads/read-reduction-on-v43' && !startsWith(github.ref, 'refs/heads/polish-android') && !startsWith(github.ref, 'refs/heads/design-pass')
+    if: github.ref != 'refs/heads/timing-connector-candidate' && github.ref != 'refs/heads/read-reduction-on-v43' && !startsWith(github.ref, 'refs/heads/polish-android') && !startsWith(github.ref, 'refs/heads/design-pass') && !startsWith(github.ref, 'refs/heads/ci/')
     runs-on: macos-latest
     defaults:
       run:

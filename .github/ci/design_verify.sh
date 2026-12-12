@@ -29,12 +29,21 @@ pull_shots() {
   # The line is "I/flutter ( 9841): DESIGN_VERIFY shot <name> <path>", so take the
   # two fields after the marker rather than the first two of the whole line.
   grep -o 'DESIGN_VERIFY shot [^ ]* [^ ]*' "$log" 2>/dev/null | while read -r _ _ name path; do
+    dest="$OUT/${phase}-${name}.png"
+    got=0
     case "$path" in
       /sdcard/*|/storage/*)
-        adb pull "$path" "$OUT/${phase}-${name}.png" >/dev/null 2>&1 || echo "::warning title=design verify::could not pull $path" ;;
-      *)
-        adb exec-out run-as au.fintex.sanjaal cat "$path" > "$OUT/${phase}-${name}.png" 2>/dev/null || echo "::warning title=design verify::could not read $path" ;;
+        if adb pull "$path" "$dest" >/dev/null 2>&1; then got=1; fi ;;
     esac
+    # The app writes into its own external files dir, and adb pull is refused
+    # there, so fall back to run-as for anything the pull could not read.
+    if [ $got -eq 0 ]; then
+      if adb exec-out run-as au.fintex.sanjaal cat "$path" > "$dest" 2>/dev/null && [ -s "$dest" ]; then got=1; fi
+    fi
+    if [ $got -eq 0 ]; then
+      rm -f "$dest"
+      echo "::warning title=design verify::could not read $path"
+    fi
   done
 }
 
@@ -47,6 +56,10 @@ run_phase() {
     --dart-define=DESIGN_PHASE="$phase" > "$log" 2>&1
   code=$?
   grep -E 'DESIGN_VERIFY' "$log" || echo "::error title=design verify $phase::no DESIGN_VERIFY lines were printed"
+  # The numbers as annotations as well, so a green run is readable without
+  # the job log. GitHub caps warnings per step, so only the lines that matter.
+  grep -E 'DESIGN_VERIFY (blur|noBlur|matrix)' "$log" | cut -c1-280 | sed 's/%/%25/g' \
+    | while read -r l; do echo "::warning title=design verify $phase numbers::$l"; done
   pull_shots "$phase" "$log"
   if [ $code -ne 0 ]; then
     # The tool's own messages are block-buffered into the log, so its tail is

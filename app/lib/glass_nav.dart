@@ -122,7 +122,10 @@ class _Item extends StatelessWidget {
     // The count is clamped so the badge keeps a fixed size whatever the text
     // scale, which is what guarantees the clearance inside the band.
     final badge = badgeLabel == null ? null : MediaQuery.withClampedTextScaling(maxScaleFactor: GlassNavBar._badgeScaleCap, child: Badge(label: badgeLabel));
-    if (badge != null && !badgeBand) {
+    // Expanded keeps the corner seat on the icon. Compact draws the badge in an
+    // unscaled layer instead (the Stack below), because the column's fit is what
+    // shrank the pill and its count.
+    if (badge != null && !badgeBand && !compact) {
       icon = Stack(clipBehavior: Clip.none, children: [icon,
         Positioned(top: -4, right: -10, child: badge),
       ]);
@@ -152,7 +155,7 @@ class _Item extends StatelessWidget {
             // The column is given the item's own width so a wide label cannot widen it: before
             // this, at 1.8x the outer FittedBox shrank the whole column, icon included, and the
             // selected tab's glyph came out smaller and lower than the other four.
-            child: LayoutBuilder(builder: (context, itemBox) => SizedBox.expand(child: FittedBox(fit: BoxFit.scaleDown, child: SizedBox(width: itemBox.maxWidth, child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+            child: LayoutBuilder(builder: (context, itemBox) => SizedBox.expand(child: Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [FittedBox(fit: BoxFit.scaleDown, child: SizedBox(width: itemBox.maxWidth, child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
               if (badgeBand) SizedBox(height: GlassNavBar._badgeBand, child: Center(child: badge ?? const SizedBox.shrink())),
               icon,
               const SizedBox(height: 2),
@@ -178,7 +181,15 @@ class _Item extends StatelessWidget {
                     ? FittedBox(fit: BoxFit.scaleDown, child: Text(item.label, textAlign: TextAlign.center, maxLines: 1, softWrap: false, style: TextStyle(fontSize: 12, height: 1.1, fontWeight: FontWeight.w700, color: color)))
                     : const SizedBox.shrink(),
               ),
-            ]))))),
+            ]))),
+              // The compact badge is not part of the fit. The item box starts 5 dp
+              // inside the capsule rim and the icon's top edge is that same line, so
+              // top 0 puts the pill's top edge 5 dp below the rim while it still
+              // overlaps the icon's top-right corner. The right inset keeps its right
+              // edge 4 dp past the 26 dp icon, whatever the item's width.
+              if (badge != null && !badgeBand && compact)
+                Positioned(top: 0, right: (itemBox.maxWidth - 26) / 2 - 4, child: badge),
+            ]))),
           ),
         ),
       ),

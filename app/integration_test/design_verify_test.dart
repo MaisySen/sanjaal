@@ -103,8 +103,67 @@ Future<void> _until(WidgetTester t, Finder f, {int tries = 40}) async {
 http.Response _json(Object data) => http.Response(jsonEncode(data), 200,
     headers: {'content-type': 'application/json'});
 
+/// The design agent's expected bar heights, measured against the real widget.
+/// Any disagreement is printed plainly rather than smoothed over.
+Future<void> _matrix(WidgetTester t) async {
+  Future<void> one(String label, double width, double scale, int badge, double expectCapsule) async {
+    t.view.physicalSize = Size(width, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(Brightness.light, fontFamily: 'Roboto'),
+      builder: (c, w) => MediaQuery(
+        data: MediaQuery.of(c).copyWith(textScaler: TextScaler.linear(scale)),
+        child: w!,
+      ),
+      home: Scaffold(
+        body: const ColoredBox(color: Color(0xFFCCDDE9), child: SizedBox.expand()),
+        bottomNavigationBar: GlassNavBar(
+          items: [
+            const NavItem('Home', 'house', 'house-fill'),
+            const NavItem('Reels', 'play-circle', 'play-circle-fill'),
+            NavItem('Chats', 'chat-circle', 'chat-circle-fill', badge: badge),
+            const NavItem('Wallet', 'wallet', 'wallet-fill'),
+            const NavItem('Me', 'user-circle', 'user-circle-fill'),
+          ],
+          index: 0,
+          onSelected: (_) {},
+        ),
+      ),
+    ));
+    await t.pumpAndSettle();
+    final capsule = t.getRect(find
+        .descendant(of: find.byType(GlassNavBar), matching: find.byType(GlassSurface))
+        .first);
+    final ok = (capsule.height - expectCapsule).abs() < 0.6;
+    var extra = '';
+    if (badge > 0) {
+      final b = t.getRect(find.byType(Badge));
+      final icon = t.getRect(find.byWidgetPredicate((w) => w is PhIcon && w.icon == 'chat-circle').last);
+      extra = ' badge=${b.width.toStringAsFixed(1)}x${b.height.toStringAsFixed(1)} '
+          'rimTop=${(b.top - capsule.top).toStringAsFixed(1)} '
+          'bandCentreDelta=${(b.center.dy - (capsule.top + (scale > 1.25 ? 17 : 0))).toStringAsFixed(1)} '
+          'gapToIcon=${(icon.top - b.bottom).toStringAsFixed(1)}';
+    }
+    // ignore: avoid_print
+    print('DESIGN_VERIFY matrix $label capsule=${capsule.height.toStringAsFixed(1)} '
+        'expected=$expectCapsule ${ok ? 'PASS' : 'MISMATCH'}$extra');
+    await t.pumpWidget(const SizedBox());
+  }
+
+  await one('320x844 scale1.8 badge12', 320, 1.8, 12, 108);
+  await one('393x844 scale1.0 badge12', 393, 1.0, 12, 74);
+  await one('393x844 scale1.0 badge0', 393, 1.0, 0, 58);
+  await one('320x844 scale1.8 badge0', 320, 1.8, 0, 62);
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('bar heights against the design expectations', (t) async {
+    await _matrix(t);
+  });
 
   testWidgets('v4 bar over scrolling chats at 320dp 1.8x', (t) async {
     SharedPreferences.setMockInitialValues({});

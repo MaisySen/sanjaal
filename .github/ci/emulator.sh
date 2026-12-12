@@ -56,7 +56,7 @@ for t in ${NATIVE_FLOW_TARGETS:-smoke signed_in flows native_media upload_retry}
 done
 cd ..
 case "${GITHUB_REF_NAME:-}" in
-  design-pass-*) echo "contacts picker gate: skipped on ${GITHUB_REF_NAME:-unknown branch} (it belongs to the polish-android branch)" ;;
+  design-pass-*|ci/*) echo "contacts picker gate: skipped on ${GITHUB_REF_NAME:-unknown branch} (it belongs to the polish-android branch)" ;;
   *) sh .github/ci/contacts_picker_gate.sh || rc=1 ;;
 esac
 if [ "${DESIGN_VERIFY:-0}" = "1" ]; then

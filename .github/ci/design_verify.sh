@@ -26,7 +26,9 @@ restore_device() {
 pull_shots() {
   phase=$1
   log=$2
-  grep 'DESIGN_VERIFY shot' "$log" 2>/dev/null | while read -r _ _ name path; do
+  # The line is "I/flutter ( 9841): DESIGN_VERIFY shot <name> <path>", so take the
+  # two fields after the marker rather than the first two of the whole line.
+  grep -o 'DESIGN_VERIFY shot [^ ]* [^ ]*' "$log" 2>/dev/null | while read -r _ _ name path; do
     case "$path" in
       /sdcard/*|/storage/*)
         adb pull "$path" "$OUT/${phase}-${name}.png" >/dev/null 2>&1 || echo "::warning title=design verify::could not pull $path" ;;

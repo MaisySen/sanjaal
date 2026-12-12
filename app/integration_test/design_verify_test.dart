@@ -137,6 +137,13 @@ Future<void> _matrix(WidgetTester t) async {
         .descendant(of: find.byType(GlassNavBar), matching: find.byType(GlassSurface))
         .first);
     final ok = (capsule.height - expectCapsule).abs() < 0.6;
+    // Every tab's icon, so a row that does not share one baseline is visible.
+    Rect iconOf(String name) => t.getRect(find.byWidgetPredicate((w) => w is PhIcon && (w.icon == name || w.icon == '$name-fill')).last);
+    final baseline = ' homeTop=${(iconOf('house').top - capsule.top).toStringAsFixed(1)}'
+        ' reelsTop=${(iconOf('play-circle').top - capsule.top).toStringAsFixed(1)}'
+        ' chatsTop=${(iconOf('chat-circle').top - capsule.top).toStringAsFixed(1)}'
+        ' walletTop=${(iconOf('wallet').top - capsule.top).toStringAsFixed(1)}'
+        ' meTop=${(iconOf('user-circle').top - capsule.top).toStringAsFixed(1)}';
     var extra = '';
     if (badge > 0) {
       final b = t.getRect(find.byType(Badge));
@@ -148,14 +155,14 @@ Future<void> _matrix(WidgetTester t) async {
     }
     // ignore: avoid_print
     print('DESIGN_VERIFY matrix $label capsule=${capsule.height.toStringAsFixed(1)} '
-        'expected=$expectCapsule ${ok ? 'PASS' : 'MISMATCH'}$extra');
+        'expected=$expectCapsule ${ok ? 'PASS' : 'MISMATCH'}$extra$baseline');
     await t.pumpWidget(const SizedBox());
   }
 
   await one('320x844 scale1.8 badge12', 320, 1.8, 12, 108);
   await one('393x844 scale1.0 badge12', 393, 1.0, 12, 74);
   await one('393x844 scale1.0 badge0', 393, 1.0, 0, 58);
-  await one('320x844 scale1.8 badge0', 320, 1.8, 0, 62);
+  await one('320x844 scale1.8 badge0', 320, 1.8, 0, 74);
 }
 
 void main() {

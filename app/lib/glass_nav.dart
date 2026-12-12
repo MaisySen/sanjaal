@@ -149,7 +149,10 @@ class _Item extends StatelessWidget {
             ),
             // The bar height animates between collapsed and expanded while the label row is
             // already laid out, so the content scales down for those frames instead of overflowing.
-            child: SizedBox.expand(child: FittedBox(fit: BoxFit.scaleDown, child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+            // The column is given the item's own width so a wide label cannot widen it: before
+            // this, at 1.8x the outer FittedBox shrank the whole column, icon included, and the
+            // selected tab's glyph came out smaller and lower than the other four.
+            child: LayoutBuilder(builder: (context, itemBox) => SizedBox.expand(child: FittedBox(fit: BoxFit.scaleDown, child: SizedBox(width: itemBox.maxWidth, child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
               if (badgeBand) SizedBox(height: GlassNavBar._badgeBand, child: Center(child: badge ?? const SizedBox.shrink())),
               icon,
               const SizedBox(height: 3),
@@ -163,13 +166,19 @@ class _Item extends StatelessWidget {
               // sit on one baseline and a badge lands at the same height on any tab.
               // Only the selected tab draws text into it.
               const SizedBox(height: 3),
+              // The slot takes the item's full width and scales the label inside
+              // itself. Without the width the column is as wide as the label, and
+              // at 1.8x a wide word made the outer FittedBox shrink the whole
+              // column, icon included, so the selected icon came out smaller and
+              // sat lower than the other four.
               SizedBox(
                 height: MediaQuery.textScalerOf(context).scale(12) * 1.1,
+                width: double.infinity,
                 child: showLabel
                     ? FittedBox(fit: BoxFit.scaleDown, child: Text(item.label, textAlign: TextAlign.center, maxLines: 1, softWrap: false, style: TextStyle(fontSize: 12, height: 1.1, fontWeight: FontWeight.w700, color: color)))
                     : const SizedBox.shrink(),
               ),
-            ]))),
+            ]))))),
           ),
         ),
       ),

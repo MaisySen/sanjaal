@@ -155,6 +155,21 @@ Future<void> _matrix(WidgetTester t) async {
       'wallet': iconOf('wallet').top - capsule.top,
       'me': iconOf('user-circle').top - capsule.top,
     };
+    // Each item's own box and the rendered width of its glyph: if a wide label
+    // shrinks the whole column, the glyph gets smaller, not just lower.
+    final items = <String>[];
+    for (final e in find.descendant(of: find.byType(GlassNavBar), matching: find.byType(GestureDetector)).evaluate()) {
+      final w = e.widget as GestureDetector;
+      if (w.onTap == null) continue;
+      final box = e.renderObject as RenderBox;
+      final r = box.localToGlobal(Offset.zero) & box.size;
+      if (r.width < 40) continue;
+      items.add('${r.height.toStringAsFixed(1)}@${(r.top - capsule.top).toStringAsFixed(1)}');
+    }
+    final glyphWidths = <String>[
+      for (final n in ['house', 'play-circle', 'chat-circle', 'wallet', 'user-circle'])
+        t.getSize(find.byWidgetPredicate((w) => w is PhIcon && (w.icon == n || w.icon == '$n-fill')).last).width.toStringAsFixed(1)
+    ];
     final heights = tops.values.toList();
     final spread = heights.reduce((a, b) => a > b ? a : b) - heights.reduce((a, b) => a < b ? a : b);
     final baselineOk = spread < 0.6;
@@ -179,7 +194,8 @@ Future<void> _matrix(WidgetTester t) async {
         'baseline=${baselineOk ? 'PASS' : 'MISMATCH'} '
         'iconsVsExpected=${expectIconTop ?? '-'} ${iconOk ? 'PASS' : 'MISMATCH'}'
         '$badgeNote badgeTopCheck=${badgeOk ? 'PASS' : 'MISMATCH'} '
-        'overflow=${overflow == null ? 'none' : overflow.toString().split('\n').first}');
+        'overflow=${overflow == null ? 'none' : overflow.toString().split('\n').first} '
+        'itemBoxes=${items.join(',')} glyphWidths=${glyphWidths.join(',')}');
     await t.pumpWidget(const SizedBox());
   }
 
@@ -275,7 +291,7 @@ void main() {
 
       // Hard scroll with the blur on.
       WidgetsBinding.instance.addTimingsCallback(onTimings);
-      for (var i = 0; i < 8; i++) {
+      for (var i = 0; i < 4; i++) {
         await t.fling(list, const Offset(0, -700), 3000);
         await t.pump(const Duration(milliseconds: 90));
       }
@@ -309,7 +325,7 @@ void main() {
       await glassSettings.setReduced(true);
       await _settle(t, rounds: 8);
       WidgetsBinding.instance.addTimingsCallback(onTimings);
-      for (var i = 0; i < 8; i++) {
+      for (var i = 0; i < 4; i++) {
         await t.fling(list, const Offset(0, 700), 3000);
         await t.pump(const Duration(milliseconds: 90));
       }

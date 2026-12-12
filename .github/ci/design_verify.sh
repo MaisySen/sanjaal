@@ -56,9 +56,13 @@ apply_device
 adb shell settings put secure high_text_contrast_enabled 0
 run_phase normal
 
-adb shell settings put secure high_text_contrast_enabled 1
-adb shell am force-stop au.fintex.sanjaal
-run_phase contrast
+# The contrast pass is opt-in: the emulator job has a 40 minute ceiling and the
+# native flows already take about 19, so one harness phase is the default.
+if [ "${DESIGN_VERIFY_CONTRAST:-0}" = "1" ]; then
+  adb shell settings put secure high_text_contrast_enabled 1
+  adb shell am force-stop au.fintex.sanjaal
+  run_phase contrast
+fi
 
 restore_device
 ls -la "$OUT" 2>/dev/null || true

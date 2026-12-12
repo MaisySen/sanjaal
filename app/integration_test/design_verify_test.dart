@@ -334,10 +334,14 @@ void main() {
       // Same scroll with Reduce transparency on: the blur is the only difference.
       collecting = flatBuild;
       await glassSettings.setReduced(true);
+      // Same starting offset and the same direction as the blur pass, so the
+      // only difference between the two runs is the blur itself. Flinging back
+      // the other way measured different content and a different direction.
+      scrollPos.jumpTo(0);
       await _settle(t, rounds: 8);
       WidgetsBinding.instance.addTimingsCallback(onTimings);
       for (var i = 0; i < 4; i++) {
-        await t.fling(list, const Offset(0, 700), 3000);
+        await t.fling(list, const Offset(0, -700), 3000);
         await t.pump(const Duration(milliseconds: 90));
       }
       await t.pump(const Duration(milliseconds: 300));
@@ -357,6 +361,65 @@ void main() {
       expect(scrolled, isTrue,
           reason: 'the chats list never scrolled (offset ${scrollBefore.toStringAsFixed(1)} of ${scrollMax.toStringAsFixed(1)}), '
               'so the bar was measured over a still page');
+
+      // The compact bar only exists below the large-text threshold
+      // (collapsed = compact && !largeText), so at 1.8x it can never appear.
+      // Measure it here at normal text on a 393 wide screen instead.
+      t.view.physicalSize = const Size(393, 844);
+      t.view.devicePixelRatio = 1;
+      await t.pumpWidget(RepaintBoundary(
+        key: rootKey,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: buildTheme(Brightness.light, fontFamily: 'Roboto'),
+          builder: (c, w) => MediaQuery(
+            data: MediaQuery.of(c).copyWith(textScaler: const TextScaler.linear(1.0)),
+            child: w!,
+          ),
+          home: HomeShell(session: s),
+        ),
+      ));
+      await _settle(t, rounds: 12);
+      await t.tap(find.byTooltip('Chats'));
+      await _settle(t, rounds: 10);
+      await _until(t, find.byType(ChatsPage));
+      await _settle(t, rounds: 10);
+      final compactList = _verticalList(t);
+      final compactPos = t.state<ScrollableState>(compactList).position;
+      final compactBefore = compactPos.pixels;
+      for (var i = 0; i < 4; i++) {
+        await t.fling(compactList, const Offset(0, -700), 3000);
+        await t.pump(const Duration(milliseconds: 90));
+      }
+      await t.pump(const Duration(milliseconds: 400));
+      await _settle(t, rounds: 6);
+      final compactAfter = compactPos.pixels;
+      final compactBarRect = t.getRect(find.byType(GlassNavBar));
+      final compactCapsule = t.getRect(find
+          .descendant(of: find.byType(GlassNavBar), matching: find.byType(GlassSurface))
+          .first);
+      final compactOverflow = t.takeException();
+      final compactBadgeFinder = find.descendant(of: find.byType(GlassNavBar), matching: find.byType(Badge));
+      final compactBadge =
+          compactBadgeFinder.evaluate().isEmpty ? null : t.getRect(compactBadgeFinder);
+      Rect compactIcon(String name) => t.getRect(find.byWidgetPredicate(
+          (w) => w is PhIcon && (w.icon == name || w.icon == '$name-fill')).last);
+      final chatsGlyph = compactIcon('chat-circle');
+      // ignore: avoid_print
+      print('DESIGN_VERIFY compact barHeight=${compactBarRect.height.toStringAsFixed(1)} '
+          'capsule=${compactCapsule.height.toStringAsFixed(1)} top=${compactCapsule.top.toStringAsFixed(1)} '
+          'scrolled=${(compactAfter - compactBefore).abs() > 1} '
+          'offset=${compactBefore.toStringAsFixed(1)}..${compactAfter.toStringAsFixed(1)} '
+          'icons home=${(compactIcon('house').top - compactCapsule.top).toStringAsFixed(1)} '
+          'reels=${(compactIcon('play-circle').top - compactCapsule.top).toStringAsFixed(1)} '
+          'chats=${(chatsGlyph.top - compactCapsule.top).toStringAsFixed(1)} '
+          'wallet=${(compactIcon('wallet').top - compactCapsule.top).toStringAsFixed(1)} '
+          'me=${(compactIcon('user-circle').top - compactCapsule.top).toStringAsFixed(1)} '
+          'badge=${compactBadge == null ? 'none' : '${compactBadge.width.toStringAsFixed(1)}x${compactBadge.height.toStringAsFixed(1)} top=${compactBadge.top.toStringAsFixed(1)} rim=${(compactBadge.top - compactCapsule.top).toStringAsFixed(1)} overlapsIcon=${compactBadge.overlaps(chatsGlyph)}'} '
+          'overflow=${compactOverflow == null ? 'none' : compactOverflow.toString().split('\n').first}');
+      await _shot(t, rootKey, 'compact-393-normal-scrolled-badge12');
+      expect(compactBarRect.height < 100, isTrue,
+          reason: 'the bar did not compact at normal text: height ${compactBarRect.height.toStringAsFixed(1)}');
 
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 1));

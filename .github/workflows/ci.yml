@@ -385,7 +385,9 @@ jobs:
   emulator:
     if: github.ref != 'refs/heads/timing-connector-candidate' && github.ref != 'refs/heads/read-reduction-on-v43'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # Verification branches run two harness phases after the native flows, so they
+    # need more than the 40 minutes one phase needed.
+    timeout-minutes: ${{ startsWith(github.ref, 'refs/heads/ci/') && 55 || 40 }}
     permissions:
       contents: write
     steps:

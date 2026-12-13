@@ -56,6 +56,20 @@ run_phase() {
     --keep-app-running \
     --dart-define=DESIGN_PHASE="$phase" > "$log" 2>&1
   code=$?
+  # The second phase on a long-lived emulator sometimes fails to attach at all
+  # ("Application failed to start", "The log reader stopped unexpectedly"), which
+  # is the tool losing the device, not the test failing. One retry, after a
+  # force-stop, is enough to tell the two apart.
+  if [ $code -ne 0 ] && grep -qE 'Application failed to start|log reader stopped unexpectedly|Error waiting for a debug connection' "$log"; then
+    echo "::warning title=design verify $phase::drive could not attach, retrying once"
+    adb shell am force-stop au.fintex.sanjaal
+    sleep 5
+    timeout 900 flutter drive --driver=test_driver/integration_test.dart \
+      --target=integration_test/design_verify_test.dart --no-pub \
+      --keep-app-running \
+      --dart-define=DESIGN_PHASE="$phase" > "$log" 2>&1
+    code=$?
+  fi
   grep -E 'DESIGN_VERIFY' "$log" || echo "::error title=design verify $phase::no DESIGN_VERIFY lines were printed"
   # The numbers as annotations as well, so a green run is readable without
   # the job log. GitHub caps warnings per step, so only the lines that matter.

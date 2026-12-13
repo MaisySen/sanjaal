@@ -102,6 +102,17 @@ String _badgeNote(WidgetTester t, Rect capsule) {
       'rim=${(b.top - capsule.top).toStringAsFixed(1)} $countNote';
 }
 
+Future<List<int>> _frameBytes(WidgetTester t, GlobalKey key) async {
+  List<int>? out;
+  await t.runAsync(() async {
+    final boundary = key.currentContext!.findRenderObject() as RenderRepaintBoundary;
+    final image = await boundary.toImage(pixelRatio: 2);
+    final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    out = data!.buffer.asUint8List().toList();
+  });
+  return out!;
+}
+
 Future<void> _shot(WidgetTester t, GlobalKey key, String name) async {
   await t.runAsync(() async {
     final boundary = key.currentContext!.findRenderObject() as RenderRepaintBoundary;
@@ -415,6 +426,7 @@ void main() {
       print('DESIGN_VERIFY transparency avatarBehind=${avatarOffset >= 0} offset=${avatarOffset.toStringAsFixed(1)} '
           'capsule=${reducedCapsule.height.toStringAsFixed(1)} ${_badgeNote(t, reducedCapsule)}');
       await _shot(t, rootKey, 'transparency-blur');
+      final blurPixels = await _frameBytes(t, rootKey);
       await glassSettings.setReduced(true);
       await _settle(t, rounds: 6);
       final opaqueCapsule = t.getRect(capsuleFinder);
@@ -422,6 +434,18 @@ void main() {
       print('DESIGN_VERIFY transparencyOpaque capsule=${opaqueCapsule.height.toStringAsFixed(1)} '
           'capsuleTop=${(opaqueCapsule.top - reducedCapsule.top).toStringAsFixed(1)} ${_badgeNote(t, opaqueCapsule)}');
       await _shot(t, rootKey, 'transparency-opaque');
+      final opaquePixels = await _frameBytes(t, rootKey);
+      var differing = 0;
+      var total = 0;
+      final shortest = blurPixels.length < opaquePixels.length ? blurPixels.length : opaquePixels.length;
+      for (var i = 0; i < shortest; i++) {
+        final d = (blurPixels[i] - opaquePixels[i]).abs();
+        if (d > 0) differing++;
+        total += d;
+      }
+      // ignore: avoid_print
+      print('DESIGN_VERIFY transparencyPixels differing=$differing of $shortest '
+          'meanAbs=${(shortest == 0 ? 0 : total / shortest).toStringAsFixed(3)}');
       await glassSettings.setReduced(false);
       await _settle(t, rounds: 6);
 
@@ -448,12 +472,12 @@ void main() {
       if (!highContrast) {
       barState('count12');
       unreadNow = 3;
-      await t.runAsync(() => Future<void>.delayed(const Duration(seconds: 31)));
+      await t.pump(const Duration(seconds: 31));
       await _settle(t, rounds: 10);
       barState('count3');
       await _shot(t, rootKey, 'count3');
       unreadNow = 0;
-      await t.runAsync(() => Future<void>.delayed(const Duration(seconds: 31)));
+      await t.pump(const Duration(seconds: 31));
       await _settle(t, rounds: 10);
       barState('count0');
       await _shot(t, rootKey, 'count0');

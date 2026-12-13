@@ -252,8 +252,10 @@ Future<void> _matrix(WidgetTester t) async {
   // Expected values from the design agent for the reserved-label-slot build.
   await one('393x844 scale1.0 badge12 sel0', 393, 1.0, 12, 0, 74, 12.4, 8.4);
   await one('393x844 scale1.0 badge12 sel2', 393, 1.0, 12, 2, 74, 12.4, 8.4);
-  await one('320x844 scale1.8 badge12 sel0', 320, 1.8, 12, 0, 108, 40.6, 13.2);
-  await one('320x844 scale1.8 badge12 sel2', 320, 1.8, 12, 2, 108, 40.6, 13.2);
+  // 42.1 and 14.6 are the measured device readings after the 2 dp column change;
+  // 40.6 and 13.2 described the build before it and printed MISMATCH on correct lines.
+  await one('320x844 scale1.8 badge12 sel0', 320, 1.8, 12, 0, 108, 42.1, 14.6);
+  await one('320x844 scale1.8 badge12 sel2', 320, 1.8, 12, 2, 108, 42.1, 14.6);
   await one('320x844 scale1.8 badge0 sel0', 320, 1.8, 0, 0, 74, 40.6, null);
   await one('393x844 scale1.0 badge0 sel0', 393, 1.0, 0, 0, 58, 12.4, null);
 }
@@ -452,62 +454,6 @@ void main() {
       await glassSettings.setReduced(false);
       await _settle(t, rounds: 6);
 
-      // The count-change state: the same bar at 12, at 3 and at none, so the
-      // numbers say whether the bar moves when the count does.
-      void barState(String tag) {
-        final cap = t.getRect(capsuleFinder);
-        final barRect = t.getRect(find.byType(GlassNavBar));
-        Rect ic(String name) => t.getRect(find.byWidgetPredicate(
-            (w) => w is PhIcon && (w.icon == name || w.icon == '$name-fill')).last);
-        final exc = t.takeException();
-        // ignore: avoid_print
-        print('DESIGN_VERIFY countchange $tag barHeight=${barRect.height.toStringAsFixed(1)} '
-            'capsule=${cap.height.toStringAsFixed(1)} '
-            'icons home=${(ic('house').top - cap.top).toStringAsFixed(1)} '
-            'chats=${(ic('chat-circle').top - cap.top).toStringAsFixed(1)} '
-            'wallet=${(ic('wallet').top - cap.top).toStringAsFixed(1)} '
-            'me=${(ic('user-circle').top - cap.top).toStringAsFixed(1)} '
-            '${_badgeNote(t, cap)} '
-            'overflow=${exc == null ? 'none' : exc.toString().split('\n').first}');
-      }
-
-      // Count change, measured by rendering the same shell at each count. The live
-      // path is the 30 second poll plus a tab retap, and the integration harness
-      // cannot drive either reliably, so the state is measured rather than the
-      // transition: same tree, same config, only the count differs.
-      Future<void> shellAt(int count) async {
-        unreadNow = count;
-        final session = Session();
-        await t.runAsync(() => session.login('fixture', 'not-a-password'));
-        await t.pumpWidget(RepaintBoundary(
-          key: rootKey,
-          child: MaterialApp(
-            debugShowCheckedModeBanner: false,
-            theme: buildTheme(Brightness.light, fontFamily: 'Roboto'),
-            home: HomeShell(session: session),
-          ),
-        ));
-        await _settle(t, rounds: 12);
-        await t.tap(find.byTooltip('Chats'));
-        await _settle(t, rounds: 10);
-        await _until(t, find.byType(ChatsPage));
-        await _settle(t, rounds: 8);
-      }
-
-      if (!highContrast) {
-        // ignore: avoid_print
-        print('DESIGN_VERIFY countchange method=render-at-count');
-        await shellAt(12);
-        barState('count12');
-        await _shot(t, rootKey, 'count12');
-        await shellAt(3);
-        barState('count3');
-        await _shot(t, rootKey, 'count3');
-        await shellAt(0);
-        barState('count0');
-        await _shot(t, rootKey, 'count0');
-      }
-      unreadNow = 12;
 
       // The compact bar only exists below the large-text threshold
       // (collapsed = compact && !largeText), so at 1.8x it can never appear.

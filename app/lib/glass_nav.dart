@@ -32,6 +32,11 @@ class GlassNavBar extends StatelessWidget {
   /// Room a badge gets above the icons so it can never touch the capsule rim.
   /// At normal text the badge keeps its seat on the icon's corner and the bar
   /// gains this much headroom; at large text it gets a band of its own.
+  ///
+  /// Both are reserved whether or not a count exists. Reserving them only when a
+  /// badge was present made the bar grow 16 dp at normal text and 34 dp at large
+  /// text the moment a message arrived, which reflowed the list under it. One
+  /// height per text scale is worth the empty space.
   static const double _badgeHeadroom = 16;
   static const double _badgeBand = 34;
 
@@ -42,16 +47,16 @@ class GlassNavBar extends StatelessWidget {
   static double _badgeRoom(BuildContext context) => _largeText(context) ? _badgeBand : _badgeHeadroom;
 
   /// Height the capsule needs for icons plus the selected label at this text scale,
-  /// plus badge room whenever any tab carries a count.
-  static double _barHeight(BuildContext context, {bool badge = false}) =>
-      (_largeText(context) ? 74.0 : 58.0) + (badge ? _badgeRoom(context) : 0);
+  /// plus badge room, which is always included so the height never depends on state.
+  static double _barHeight(BuildContext context) =>
+      (_largeText(context) ? 74.0 : 58.0) + _badgeRoom(context);
 
   /// Space content must leave so nothing hides behind the floating bar: the
   /// capsule, its 8 px lift, a 16 px gap, and the system bottom inset. It always
   /// includes badge room, since an unread count can appear at any time without
   /// the page rebuilding its padding.
   static double contentInset(BuildContext context) =>
-      _barHeight(context, badge: true) + 8 + 16 + MediaQuery.viewPaddingOf(context).bottom;
+      _barHeight(context) + 8 + 16 + MediaQuery.viewPaddingOf(context).bottom;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(listenable: glassSettings, builder: (context, _) {
@@ -61,11 +66,12 @@ class GlassNavBar extends StatelessWidget {
     final collapsed = compact && !MediaQuery.of(context).accessibleNavigation && !largeText;
     // Large text gives the badge its own band above the icons; at normal text it
     // keeps Material's corner placement on the icon, inside the headroom above.
-    final hasBadge = items.any((item) => item.badge > 0);
-    final badgeBand = largeText && hasBadge;
+    // The band is reserved at large text whether or not a count exists, so the
+    // bar's height never depends on state.
+    final badgeBand = largeText;
     final bar = AnimatedContainer(
       duration: largeText ? Duration.zero : SanjaalMotion.of(context, SanjaalMotion.micro),
-      height: collapsed ? 50 : _barHeight(context, badge: hasBadge),
+      height: collapsed ? 50 : _barHeight(context),
       decoration: BoxDecoration(
         color: scheme.surface.withValues(alpha: scheme.brightness == Brightness.dark ? .38 : .30),
         borderRadius: BorderRadius.circular(26),

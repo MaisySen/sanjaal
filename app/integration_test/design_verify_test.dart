@@ -260,7 +260,8 @@ Future<void> _matrix(WidgetTester t) async {
   // expected to sit exactly where the badge-present one does: 74.0 capsule,
   // glyph tops 42.1, against 8.1 and a 74.0 capsule before the reservation.
   await one('320x844 scale1.8 badge0 sel0', 320, 1.8, 0, 0, 108, 42.1, null);
-  await one('393x844 scale1.0 badge0 sel0', 393, 1.0, 0, 0, 58, 12.4, null);
+  // Reserved room: the badge-absent capsule is 74.0 at 393 normal now, not 58.0.
+  await one('393x844 scale1.0 badge0 sel0', 393, 1.0, 0, 0, 74, 12.4, null);
 }
 
 void main() {

@@ -256,7 +256,10 @@ Future<void> _matrix(WidgetTester t) async {
   // 40.6 and 13.2 described the build before it and printed MISMATCH on correct lines.
   await one('320x844 scale1.8 badge12 sel0', 320, 1.8, 12, 0, 108, 42.1, 14.6);
   await one('320x844 scale1.8 badge12 sel2', 320, 1.8, 12, 2, 108, 42.1, 14.6);
-  await one('320x844 scale1.8 badge0 sel0', 320, 1.8, 0, 0, 74, 40.6, null);
+  // The badge room is reserved unconditionally now, so the badge-absent row is
+  // expected to sit exactly where the badge-present one does: 74.0 capsule,
+  // glyph tops 42.1, against 8.1 and a 74.0 capsule before the reservation.
+  await one('320x844 scale1.8 badge0 sel0', 320, 1.8, 0, 0, 108, 42.1, null);
   await one('393x844 scale1.0 badge0 sel0', 393, 1.0, 0, 0, 58, 12.4, null);
 }
 

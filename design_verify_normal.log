@@ -1,0 +1,77 @@
+Running Gradle task 'assembleDebug'...                          
+WARNING: Your app uses the following plugins that apply Kotlin Gradle Plugin (KGP): flutter_web_auth_2, flutter_webrtc, livekit_client, photo_manager, record_android
+Future versions of Flutter will fail to build if your app uses plugins that apply KGP.
+
+Please check the changelogs of these plugins and upgrade to a version that supports Built-in Kotlin.
+If no such version exists, report the issue to the plugin. If necessary, here is a guide on filing
+an issue against a plugin: https://docs.flutter.dev/release/breaking-changes/migrate-to-built-in-kotlin/for-app-developers#report-incompatible-kotlin-gradle-plugin-usage-to-plugin-authors
+
+If you are a plugin author, please migrate your plugin to Built-in Kotlin using this guide: https://docs.flutter.dev/release/breaking-changes/migrate-to-built-in-kotlin/for-plugin-authors
+Running Gradle task 'assembleDebug'...                             54.5s
+✓ Built build/app/outputs/flutter-apk/app-debug.apk
+Installing build/app/outputs/flutter-apk/app-debug.apk...        1,614ms
+I/flutter ( 9494): [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+D/FlutterRenderer( 9494): Width is zero. 0,0
+D/FlutterRenderer( 9494): Width is zero. 0,0
+D/FlutterJNI( 9494): Sending viewport metrics to the engine.
+D/FlutterJNI( 9494): Sending viewport metrics to the engine.
+VMServiceFlutterDriver: Connecting to Flutter application at http://127.0.0.1:42033/fqxlWiRMtoA=/
+VMServiceFlutterDriver: Isolate found with number: 4371814831254879
+VMServiceFlutterDriver: Isolate 4371814831254879 is runnable.
+VMServiceFlutterDriver: Isolate is paused at start.
+VMServiceFlutterDriver: Attempting to resume isolate
+I/flutter ( 9494): 00:00 +0: bar heights against the design expectations
+VMServiceFlutterDriver: Connected to Flutter application.
+I/Choreographer( 9494): Skipped 38 frames!  The application may be doing too much work on its main thread.
+I/OpenGLRenderer( 9494): Davey! duration=821ms; Flags=1, FrameTimelineVsyncId=64508, IntendedVsync=1158397215745, Vsync=1159030549053, InputEventId=0, HandleInputStart=1159040378330, AnimationStart=1159040382448, PerformTraversalsStart=1159040385654, DrawStart=1159041945985, FrameDeadline=1158413882411, FrameInterval=1159040131159, FrameStartTime=16666666, SyncQueued=1159042475423, SyncStart=1159042689802, IssueDrawCommandsStart=1159042996815, SwapBuffers=1159098405292, FrameCompleted=1159218636709, DequeueBufferDuration=539287, QueueBufferDuration=13983350, GpuCompleted=1159218036820, SwapBuffersCompleted=1159218636709, DisplayPresentTime=0, CommandSubmissionCompleted=1159098405292, 
+D/FlutterJNI( 9494): Sending viewport metrics to the engine.
+I/flutter ( 9494): DESIGN_VERIFY matrix 393x844 scale1.0 badge12 sel0 capsule=74.0 expected=74.0 PASS icons home=13.4 reels=13.4 chats=13.4 wallet=13.4 me=13.4 spread=0.0 baseline=PASS iconsVsExpected=12.4 PASS badgeTop=9.4 expectedBadgeTop=8.4 pill=20.7x16.0 pillBottom=25.4 pill=20.7x16.0 rim=9.4 countFont=11.0 countBox=12.7x16.0 badgeTopCheck=PASS overflow=none itemBoxes=73.0@0.5,73.0@0.5,73.0@0.5,73.0@0.5,73.0@0.5 glyphWidths=26.0,26.0,26.0,26.0,26.0
+I/flutter ( 9494): DESIGN_VERIFY matrix 393x844 scale1.0 badge12 sel2 capsule=74.0 expected=74.0 PASS icons home=13.4 reels=13.4 chats=13.4 wallet=13.4 me=13.4 spread=0.0 baseline=PASS iconsVsExpected=12.4 PASS badgeTop=9.4 expectedBadgeTop=8.4 pill=20.7x16.0 pillBottom=25.4 pill=20.7x16.0 rim=9.4 countFont=11.0 countBox=12.7x16.0 badgeTopCheck=PASS overflow=none itemBoxes=73.0@0.5,73.0@0.5,73.0@0.5,73.0@0.5,73.0@0.5 glyphWidths=26.0,26.0,26.0,26.0,26.0
+I/flutter ( 9494): DESIGN_VERIFY matrix 320x844 scale1.8 badge12 sel0 capsule=108.0 expected=108.0 PASS icons home=42.1 reels=42.1 chats=42.1 wallet=42.1 me=42.1 spread=0.0 baseline=PASS iconsVsExpected=42.1 PASS badgeTop=14.6 expectedBadgeTop=14.6 pill=24.4x21.0 pillBottom=35.6 pill=24.4x21.0 rim=14.6 countFont=11.0 countBox=16.4x21.0 badgeTopCheck=PASS overflow=none itemBoxes=107.0@0.5,107.0@0.5,107.0@0.5,107.0@0.5,107.0@0.5 glyphWidths=26.0,26.0,26.0,26.0,26.0
+D/ProfileInstaller( 9494): Installing profile for au.fintex.sanjaal
+I/flutter ( 9494): DESIGN_VERIFY matrix 320x844 scale1.8 badge12 sel2 capsule=108.0 expected=108.0 PASS icons home=42.1 reels=42.1 chats=42.1 wallet=42.1 me=42.1 spread=0.0 baseline=PASS iconsVsExpected=42.1 PASS badgeTop=14.6 expectedBadgeTop=14.6 pill=24.4x21.0 pillBottom=35.6 pill=24.4x21.0 rim=14.6 countFont=11.0 countBox=16.4x21.0 badgeTopCheck=PASS overflow=none itemBoxes=107.0@0.5,107.0@0.5,107.0@0.5,107.0@0.5,107.0@0.5 glyphWidths=26.0,26.0,26.0,26.0,26.0
+I/flutter ( 9494): DESIGN_VERIFY matrix 320x844 scale1.8 badge0 sel0 capsule=108.0 expected=108.0 PASS icons home=42.1 reels=42.1 chats=42.1 wallet=42.1 me=42.1 spread=0.0 baseline=PASS iconsVsExpected=42.1 PASS badgeTopCheck=PASS overflow=none itemBoxes=107.0@0.5,107.0@0.5,107.0@0.5,107.0@0.5,107.0@0.5 glyphWidths=26.0,26.0,26.0,26.0,26.0
+I/flutter ( 9494): DESIGN_VERIFY matrix 393x844 scale1.0 badge0 sel0 capsule=74.0 expected=74.0 PASS icons home=13.4 reels=13.4 chats=13.4 wallet=13.4 me=13.4 spread=0.0 baseline=PASS iconsVsExpected=12.4 PASS badgeTopCheck=PASS overflow=none itemBoxes=73.0@0.5,73.0@0.5,73.0@0.5,73.0@0.5,73.0@0.5 glyphWidths=26.0,26.0,26.0,26.0,26.0
+I/flutter ( 9494): 00:04 +1: v4 bar over scrolling chats at 320dp 1.8x
+D/EGL_emulation( 9494): app_time_stats: avg=388.45ms min=0.91ms max=3139.78ms count=11
+D/CompatibilityChangeReporter( 9494): Compat change id reported: 183155436; UID 10197; state: ENABLED
+I/FirebaseApp( 9494): Device unlocked: initializing all Firebase APIs for app [DEFAULT]
+D/TrafficStats( 9494): tagSocket(142) with statsTag=0x8001, statsUid=-1
+VMServiceFlutterDriver: request_data message is taking a long time to complete...
+D/FlutterJNI( 9494): Sending viewport metrics to the engine.
+D/EGL_emulation( 9494): app_time_stats: avg=217.33ms min=144.52ms max=392.56ms count=5
+I/flutter ( 9494): DESIGN_VERIFY device 320x844dp scale=21.6 highContrast=false reduced=false disableAnimations=false
+D/EGL_emulation( 9494): app_time_stats: avg=151.26ms min=149.11ms max=158.19ms count=7
+D/EGL_emulation( 9494): app_time_stats: avg=170.92ms min=59.01ms max=295.23ms count=6
+D/EGL_emulation( 9494): app_time_stats: avg=154.50ms min=149.26ms max=165.28ms count=7
+D/EGL_emulation( 9494): app_time_stats: avg=150.12ms min=149.48ms max=150.82ms count=7
+I/flutter ( 9494): DESIGN_VERIFY deviceIcons capsuleTop=720.0 home=42.1 reels=42.1 chats=42.1 wallet=42.1 me=42.1 overflow=none
+I/flutter ( 9494): DESIGN_VERIFY badge12 badge=24.4x21.0 top=734.6 bottom=755.6 capsuleTop=720.0 capsuleLeft=14.0 capsuleRight=306.0 capsuleBottom=828.0 barHeight=124.0 rimClearanceTop=14.6 badgeToIconGap=6.5 badgeOverlapsIcon=false
+I/flutter ( 9494): DESIGN_VERIFY shot chats-expanded-badge12 /storage/emulated/0/Android/data/au.fintex.sanjaal/files/design_verify/chats-expanded-badge12.png 640x1688
+D/EGL_emulation( 9494): app_time_stats: avg=167.42ms min=38.90ms max=573.85ms count=6
+D/EGL_emulation( 9494): app_time_stats: avg=45.02ms min=34.58ms max=69.92ms count=23
+D/EGL_emulation( 9494): app_time_stats: avg=40.40ms min=33.51ms max=56.37ms count=24
+D/EGL_emulation( 9494): app_time_stats: avg=39.71ms min=31.72ms max=52.55ms count=24
+I/flutter ( 9494): DESIGN_VERIFY shot chats-scrolling-compact-badge12 /storage/emulated/0/Android/data/au.fintex.sanjaal/files/design_verify/chats-scrolling-compact-badge12.png 640x1688
+I/flutter ( 9494): DESIGN_VERIFY scrolling barHeight=124.0 badge=734.6..755.6 scrolled=true offset=0.0..2786.0 max=3614.3
+D/EGL_emulation( 9494): app_time_stats: avg=96.52ms min=33.84ms max=857.60ms count=18
+D/EGL_emulation( 9494): app_time_stats: avg=58.28ms min=9.76ms max=151.54ms count=17
+D/EGL_emulation( 9494): app_time_stats: avg=18.94ms min=8.19ms max=57.17ms count=47
+D/EGL_emulation( 9494): app_time_stats: avg=16.85ms min=7.55ms max=41.55ms count=51
+I/flutter ( 9494): DESIGN_VERIFY shot chats-reduced-transparency /storage/emulated/0/Android/data/au.fintex.sanjaal/files/design_verify/chats-reduced-transparency.png 640x1688
+D/EGL_emulation( 9494): app_time_stats: avg=164.24ms min=9.63ms max=317.31ms count=6
+I/flutter ( 9494): DESIGN_VERIFY blur build frames=92 p50=1.84ms p90=24.28ms p99=33.20ms max=63.56ms over16.7=14 | raster frames=92 p50=39.70ms p90=44.24ms p99=65.27ms max=140.08ms over16.7=92
+I/flutter ( 9494): DESIGN_VERIFY noBlur build frames=111 p50=0.47ms p90=8.32ms p99=11.66ms max=12.05ms over16.7=0 | raster frames=111 p50=14.81ms p90=18.81ms p99=26.55ms max=51.03ms over16.7=28
+I/flutter ( 9494): DESIGN_VERIFY transparency avatarBehind=true offset=2786.0 capsule=108.0 disableAnimations=false pill=24.4x21.0 rim=14.6 countFont=11.0 countBox=16.4x21.0
+I/flutter ( 9494): DESIGN_VERIFY shot transparency-blur /storage/emulated/0/Android/data/au.fintex.sanjaal/files/design_verify/transparency-blur.png 640x1688
+D/EGL_emulation( 9494): app_time_stats: avg=213.67ms min=147.86ms max=560.85ms count=7
+I/flutter ( 9494): DESIGN_VERIFY transparencyOpaque capsule=108.0 capsuleTop=0.0 pill=24.4x21.0 rim=14.6 countFont=11.0 countBox=16.4x21.0
+I/flutter ( 9494): DESIGN_VERIFY shot transparency-opaque /storage/emulated/0/Android/data/au.fintex.sanjaal/files/design_verify/transparency-opaque.png 640x1688
+I/flutter ( 9494): DESIGN_VERIFY transparencyPixels differing=777698 of 4321280 meanAbs=2.992
+D/EGL_emulation( 9494): app_time_stats: avg=199.69ms min=149.46ms max=442.10ms count=6
+I/flutter ( 9494): DESIGN_VERIFY compact barHeight=66.0 capsule=50.0 top=778.0 scrolled=true offset=2786.0..2925.0 icons home=5.5 reels=5.5 chats=5.5 wallet=5.5 me=5.5 pill=20.7x16.0 rim=5.5 countFont=11.0 countBox=12.7x16.0 badgeTop=783.5 overlapsIcon=true overflow=none
+I/flutter ( 9494): DESIGN_VERIFY shot compact-393-normal-scrolled-badge12 /storage/emulated/0/Android/data/au.fintex.sanjaal/files/design_verify/compact-393-normal-scrolled-badge12.png 786x1688
+I/flutter ( 9494): 00:33 +2: (tearDownAll)
+I/flutter ( 9494): 00:33 +3: All tests passed!
+All tests passed.
+Leaving the application running.

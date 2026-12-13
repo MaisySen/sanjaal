@@ -53,12 +53,20 @@ next pass; nothing here changes a gesture or a transition that did not already e
 - The bar keeps `extendBody: true`, so content scrolls under it and the blur samples that content. The
   proof renders show rows passing behind the capsule in normal, large-text, reduced-transparency and
   increased-contrast states.
-- Badge room is conditional on a count existing, not on text size alone. At normal text the capsule gains
-  16 dp of headroom (`_badgeHeadroom`) and the badge keeps its seat on the icon's top-right corner, which
-  puts its top edge 9.4 dp below the capsule rim at 393 normal (14.6 at 1.8x) instead of across it. At large text the badge gets its own
-  34 dp band above the icon (`_badgeBand`) and is centred in it, so it has margin above and below at any
-  scale. The count itself stops scaling at 1.3x (`_badgeScaleCap`): letting it scale to 1.8x made the pill
-  fill the whole band, which is what made it read as clipped. No badge means no extra height.
+- Badge room is reserved unconditionally, so the bar has one height per text scale whether or not a count
+  exists. At normal text the capsule carries 16 dp of headroom (`_badgeHeadroom`) and the badge keeps its
+  seat on the icon's top-right corner, which puts its top edge 9.4 dp below the capsule rim at 393 normal
+  (14.6 at 1.8x) instead of across it. At large text the badge gets its own 34 dp band above the icon
+  (`_badgeBand`) and is centred in it, so it has margin above and below at any scale. The count itself
+  stops scaling at 1.3x (`_badgeScaleCap`): letting it scale to 1.8x made the pill fill the whole band,
+  which is what made it read as clipped.
+- **Decided 13 Dec: that room is always reserved.** It used to appear only when a count existed, so the
+  bar grew 16 dp at normal text and 34 dp at 1.8x the moment a message arrived, and the list reflowed
+  under it. Measured on one build: 393 normal capsule 74.0 with a count and 58.0 without, glyph tops 12.4
+  against 5.5; 1.8x capsule 108.0 against 74.0, glyph tops 42.1 against 8.1. A bar that changes height when
+  a message lands reads as cheap however good the material is, and a height that does not depend on state
+  is the property that matters. The badge-absent rows are expected to measure 12.4 and 42.1 once this
+  lands; if they do not, the reservation is wrong.
 - `contentInset` is computed from `_barHeight` with badge room always included plus the bar's 8 dp lift, a
   16 dp gap and the system inset, so a badge appearing while the list is scrolled cannot hide the last row
   and the list does not jump when the count changes.

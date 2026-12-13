@@ -12,6 +12,15 @@ apply_device() {
   adb shell wm size 320x844
   adb shell wm density 160
   adb shell settings put system font_scale 1.8
+  # Flutter reports disableAnimations from the platform animator scale, and the
+  # glass surface falls back to an opaque paint when it is set. Zero difference
+  # between the transparency pair could mean the blur was never painted at all,
+  # so the scales are pinned to 1 for the verification phase and the value is
+  # printed in the log.
+  adb shell settings put global window_animation_scale 1
+  adb shell settings put global transition_animation_scale 1
+  adb shell settings put global animator_duration_scale 1
+  adb shell settings get global animator_duration_scale
   adb shell am force-stop au.fintex.sanjaal
 }
 

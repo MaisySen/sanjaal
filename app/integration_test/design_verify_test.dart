@@ -300,7 +300,8 @@ void main() {
       final view = t.view.physicalSize / t.view.devicePixelRatio;
       // ignore: avoid_print
       print('DESIGN_VERIFY device ${view.width.toStringAsFixed(0)}x${view.height.toStringAsFixed(0)}dp '
-          'scale=${scaler.scale(12)} highContrast=$highContrast reduced=${glassSettings.reduced}');
+          'scale=${scaler.scale(12)} highContrast=$highContrast reduced=${glassSettings.reduced} '
+          'disableAnimations=${MediaQuery.disableAnimationsOf(t.element(find.byType(GlassNavBar)))}');
 
       // Chats, with 12 unread on the bar.
       await t.tap(find.byTooltip('Chats'));
@@ -424,7 +425,9 @@ void main() {
       final reducedCapsule = t.getRect(capsuleFinder);
       // ignore: avoid_print
       print('DESIGN_VERIFY transparency avatarBehind=${avatarOffset >= 0} offset=${avatarOffset.toStringAsFixed(1)} '
-          'capsule=${reducedCapsule.height.toStringAsFixed(1)} ${_badgeNote(t, reducedCapsule)}');
+          'capsule=${reducedCapsule.height.toStringAsFixed(1)} '
+          'disableAnimations=${MediaQuery.disableAnimationsOf(t.element(find.byType(GlassNavBar)))} '
+          '${_badgeNote(t, reducedCapsule)}');
       await _shot(t, rootKey, 'transparency-blur');
       final blurPixels = await _frameBytes(t, rootKey);
       await glassSettings.setReduced(true);

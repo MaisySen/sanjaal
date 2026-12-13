@@ -449,9 +449,8 @@ void main() {
       await glassSettings.setReduced(false);
       await _settle(t, rounds: 6);
 
-      // The count-change state, live and without pausing the app: the badge number
-      // changes under the same bar, and the bar must not move. The poll interval is
-      // 30 seconds, so each change waits for one poll rather than forcing a rebuild.
+      // The count-change state: the same bar at 12, at 3 and at none, so the
+      // numbers say whether the bar moves when the count does.
       void barState(String tag) {
         final cap = t.getRect(capsuleFinder);
         final barRect = t.getRect(find.byType(GlassNavBar));
@@ -469,20 +468,43 @@ void main() {
             'overflow=${exc == null ? 'none' : exc.toString().split('\n').first}');
       }
 
-      if (!highContrast) {
-      barState('count12');
-      unreadNow = 3;
-      await t.pump(const Duration(seconds: 31));
-      await _settle(t, rounds: 10);
-      barState('count3');
-      await _shot(t, rootKey, 'count3');
-      unreadNow = 0;
-      await t.pump(const Duration(seconds: 31));
-      await _settle(t, rounds: 10);
-      barState('count0');
-      await _shot(t, rootKey, 'count0');
-      unreadNow = 12;
+      // Count change, measured by rendering the same shell at each count. The live
+      // path is the 30 second poll plus a tab retap, and the integration harness
+      // cannot drive either reliably, so the state is measured rather than the
+      // transition: same tree, same config, only the count differs.
+      Future<void> shellAt(int count) async {
+        unreadNow = count;
+        final session = Session();
+        await t.runAsync(() => session.login('fixture', 'not-a-password'));
+        await t.pumpWidget(RepaintBoundary(
+          key: rootKey,
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: buildTheme(Brightness.light, fontFamily: 'Roboto'),
+            home: HomeShell(session: session),
+          ),
+        ));
+        await _settle(t, rounds: 12);
+        await t.tap(find.byTooltip('Chats'));
+        await _settle(t, rounds: 10);
+        await _until(t, find.byType(ChatsPage));
+        await _settle(t, rounds: 8);
       }
+
+      if (!highContrast) {
+        // ignore: avoid_print
+        print('DESIGN_VERIFY countchange method=render-at-count');
+        await shellAt(12);
+        barState('count12');
+        await _shot(t, rootKey, 'count12');
+        await shellAt(3);
+        barState('count3');
+        await _shot(t, rootKey, 'count3');
+        await shellAt(0);
+        barState('count0');
+        await _shot(t, rootKey, 'count0');
+      }
+      unreadNow = 12;
 
       // The compact bar only exists below the large-text threshold
       // (collapsed = compact && !largeText), so at 1.8x it can never appear.

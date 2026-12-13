@@ -96,7 +96,13 @@ run_phase normal
 # native flows already take about 19, so one harness phase is the default.
 if [ "${DESIGN_VERIFY_CONTRAST:-0}" = "1" ]; then
   adb shell settings put secure high_text_contrast_enabled 1
+  # The second phase has failed twice to attach with the app from the first phase
+  # still installed and running: "Application failed to start", "log reader
+  # stopped unexpectedly". Clear it out so the drive starts from a clean install.
   adb shell am force-stop au.fintex.sanjaal
+  adb uninstall au.fintex.sanjaal >/dev/null 2>&1 || true
+  adb logcat -c >/dev/null 2>&1 || true
+  sleep 5
   run_phase contrast
 fi
 
